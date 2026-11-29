@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {createSquad} from './match.js?v=58';
+import {createSquad} from './match.js?v=59';
 import {isMelee} from './arsenal.js?v=31';
 
 export function createDuelClient({scene,camera,view,world,send,emit}){
@@ -20,7 +20,7 @@ export function createDuelClient({scene,camera,view,world,send,emit}){
   function apply(packet){
     if(packet.type==='started'){
       actors=packet.actors.filter(actor=>actor.id!==packet.state.player.id).map(actor=>({...actor}));
-      animate=createSquad(scene,actors);
+      animate=createSquad(scene,actors,packet.state.mode==='knife');
       camera.position.fromArray(packet.position);
       view.setTeam(packet.state.team);
       view.equip(packet.state.weapon);
@@ -75,6 +75,7 @@ export function createDuelClient({scene,camera,view,world,send,emit}){
     camera.updateMatrixWorld();
     for(const actor of actors){
       const networkActor=target.actors.find(other=>other.id===actor.id);
+      if(!networkActor)continue;
       const {x,y,z,yaw,...flags}=networkActor;
       const snap=actor.alive!==flags.alive||Math.hypot(actor.x-x,actor.z-z)>4;
       const blend=snap?1:actorBlend;

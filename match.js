@@ -292,10 +292,11 @@ function makeNavigator(world,solidGrid,treadGrid){
 export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   const colliders=world.solids.map(collider),treads=colliders.filter(s=>s.walkSurface);
   const solidGrid=makeGrid(colliders,world.bounds),treadGrid=makeGrid(treads,world.bounds);
-  const navigator=network?null:makeNavigator(world,solidGrid,treadGrid), keys={};
+  const ownsBots=!network||!!network.host;
+  const navigator=ownsBots?makeNavigator(world,solidGrid,treadGrid):null, keys={};
   const p={id:0,name:'你',team:0,x:0,y:0,z:0,yaw:0,hp:100,armor:100,inventory:loadout('ak47','nepal'),slot:0};
   if(network)Object.assign(p,network.player,{takeHit,playSfx});
-  const bots=[], units=network?.round.players??[p], grenades=[], effects=[];
+  const bots=network?.round.bots??[], units=network?.round.players??[p], grenades=[], effects=[];
   let animate=null, skill=skills.normal, primary='ak47', melee='nepal', sound=true, firstBlood=true, knifeMode=false, sniperMode=false;
   const state={phase:'idle',mode:'tdm',hp:100,armor:100,team:0,ammo:30,reserve:90,score:[0,0],kills:0,deaths:0,headshots:0,remaining:ROUND,target:GOAL,grounded:true,sprinting:false,alive:true,respawnIn:0,reloading:false,aiming:false,zoom:0,spread:0,weapon:'ak47',inventory:p.inventory,slot:0,scoreboard:[],rows:[],player:p,actors:bots};
   const ray=new T.Ray(), v=new T.Vector3(), dir=new T.Vector3(), eye=new T.Vector3(), aim=new T.Vector3(), tmp=new T.Vector3(), rot=new T.Euler(0,0,0,'YXZ');
@@ -315,7 +316,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   const active=a=>a.inventory[a.slot];
   function sfx(kind,weapon,a=p,extra={}){
     if(network&&spatialSounds.has(kind)){
-      for(const player of units)player.playSfx(kind,weapon,a,extra);
+      for(const player of units)player.playSfx?.(kind,weapon,a,extra);
     }else playSfx(kind,weapon,a,extra);
   }
   function playSfx(kind,weapon,a,extra){
@@ -526,7 +527,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(arsenal[id].interval)b.tag=.24;
     if(b!==a){
       b.lastAttacker=a;b.hurtAt=clock;
-      if(!network&&b!==p){b.lastHeard={x:a.x,z:a.z,t:clock};b.alertYaw=angleTo(b,a);b.alertUntil=clock+1.8;b.think=Math.min(b.think,.12);}
+      if((!network||b.isBot)&&b!==p){b.lastHeard={x:a.x,z:a.z,t:clock};b.alertYaw=angleTo(b,a);b.alertUntil=clock+1.8;b.think=Math.min(b.think,.12);}
       for(const mate of bots){
         if(mate!==b&&mate.alive&&mate.team===b.team&&!mate.enemy&&Math.hypot(mate.x-b.x,mate.z-b.z)<16){
           mate.lastHeard={x:a.x,z:a.z,t:clock};mate.alertYaw=angleTo(mate,a);mate.alertUntil=clock+1.4;
@@ -543,7 +544,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         firstBlood=false;state.score[a.team]++;a.kills++;a.headshots+=+head;a.streak++;a.multi=clock-a.lastKill<5?a.multi+1:1;a.lastKill=clock;}
     }
     if(b===p)takeHit(a,amount-absorb,id,kill,part);
-    else if(network)b.takeHit(a,amount-absorb,id,kill,part);
+    else if(network&&b.takeHit)b.takeHit(a,amount-absorb,id,kill,part);
     if(kill)emit('feed',{killer:a.name,victim:b.name,weapon:id,team:a.team,head,wall,first});
     if(a===p&&a!==b){
       if(knifeMode&&isMelee(id))hits++;
@@ -1148,7 +1149,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   function clearKeys(){fireTap=altTap=false;for(const k in keys)keys[k]=false;}
   function clearScene(){
     pendingStrike=null;
-    animate?.dispose();animate=null;bots.length=0;if(!network)units.length=1;
+    animate?.dispose();animate=null;if(ownsBots)bots.length=0;if(!network)units.length=1;
     for(const g of grenades)scene.remove(g.m);grenades.length=0;
     for(const t of tracerPool){t.m.visible=false;t.left=0;}
     for(const e of effects)scene.remove(e.m);effects.length=0;world.fx.reset();
@@ -1171,18 +1172,31 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const rules=matchRules[state.mode];
     const size=(state.mode==='tdm'||sniperMode)&&[3,4,6,8].includes(opts.size)?opts.size:rules.size;
     skill=skills[opts.diff]||skills.normal;
-    state.target=rules.goals.includes(opts.goal)?opts.goal:rules.goal;
+    state.target=network&&Number.isInteger(opts.goal)&&opts.goal>0?opts.goal:(rules.goals.includes(opts.goal)?opts.goal:rules.goal);
     const names=['北辰','回声','夜航','长风','白鲸','赤隼','远山','银翼','苍鹭','天狼','灰狐','海燕','青锋','岩雀','信标'];
     const duelBot=size===1?duelBotPrimary(opts.botPrimary):null;
     const squadOrder=['ak47','m4a1','mp5','ak47','awm','m4a1','mp5','awm'];
-    for(let i=1;!network&&i<size*2;i++){
-      const team=i<size?p.team:1-p.team;
-      const slot=i<size?i-1:i-size;
-      const b={id:i,name:names[i-1],team,primary:sniperMode?sniperPrimary:(duelBot||squadOrder[slot%squadOrder.length]),melee:melees[(i+1)%melees.length]};
-      bots.push(b);units.push(b);
+    if(!network){
+      for(let i=1;i<size*2;i++){
+        const team=i<size?p.team:1-p.team;
+        const slot=i<size?i-1:i-size;
+        const b={id:i,isBot:true,name:names[i-1],team,primary:sniperMode?sniperPrimary:(duelBot||squadOrder[slot%squadOrder.length]),melee:melees[(i+1)%melees.length]};
+        bots.push(b);units.push(b);
+      }
+    }else if(network.host&&Array.isArray(opts.bots)){
+      let idx=0;
+      for(let team=0;team<2;team++){
+        const count=clamp(Math.floor(Number(opts.bots[team])||0),0,6);
+        for(let slot=0;slot<count;slot++){
+          const b={id:100+idx,isBot:true,name:'AI·'+names[idx%names.length],team,primary:sniperMode?sniperPrimary:squadOrder[slot%squadOrder.length],melee:melees[(idx+1)%melees.length]};
+          bots.push(b);units.push(b);idx++;
+        }
+      }
     }
-    animate=network?null:createSquad(scene,bots,knifeMode);state.phase='playing';state.score=network?.round.score??[0,0];state.remaining=matchDuration(state.mode,size);firstBlood=true;
-    attempts=hits=clock=0;for(const a of network?[p]:units){a.kills=a.headshots=a.deaths=0;a.lastAttacker=null;respawn(a,true);}
+    animate=network?null:createSquad(scene,bots,knifeMode);state.phase='playing';state.score=network?.round.score??[0,0];state.remaining=matchDuration(state.mode,network?Math.max(1,Math.ceil(units.length/2)):size);firstBlood=true;
+    attempts=hits=clock=0;
+    const initialUnits=network?(network.host?[p,...bots]:[p]):units;
+    for(const a of initialUnits){a.kills=a.headshots=a.deaths=0;a.lastAttacker=null;respawn(a,true);}
     view.setTeam(p.team);state.grounded=true;state.sprinting=false;animate?.(0,true);hud();
   }
   function pause(){if(state.phase==='playing'){state.phase='paused';clearKeys();state.aiming=false;hud();}}
@@ -1270,7 +1284,8 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   function update(dt){
     if(state.phase!=='playing')return;
     dt=clamp(dt,0,.08);clock+=dt;state.remaining=Math.max(0,state.remaining-dt);
-    for(const a of network?[p]:units){
+    const managed=network?(network.host?[p,...bots]:[p]):units;
+    for(const a of managed){
       a.shield=Math.max(0,a.shield-dt);a.radarT=Math.max(0,a.radarT-dt);a.tag=Math.max(0,a.tag-dt);
       if(!a.alive){a.deathT=(a.deathT??0)+dt;a.respawn-=dt;if(a.respawn<=0)respawn(a);}
     }
@@ -1280,7 +1295,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       if(p.lastAttacker&&p.lastAttacker!==p)camera.lookAt(p.lastAttacker.x,p.lastAttacker.y+1.25,p.lastAttacker.z);
     }
     updateGrenades(dt);
-    for(const b of bots){if(state.phase==='playing'&&b.alive)advanceBot(b,dt);}
+    if(ownsBots)for(const b of bots){if(state.phase==='playing'&&b.alive)advanceBot(b,dt);}
     animate?.(clock,true);
     const swayDecay=Math.exp(-dt*12);
     view.update(dt,{alive:p.alive,moving:p.alive&&p.walking,sprinting:state.sprinting,crouching:p.crouch,grounded,vy:jumpVel,aiming:state.aiming,reloading:loadTimer>0,swayX:lookSwayX,swayY:lookSwayY,strafe:Number(!!keys.right)-Number(!!keys.left)});

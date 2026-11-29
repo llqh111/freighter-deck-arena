@@ -1,13 +1,13 @@
 import {names,teams,groups,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=42';
 import * as T from './three.module.js';
 import {maps} from './maps.js?v=2';
-import {createMatch} from './match.js?v=58';
+import {createMatch} from './match.js?v=59';
 import {createViewModel} from './viewmodel.js?v=69';
 import {isMelee,melees} from './arsenal.js?v=31';
 import {createDeckAudio} from './deck-audio.js?v=35';
 import {loadCrosshair,saveCrosshair,applyCrosshair,drawViewportCrosshair,parseValorantCode,exportValorantCode,studioMarkup,CROSSHAIR_PRESETS} from './crosshair.js?v=15';
-import {createDuelClient} from './duel-client.js?v=46';
-import {createDuelRoom,invited} from './duel-room.js?v=23';
+import {createDuelClient} from './duel-client.js?v=47';
+import {createDuelRoom,invited} from './duel-room.js?v=24';
 import {matchRules,matchDuration} from './match-rules.js?v=24';
 import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=1';
 
@@ -282,7 +282,7 @@ function settings(){
 }
 $('mapPick').innerHTML=selectors(prefs,['map']);bindPrefs($('mapPick'));
 $('modePick').innerHTML=selectors(prefs,['mode']);bindPrefs($('modePick'));
-$('battleSetup').onclick=setup;$('armory').onclick=()=>armory(false);$('openCrosshair').onclick=crosshairStudio;summary();
+$('battleSetup').onclick=setup;$('friendLobby').onclick=()=>duelRoom.open();$('armory').onclick=()=>armory(false);$('openCrosshair').onclick=crosshairStudio;summary();
 $('controls').onclick=$('options').onclick=settings;
 const mapCache=new WeakMap();
 function staticMapLayer(target,horizontal){
@@ -382,7 +382,7 @@ const duelRoom=createDuelRoom({
       setMode('paused');
       setSound();
       match.apply(packet);match.input('fov',prefs.fov);
-      showDialog('duelEnter','1V1','好友对局已开始',
+      showDialog('duelEnter','MULTIPLAYER','好友对局已开始',
         '<div class="actions"><button id="duelEnter" class="primary">进入对局</button></div>');
       $('duelEnter').onclick=resume;
       return;

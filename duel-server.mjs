@@ -1,10 +1,11 @@
 import * as T from './three.module.js';
 import {buildWorld} from './world.js';
+import {buildPyramidWorld} from './pyramid-world.js';
 import {createMatch} from './match.js';
 import {primaries,melees} from './arsenal.js?v=31';
 
 const step=1/60;
-const world=buildWorld();
+const worlds={ship:buildWorld(),pyramid:buildPyramidWorld()};
 const booleans=new Set(['forward','back','left','right','walk','sprint','crouch','jump','fire','aim','reload']);
 const viewActions=['equip','reload','shoot','meleeContact','flourish','fidget','inspect'];
 const effects=['impact','headshot','wound','muzzle','eject','explode'];
@@ -20,21 +21,25 @@ function snapshot(match,camera){
   };
 }
 
-export function runDuel(members,send,broadcast,onEnd){
-  const round={players:[],score:[0,0],firstBlood:true};
+export function runDuel(members,config,send,broadcast,onEnd){
+  const cfg=config||{map:'ship',mode:'tdm',goal:20,bots:[0,0],diff:'normal'};
+  const world=worlds[cfg.map]||worlds.ship;
+  const round={players:[],bots:[],score:[0,0],firstBlood:true};
   let active=false;
   const fx={reset(){}};
   for(const name of effects){
     fx[name]=(...args)=>{if(active)broadcast({type:'fx',name,args:args.map(arg=>arg?.isVector3?arg.toArray():arg)});};
   }
   const controllers=[];
+  let index=0;
   for(const [ws,member] of members){
+    const isHost=index++===0;
     const camera=new T.PerspectiveCamera(78,1,.05,120);
     const view={update(){},setTeam(){}};
     for(const name of viewActions)view[name]=(...args)=>{if(active)send(ws,{type:'view',name,args});};
     const match=createMatch({
       scene:new T.Scene(),camera,world:{...world,fx},view,
-      network:{round,player:{id:member.id,name:member.name}},
+      network:{round,player:{id:member.id,name:member.name},host:isHost},
       emit(name,data){
         if(!active)return;
         if(name==='feed'||name==='tracer')broadcast({type:'event',name,data});
@@ -42,11 +47,18 @@ export function runDuel(members,send,broadcast,onEnd){
       }
     });
     round.players.push(match.state.player);
-    controllers.push({ws,member,camera,match,lookAck:0});
+    controllers.push({ws,member,camera,match,lookAck:0,isHost});
   }
   for(const controller of controllers){
-    const {member,match}=controller;
-    match.start({mode:'duel',team:member.team,...member.loadout});
+    const {member,match,isHost}=controller;
+    match.start({
+      mode:cfg.mode||'tdm',
+      goal:cfg.goal||20,
+      diff:cfg.diff||'normal',
+      bots:isHost?(cfg.bots||[0,0]):[0,0],
+      team:member.team,
+      ...member.loadout
+    });
     member.receive=data=>{
       if(data.type==='clear'){match.clearKeys();return;}
       if(data.type==='look'){
@@ -67,11 +79,11 @@ export function runDuel(members,send,broadcast,onEnd){
     };
   }
   function sendState(type){
-    const actors=round.players.map(({id,name,team,x,y,z,yaw,alive,deathT,walking,crouch,radarT})=>({id,name,team,x,y,z,yaw,alive,deathT,walking,crouch,radarT}));
+    const actors=round.players.map(({id,name,team,x,y,z,yaw,alive,deathT,walking,crouch,radarT,swingT})=>({id,name,team,x,y,z,yaw,alive,deathT,walking,crouch,radarT,swingT:swingT||0}));
     const views=controllers.map(controller=>snapshot(controller.match,controller.camera));
     const grenades=views.flatMap(view=>view.grenades);
-    controllers.forEach(({ws,lookAck},index)=>{
-      const {state,position,rotation}=views[index];
+    controllers.forEach(({ws,lookAck},idx)=>{
+      const {state,position,rotation}=views[idx];
       send(ws,{type,map:world.id,state,position,rotation,actors,grenades,lookAck});
     });
   }

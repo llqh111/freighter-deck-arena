@@ -44,7 +44,12 @@ server.on('upgrade',(req,socket,head)=>{
 
 const rooms=new Map();
 let nextId=1;
-const playersPerTeam=1;
+const playersPerTeam=4;
+const validMaps=new Set(['ship','pyramid']);
+const validModes=new Set(['tdm','sniper','knife','duel']);
+const validGoals=new Set([10,20,30,50]);
+const validDiffs=new Set(['easy','normal','hard','hell']);
+const defaultConfig=()=>({map:'ship',mode:'tdm',goal:20,bots:[0,0],diff:'normal'});
 const send=(ws,data)=>{
   if(ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<128_000)ws.send(JSON.stringify(data));
 };
@@ -52,7 +57,7 @@ function publish(room,notice='',only=null){
   const players=[...room.members.values()].map(({id,name,team,ready})=>({id,name,team,ready}));
   for(const [ws,member] of room.members){
     if(only&&ws!==only)continue;
-    send(ws,{type:'room',code:room.code,host:room.host.id,you:member.id,players,playersPerTeam,notice});
+    send(ws,{type:'room',code:room.code,host:room.host.id,you:member.id,players,playersPerTeam,config:room.config,notice});
   }
 }
 function fail(ws,message){send(ws,{type:'error',message});}
@@ -98,12 +103,14 @@ wss.on('connection',ws=>{
       if(data.type==='create'){
         if(rooms.size>=32){fail(ws,'房间已达上限。');return;}
         const code=randomBytes(8).toString('hex');
-        room={code,members:new Map(),host:null,stop:null};
+        room={code,members:new Map(),host:null,stop:null,config:defaultConfig()};
         rooms.set(code,room);
       }
       if(!room){fail(ws,'房间不存在。请找房主获取新链接。');return;}
       if(room.stop||room.members.size>=2*playersPerTeam){fail(ws,'房间已满或正在对局。');return;}
-      const team=[...room.members.values()].filter(member=>member.team===0).length<playersPerTeam?0:1;
+      const c0=[...room.members.values()].filter(m=>m.team===0).length;
+      const c1=[...room.members.values()].filter(m=>m.team===1).length;
+      const team=c0<=c1?0:1;
       const member={id:nextId++,name,team,ready:false,loadout:{}};
       ws.room=room;
       room.members.set(ws,member);
@@ -120,22 +127,36 @@ wss.on('connection',ws=>{
       if(data.team!==0&&data.team!==1||data.team===member.team)return;
       const otherSide=[...room.members.values()].filter(other=>other.team===data.team);
       if(otherSide.length>=playersPerTeam){
-        if(playersPerTeam!==1||otherSide[0].ready){fail(ws,'该阵营已满。对手取消准备后可交换阵营。');return;}
-        otherSide[0].team=member.team;
+        fail(ws,'该阵营真人人数已满（最多 '+playersPerTeam+' 人）。');return;
       }
       member.team=data.team;
       member.ready=false;
+    }else if(data.type==='config'){
+      if(member!==room.host)return;
+      const cfg=room.config;
+      if(validMaps.has(data.map))cfg.map=data.map;
+      if(validModes.has(data.mode))cfg.mode=data.mode;
+      if(validGoals.has(data.goal))cfg.goal=data.goal;
+      if(validDiffs.has(data.diff))cfg.diff=data.diff;
+      if(Array.isArray(data.bots)&&data.bots.length===2){
+        cfg.bots=data.bots.map(n=>Math.max(0,Math.min(5,Math.floor(Number(n)||0))));
+      }
     }else if(data.type==='ready'){
       member.ready=data.ready===true;
       member.loadout={primary:data.primary,melee:data.melee};
     }else if(data.type==='start'){
       if(member!==room.host)return;
       const players=[...room.members.values()];
-      if(![0,1].every(team=>players.filter(player=>player.team===team&&player.ready).length===playersPerTeam)){
-        fail(ws,'双方选边并准备后才能开始。');return;
+      if(!players.length||!players.every(player=>player.ready)){
+        fail(ws,'所有真人玩家准备后才能开始。');return;
+      }
+      const blueTotal=players.filter(p=>p.team===0).length+room.config.bots[0];
+      const redTotal=players.filter(p=>p.team===1).length+room.config.bots[1];
+      if(blueTotal<1||redTotal<1){
+        fail(ws,'双方阵营至少各需 1 名队员（真人或 AI）。');return;
       }
       const broadcast=data=>{for(const peer of room.members.keys())send(peer,data);};
-      room.stop=runDuel(room.members,send,broadcast,()=>{
+      room.stop=runDuel(room.members,room.config,send,broadcast,()=>{
         room.stop=null;
         for(const player of room.members.values())player.ready=false;
       });
