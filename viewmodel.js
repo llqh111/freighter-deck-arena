@@ -1,4 +1,4 @@
-import {buildArmory} from './armory-models.js?v=44';
+import {buildArmory} from './armory-models.js?v=49';
 import {isMelee} from './arsenal.js?v=31';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=25';
 import {createButterflyMotion} from './butterfly-motion.js?v=25';

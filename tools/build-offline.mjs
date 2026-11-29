@@ -23,6 +23,9 @@ const inlineTypes = {
   './assets/butterfly/mechanical-latch-light.wav': 'audio/wav',
   './assets/butterfly/swish-hard.wav': 'audio/wav',
   './assets/karambit/low_poly_karambit_bicagi.glb': 'model/gltf-binary',
+  './assets/karambit/karambit_default.glb': 'model/gltf-binary',
+  './assets/karambit/karambit_skin3.glb': 'model/gltf-binary',
+  './assets/karambit/karambit_skin4.glb': 'model/gltf-binary',
   './assets/bayonet/m9_bayonet_fade.glb': 'model/gltf-binary'
 };
 

@@ -16,6 +16,9 @@ for(const file of await readdir(new URL('./assets/butterfly/',import.meta.url)))
   if(file.endsWith('.wav'))publicFiles.add('assets/butterfly/'+file);
 }
 publicFiles.add('assets/karambit/low_poly_karambit_bicagi.glb');
+publicFiles.add('assets/karambit/karambit_default.glb');
+publicFiles.add('assets/karambit/karambit_skin3.glb');
+publicFiles.add('assets/karambit/karambit_skin4.glb');
 publicFiles.add('assets/bayonet/m9_bayonet_fade.glb');
 
 const server=createServer(async(req,res)=>{

@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {buildKarambit} from './karambit-model.js?v=20';
+import {buildKarambit} from './karambit-model.js?v=25';
 
 // Compact exterior models built in camera space, with an independent magazine and action.
 function violetTideTexture(){
