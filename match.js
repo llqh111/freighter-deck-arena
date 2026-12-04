@@ -319,10 +319,14 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       for(const player of units)player.playSfx?.(kind,weapon,a,extra);
     }else playSfx(kind,weapon,a,extra);
   }
-  function playSfx(kind,weapon,a,extra){
+  function playSfx(kind,weapon,a,extra={}){
     if(!sound)return;
     const x=a.x-p.x,z=a.z-p.z,dist=Math.hypot(x,z);
-    emit('sfx',{kind,weapon,volume:1/(1+dist*.09),pan:clamp((x*Math.cos(p.yaw)-z*Math.sin(p.yaw))/Math.max(1,dist),-1,1),...extra});
+    const base=extra.volume??1;
+    const fall=kind==='step'?(dist>16?0:1/(1+dist*.16)):(kind==='clang'||kind==='timber')?(dist>18?0:1/(1+dist*.18)):1/(1+dist*.09);
+    const vol=base*fall;
+    if(vol<.025)return;
+    emit('sfx',{...extra,kind,weapon,volume:vol,pan:clamp((x*Math.cos(p.yaw)-z*Math.sin(p.yaw))/Math.max(1,dist),-1,1)});
   }
   function hud(){
     const w=active(p);

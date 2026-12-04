@@ -411,7 +411,7 @@ export function createDeckAudio() {
       ...Object.keys(bladeFeedbackDurations).map(kind => () => sampleFor(kind, weapon)),
       () => sampleFor('bladeFlesh', weapon, true)
     ]),
-    () => sampleFor('sea'), () => sampleFor('hurt'), () => sampleFor('death')
+    () => sampleFor('hurt'), () => sampleFor('death')
   ];
 
   function schedulePrewarm() {
@@ -504,11 +504,6 @@ export function createDeckAudio() {
   }
 
   function step(dt, {walking, sprint, grounded, alive, hp = 100, quiet = false}) {
-    if (enabled && samples) {
-      waterIn -= dt; gullIn -= dt;
-      if (waterIn <= 0) { sfx({kind: 'sea', volume: .28, pan: Math.sin(gullIn) * .5}); waterIn = 2.6; }
-      if (gullIn <= 0) { sfx({kind: 'gull', volume: .20, pan: .6}); gullIn = 11 + Math.random() * 11; }
-    }
     if (alive && hp <= 30 && samples && enabled) {
       beat -= dt;
       if (beat <= 0) { sfx({kind: 'pulse'}); beat = .85; }
