@@ -1,5 +1,5 @@
 import {buildWorld} from './world.js?v=25';
-import {buildPyramidWorld} from './pyramid-world.js?v=3';
+import {buildPyramidWorld} from './pyramid-world.js?v=4';
 
 export const maps={
   ship:{

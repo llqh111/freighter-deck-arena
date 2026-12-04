@@ -1,5 +1,5 @@
 import {buildArmory} from './armory-models.js?v=49';
-import {isMelee} from './arsenal.js?v=31';
+import {isMelee} from './arsenal.js?v=32';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=25';
 import {createButterflyMotion} from './butterfly-motion.js?v=25';
 import {buildBayonet} from './bayonet-model.js?v=8';
@@ -327,7 +327,7 @@ export function createViewModel(playMotionSound = () => {}) {
   }
   function reload(duration) {
     if(id==='he'||isMelee(id)||loading>=0)return;
-    loadDuration=Number.isFinite(duration)?Math.max(.30,duration):({awm:3.0,deagle:1.8,mp5:2.0,ak47:2.35,m4a1:2.15})[id];
+    loadDuration=Number.isFinite(duration)?Math.max(.30,duration):({awm:3.0,deagle:1.8,mp5:1.75,ak47:2.35,m4a1:2.15})[id];
     loading=0;reloadSeatFired=false;inspectT=1;
   }
   function shoot(action='primary',frameTime=0){

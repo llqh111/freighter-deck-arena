@@ -26,7 +26,7 @@ export function firingCone(weapon,burst,motion){
   const movement=Math.max(0,(ratio-(scoped?.28:.24))/(scoped?.72:.76));
   const base=rest*(motion.crouch?.77:1)*(motion.ads?.82:1);
   const run=movement*weapon.moving*(motion.crouch?.64:1);
-  return base+run+burst.width*(motion.ads?.67:1)+(motion.grounded?0:Math.max(.095,weapon.moving*1.6));
+  return base+run+burst.width*(motion.ads?.67:1)+(motion.grounded?0:Math.max(.042,weapon.moving*1.6));
 }
 
 export function recordShot(burst,weapon,now,ads,crouch){

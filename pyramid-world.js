@@ -582,16 +582,20 @@ export function buildPyramidWorld(scene) {
   }
 
   // =========================================================================
-  // 7. 出生点 (每队 8 个，全部位于 8.2m 宽墓室实墙后方，杜绝出生即在枪线上) & AI 战术点
-  // 墓室前实墙覆盖 x ∈ [-9.8, -1.6] 与 [1.6, 9.8]，所有出生点均深藏实墙掩体后
+  // 7. 出生点 (每队 8 个，位于 8.2m 宽墓室实墙后方防堵家，初始朝向直对最近门洞，按住前进即可顺畅出门) & AI 战术点
+  // 墓室前实墙覆盖 x ∈ [-9.8, -1.6] 与 [1.6, 9.8]，内侧 4 点面朝中门 [-1.6, 1.6]，外侧 4 点面朝边门 [±9.8, ±12.4]
   // =========================================================================
   const team0Spawns = [];
   const team1Spawns = [];
-  for (const zOff of [19.4, 21.1]) {
-    for (const x of [-6.8, -4.8, 4.8, 6.8]) {
-      team0Spawns.push({x, z: zOff, y: 0, yaw: 0});
-      team1Spawns.push({x, z: -zOff, y: 0, yaw: Math.PI});
-    }
+  const spawnLayout = [
+    [-3.0, 20.8, 0],     [3.0, 20.8, 0],
+    [-8.8, 20.8, -11.4], [8.8, 20.8, 11.4],
+    [-3.4, 22.0, 0],     [3.4, 22.0, 0],
+    [-8.2, 22.0, -11.2], [8.2, 22.0, 11.2],
+  ];
+  for (const [x, z, doorX] of spawnLayout) {
+    team0Spawns.push({x, z, y: 0, yaw: Math.atan2(x - doorX, z - 16.4)});
+    team1Spawns.push({x, z: -z, y: 0, yaw: Math.atan2(x - doorX, 16.4 - z)});
   }
   const spawns = [team0Spawns, team1Spawns];
 

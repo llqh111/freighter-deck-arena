@@ -1,6 +1,6 @@
-import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=8';
+import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=9';
 import * as T from './three.module.js';
-import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=31';
+import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=32';
 import {karambitContactTime} from './karambit-motion.js?v=25';
 import {butterflyContactTime} from './butterfly-motion.js?v=25';
 import {bayonetContactTime} from './bayonet-timing.js?v=3';
@@ -698,7 +698,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const sideways=Number(!!keys.right)-Number(!!keys.left),forward=Number(!!keys.forward)-Number(!!keys.back),mag=Math.hypot(sideways,forward);
     const speed=(p.crouch?2.15:keys.walk?2.65:state.zoom?2.25:state.aiming?3:keys.sprint?6.8:5.0)*d.speed;
     const oldX=p.x,oldZ=p.z;
-    const c=Math.cos(p.yaw),s=Math.sin(p.yaw),stride=speed*(1-.45*Math.min(1,p.tag/.15))/Math.max(1,mag);
+    const c=Math.cos(p.yaw),s=Math.sin(p.yaw),tagPenalty=d.speed>1?.28:.45,stride=speed*(1-tagPenalty*Math.min(1,p.tag/.15))/Math.max(1,mag);
     const peeking=grounded&&sideways!==0&&!p.crouch&&!state.aiming&&!keys.walk&&!keys.sprint;
     const lateral=peeking?sideways*1.08:sideways;
     const goalX=(c*lateral-s*forward)*stride,goalZ=(-s*lateral-c*forward)*stride;
@@ -766,7 +766,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const deviation=spreadOffset(state.spread);
     rot.set(pitch+p.burst.pitch+deviation.y,p.yaw+p.burst.yaw+deviation.x,0,'YXZ');
     dir.set(0,0,-1).applyEuler(rot);attempts++;shot(p,dir,w.id);
-    const adsRate=state.aiming&&['ak47','m4a1','mp5'].includes(w.id)?.90:1;
+    const adsRate=state.aiming&&['ak47','m4a1'].includes(w.id)?.90:1;
     shotTimer=d.interval/adsRate+(previous>0?Math.max(-dt,shotTimer):0);
     recordShot(p.burst,d,clock,state.aiming,p.crouch);
     if(w.id==='awm'){shake=Math.max(shake,.024);if(state.zoom){restoreZoom=state.zoom;state.zoom=0;state.aiming=false;}}
