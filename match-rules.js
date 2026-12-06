@@ -1,4 +1,7 @@
+import {breachRules} from './breach-round.js';
+
 export const matchRules = {
+  breach: breachRules,
   duel: {size: 1, goals: [10], goal: 10},
   tdm: {size: 6, goals: [30, 50, 100], goal: 50},
   // 狙击对决：规则与团队竞技一致（人数 / 目标击杀 / 难度），但全场只发放 AWM。
@@ -8,6 +11,7 @@ export const matchRules = {
 };
 
 export function matchDuration(mode, size) {
+  if (mode === 'breach') return breachRules.duration;
   return mode === 'duel' || mode === 'knife' || size === 3 ? 300 : 600;
 }
 

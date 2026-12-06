@@ -138,3 +138,13 @@ button[data-pref=butterflyFinish][data-value=violet-tide]::before{background:lin
 .kbRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 0;font-size:13px;color:#d0dbdb}
 .kbBtn{min-width:132px;padding:6px 10px;font:12px Consolas,"Microsoft YaHei",monospace;text-align:center}
 .kbBtn.listening{border-color:var(--gold);color:var(--gold);background:#38382c}
+
+#modePick{max-width:100%}
+#modePick .choice{flex-wrap:wrap}
+#modePick button{flex:1 0 auto}
+#scoreBoard{white-space:nowrap}
+#breachHud{position:absolute;top:73px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 36px);padding:7px 12px;text-align:center;background:#101b24e8;color:#fae2aa;font-size:13px;border-bottom:2px solid #e9b65e}
+#breachProgress{display:block;width:min(220px,100%);height:7px;margin:5px auto 1px;accent-color:var(--gold)}
+#smokeOverlay{position:absolute;inset:0;background:radial-gradient(ellipse at 47% 43%,#a0a9ad,#828e93 82%)}
+.breachHistory{margin:8px 0;padding-inline-start:2em;color:#d1dcd9;font-size:13px;line-height:1.65}
+@media(max-width:600px){#breachHud{top:65px;max-width:70%;font-size:11px}#scoreBoard{gap:9px}#scoreBoard:has(+ #breachHud:not([hidden])) label{font-size:10px}}

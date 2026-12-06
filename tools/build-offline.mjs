@@ -120,6 +120,10 @@ html = html.replace(
   () => `<script type="text/plain" id="third-party-notices">\n${notices}\n</script></body></html>`
 );
 
-const outPath = path.join(root, 'transport-ship.html');
-fs.writeFileSync(outPath, html, 'utf8');
+const [option, destination] = process.argv.slice(2);
+if (process.argv.length > 2 && (option !== '--output' || !destination || process.argv.length !== 4)) {
+  throw new Error('Usage: node tools/build-offline.mjs [--output new-file.html]');
+}
+const outPath = destination ? path.resolve(destination) : path.join(root, 'transport-ship.html');
+fs.writeFileSync(outPath, html, {encoding:'utf8', flag:destination ? 'wx' : 'w'});
 console.log('Built', outPath, (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1), 'KB');

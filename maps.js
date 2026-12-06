@@ -1,5 +1,6 @@
 import {buildWorld} from './world.js?v=25';
 import {buildPyramidWorld} from './pyramid-world.js?v=4';
+import {buildBreachWorld} from './breach-world.js';
 
 export const maps={
   ship:{
@@ -12,6 +13,17 @@ export const maps={
     legend:['保卫者舱室','潜伏者舱室','管道出口方向'],
     readyText:'甲板就绪',
     build:buildWorld
+  },
+  breach:{
+    id:'breach',
+    name:'中转站',
+    eng:'TRANSFER YARD',
+    intro:'两侧通往 A 点，中路连接两翼。单命 3v3，先赢 4 回合，打满 3 回合换边。',
+    mapTitle:'中转站平面图',
+    radarLabel:'中转站雷达',
+    legend:['防守出生区','进攻出生区','A 包点'],
+    readyText:'中转站就绪',
+    build:buildBreachWorld
   },
   pyramid:{
     id:'pyramid',

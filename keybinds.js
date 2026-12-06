@@ -15,7 +15,8 @@ export const BIND_DEFS=[
   {action:'last',label:'快切上把武器',defaultCode:'KeyQ',kind:'tap'},
   {action:'inspect',label:'检视武器',defaultCode:'KeyF',kind:'tap'},
   {action:'loadout',label:'更换装备',defaultCode:'KeyB',kind:'tap'},
-  {action:'roster',label:'查看战绩',defaultCode:'Tab',kind:'roster'}
+  {action:'roster',label:'查看战绩',defaultCode:'Tab',kind:'roster'},
+  {action:'interact',label:'爆破交互 / 切换观战',defaultCode:'KeyE',kind:'hold'}
 ];
 
 export const DEFAULT_BINDS=Object.fromEntries(BIND_DEFS.map(d=>[d.action,d.defaultCode]));
@@ -26,6 +27,10 @@ export function loadBinds(){
     const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
     for(const {action} of BIND_DEFS){
       if(typeof saved[action]==='string'&&saved[action].length>0)binds[action]=saved[action];
+    }
+    if(!saved.interact){
+      const used=new Set(Object.entries(binds).filter(([action])=>action!=='interact').map(([,code])=>code));
+      binds.interact=['KeyE','KeyG','KeyH','KeyV','KeyJ'].find(code=>!used.has(code))||'KeyE';
     }
   }catch{}
   return binds;

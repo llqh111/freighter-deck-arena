@@ -1,15 +1,16 @@
-import {names,teams,groups,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=44';
+import {names,teams,groups,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=45';
 import * as T from './three.module.js';
-import {maps} from './maps.js?v=3';
-import {createMatch} from './match.js?v=65';
+import {maps} from './maps.js?v=4';
+import {createMatch} from './match.js?v=67';
 import {createViewModel} from './viewmodel.js?v=81';
-import {isMelee,melees} from './arsenal.js?v=32';
+import {isMelee,melees} from './arsenal.js?v=33';
 import {createDeckAudio} from './deck-audio.js?v=51';
 import {loadCrosshair,saveCrosshair,applyCrosshair,drawViewportCrosshair,parseValorantCode,exportValorantCode,studioMarkup,CROSSHAIR_PRESETS} from './crosshair.js?v=15';
 import {createDuelClient} from './duel-client.js?v=52';
 import {createDuelRoom,invited} from './duel-room.js?v=24';
-import {matchRules,matchDuration} from './match-rules.js?v=24';
-import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=1';
+import {matchRules,matchDuration} from './match-rules.js?v=25';
+import {breachRules,sideName} from './breach-round.js';
+import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=2';
 
 const deckAudio=createDeckAudio();
 const $=id=>document.getElementById(id);
@@ -105,20 +106,20 @@ try{const saved=JSON.parse(localStorage.getItem('df-lobby')||'{}');
 }catch{}
 const params=new URLSearchParams(location.search);
 const openMode=params.get('mode'),openMap=params.get('map');
-if(Object.hasOwn(maps,openMap))prefs.map=openMap;
+if(Object.hasOwn(maps,openMap)&&openMap!=='breach')prefs.map=openMap;
 if(invited)prefs.mode='duel';
 else if(Object.hasOwn(matchRules,openMode))prefs.mode=openMode;
-const currentMap=()=>maps[prefs.map]||maps.ship;
+const currentMap=()=>prefs.mode==='breach'?maps.breach:(maps[prefs.map]||maps.ship);
 function save(){try{localStorage.setItem('df-lobby',JSON.stringify(prefs));}catch{}}
-const roundGoal=()=>prefs.mode==='duel'?matchRules.duel.goal:prefs.mode==='knife'?prefs.knifeGoal:prefs.mode==='sniper'?prefs.sniperGoal:prefs.goal;
+const roundGoal=()=>prefs.mode==='breach'?breachRules.goal:prefs.mode==='duel'?matchRules.duel.goal:prefs.mode==='knife'?prefs.knifeGoal:prefs.mode==='sniper'?prefs.sniperGoal:prefs.goal;
 const clockText=seconds=>[Math.floor(seconds/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':');
 const botPrimaryLabel=()=>prefs.botPrimary==='mirror'?'镜像你的武器':prefs.botPrimary==='random'||!names[prefs.botPrimary]?'每局随机武器':names[prefs.botPrimary];
 function summary(){
   const m=currentMap();
-  const knife=prefs.mode==='knife',duel=prefs.mode==='duel',sniper=prefs.mode==='sniper';
+  const knife=prefs.mode==='knife',duel=prefs.mode==='duel',sniper=prefs.mode==='sniper',breach=prefs.mode==='breach';
   const sz=prefs.mode==='tdm'||sniper?prefs.size:matchRules[prefs.mode].size;
   const eyebrow=document.querySelector('.eyebrow');
-  if(eyebrow)eyebrow.innerHTML=duel?'<b></b>单挑 1v1 <span>/</span> DUEL':knife?'<b></b>3v3 刀战 <span>/</span> KNIFE FIGHT':sniper?'<b></b>狙击对决 <span>/</span> SNIPER ONLY':'<b></b>团队竞技 <span>/</span> TEAM DEATHMATCH';
+  if(eyebrow)eyebrow.innerHTML=breach?'<b></b>3v3 单点爆破 <span>/</span> DEMOLITION':duel?'<b></b>单挑 1v1 <span>/</span> DUEL':knife?'<b></b>3v3 刀战 <span>/</span> KNIFE FIGHT':sniper?'<b></b>狙击对决 <span>/</span> SNIPER ONLY':'<b></b>团队竞技 <span>/</span> TEAM DEATHMATCH';
   put('mapTitle',m.name);put('mapEng',m.eng);
   $('modeIntro').textContent=duel?'单挑一名电脑对手（'+botPrimaryLabel()+'），或开房邀请好友。':knife?'和队友近身交锋，抢先达到目标击杀数。':sniper?'真人与电脑只能使用相同的枪械：全场统一 AWM，副武器与手雷照常，比的是架点预瞄与拉栓节奏。':m.intro;
   const mapName=document.querySelector('.map-name');if(mapName)mapName.textContent=m.mapTitle;
@@ -126,20 +127,24 @@ function summary(){
   $('statSize').innerHTML=sz+' <em>VS</em> '+sz;
   $('statSize').nextElementSibling.textContent=duel?'单挑人数':'人机对抗';
   $('statGoal').textContent=roundGoal();
+  $('statGoal').nextElementSibling.textContent=breach?'胜局目标':'目标击杀';
   $('statTime').textContent=clockText(matchDuration(prefs.mode,sz));
-  $('primaryName').textContent=knife?('纯近战 · '+names[prefs.melee]):sniper?('AWM 锁定 · '+names[prefs.melee]):(names[prefs.primary]+' · '+names[prefs.melee]);
+  $('statTime').nextElementSibling.textContent=breach?'每回合时限':'对局时限';
+  $('mapPick').hidden=breach;
+  $('primaryName').textContent=breach?'M4A1 · 固定装具':knife?('纯近战 · '+names[prefs.melee]):sniper?('AWM 锁定 · '+names[prefs.melee]):(names[prefs.primary]+' · '+names[prefs.melee]);
+  $('armory').lastElementChild.textContent=breach?'查看':'更换';
   for(const btn of $('mapPick').querySelectorAll('[data-pref=map]')){
     btn.setAttribute('aria-pressed',String(btn.dataset.value===prefs.map));
   }
   for(const btn of $('modePick').querySelectorAll('[data-pref=mode]')){
     btn.setAttribute('aria-pressed',String(btn.dataset.value===prefs.mode));
   }
-  if(!$('deploy').disabled)put('deployLabel',duel?'开始单挑':knife?'开始刀战':sniper?'开始狙击对决':'开始对局');
+  if(!$('deploy').disabled)put('deployLabel',breach?'开始爆破':duel?'开始单挑':knife?'开始刀战':sniper?'开始狙击对决':'开始对局');
 }
 function switchMap(mapId){
   const m=maps[mapId]||maps.ship;
   if(!renderer||world?.id===m.id)return;
-  localMatch?.clearScene();
+  localMatch?.dispose();
   world?.dispose?.();
   scene.clear();
   world=m.build(scene);
@@ -153,7 +158,7 @@ function switchMap(mapId){
   put('readyText',m.readyText);
 }
 function applyPref(key){
-  if(key==='map')switchMap(prefs.map);
+  if(key==='map'||key==='mode')switchMap(currentMap().id);
   if(key==='tod'){world?.setTime(prefs.tod);view?.syncEnv?.(world?.id,prefs.tod);}
   if(key==='quality'){world?.setQuality(prefs.quality);if(renderer&&view)resize();}
   if(renderer&&(key==='tod'||key==='quality'))renderer.shadowMap.needsUpdate=true;
@@ -177,6 +182,13 @@ function syncSetupLocks(){
     const group=panel.querySelector('[data-pref='+key+']')?.closest('fieldset');
     if(group)group.hidden=!modes.includes(prefs.mode);
   }
+  const mapGroup=panel.querySelector('[data-pref=map]')?.closest('fieldset');
+  const breach=prefs.mode==='breach';
+  if(mapGroup)mapGroup.hidden=breach;
+  for(const btn of panel.querySelectorAll('[data-pref=team]')){
+    const team=Number(btn.dataset.value);
+    btn.textContent=breach?sideName[team]+'开局':teams[team];
+  }
 }
 function bindPrefs(container=panel){
   for(const btn of container.querySelectorAll('[data-pref]'))btn.onclick=()=>{
@@ -186,6 +198,10 @@ function bindPrefs(container=panel){
   syncSetupLocks();
 }
 function armory(inGame=false){
+  if((inGame?match.state.mode:prefs.mode)==='breach'){
+    if(!inGame)showDialog('armory','DEMOLITION','固定装具','<p class="panelNote">全员使用 M4A1、沙漠之鹰和军刀。每队每回合有一颗烟雾弹，由队内一人携带。</p>');
+    return;
+  }
   if(inGame){if(mode==='playing')match.pause();setMode('paused');release();}
   const currentMode=inGame?match?.state?.mode:prefs.mode;
   const knife=currentMode==='knife',sniper=currentMode==='sniper';
@@ -313,6 +329,14 @@ function staticMapLayer(target,horizontal){
     ctx.setLineDash([.8,.65]);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length-.8,0);ctx.stroke();
     ctx.beginPath();ctx.moveTo(length,0);ctx.lineTo(length-1.5,-.82);ctx.lineTo(length-1.5,.82);ctx.closePath();ctx.fill();ctx.restore();
   }
+  if(world.site){
+    const {x,z,radius}=world.site;
+    ctx.fillStyle='#f1c67566';ctx.strokeStyle='#f1c675';ctx.lineWidth=.22;
+    ctx.beginPath();ctx.arc(x,z,radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.save();ctx.translate(x,z);if(horizontal)ctx.rotate(Math.PI/2);
+    ctx.fillStyle='#ffe4a3';ctx.font='bold 2.3px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('A',0,.08);ctx.restore();
+  }
   ctx.restore();
   const entry={world,w,h,horizontal,sc,layer:off};mapCache.set(target,entry);return entry;
 }
@@ -322,6 +346,11 @@ function drawMap(target,state=null,horizontal=false){
   ctx.clearRect(0,0,w,h);ctx.drawImage(layer,0,0);
   if(!state)return;
   ctx.save();ctx.translate(w/2,h/2);if(horizontal)ctx.rotate(-Math.PI/2);ctx.scale(sc,sc);
+  const breach=state.breach,bomb=breach?.bomb;
+  if(bomb?.position&&(bomb.status==='planted'||state.team===breach.attack)){
+    ctx.fillStyle=bomb.status==='planted'?'#ff8b76':'#ffce64';
+    ctx.fillRect(bomb.position.x-.48,bomb.position.z-.48,.96,.96);
+  }
   for(const a of state.actors){if(!a.alive||a.team!==state.team&&!(a.radarT>0))continue;ctx.beginPath();ctx.fillStyle=a.team===state.team?'#8ed1ee':'#ff8170';ctx.arc(a.x,a.z,.75,0,7);ctx.fill();}
   if(state.alive){const p=state.player;ctx.translate(p.x,p.z);ctx.rotate(-p.yaw);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,9.5,-Math.PI/2-.52,-Math.PI/2+.52);ctx.closePath();ctx.fillStyle='rgba(255,206,100,.14)';ctx.fill();ctx.beginPath();ctx.moveTo(0,-1.55);ctx.lineTo(.95,.90);ctx.lineTo(0,.55);ctx.lineTo(-.95,.90);ctx.closePath();ctx.fillStyle='#ffce64';ctx.fill();}
   ctx.restore();
@@ -345,6 +374,7 @@ function release(){if(document.pointerLockElement)document.exitPointerLock();}
 function closePanel(){stopRebind();if(panel.open)panel.close();dialogKind='';}
 function resetFeedback(){clearAnnouncement();deckAudio.reset();$('feed').replaceChildren();$('notice').hidden=true;}
 function start(){
+  switchMap(currentMap().id);
   resetFeedback();closePanel();setMode('playing');setSound();
   match.start({...prefs,goal:roundGoal()});match.input('fov',prefs.fov);canvas.focus();lock();
 }
@@ -398,14 +428,16 @@ const duelRoom=createDuelRoom({
   }
 });
 function resume(){closePanel();setMode('playing');match.resume();canvas.focus();lock();}
-function toMenu(){duelRoom.leave();stopOnlineMatch();localMatch?.clearScene();closePanel();release();setMode('menu');drawMap($('chart'),null,true);}
+function toMenu(){duelRoom.leave();stopOnlineMatch();localMatch?.clearScene();closePanel();release();setMode('menu');switchMap(currentMap().id);drawMap($('chart'),null,true);}
 function pauseUI(){
   if(mode!=='playing'&&mode!=='paused')return;
   match.pause();setMode('paused');release();
   const swapLabel=match.state.mode==='knife'||match.state.mode==='sniper'?'更换近战武器':'更换主武器/近战';
   const botSwap=match.state.mode==='duel'&&!onlineMatch;
-  showDialog('pause','MATCH MENU',onlineMatch?'好友对局进行中':'对局已暂停','<div class="actions"><button id="resume" class="primary">继续对局</button><button id="inLoadout" class="secondary">'+swapLabel+'</button>'+(botSwap?'<button id="inBotWeapon" class="secondary">电脑武器</button>':'')+'<button id="inCrosshair" class="secondary">自定义准星</button><button id="inBoard" class="secondary">查看战绩</button><button id="inSettings" class="secondary">设置与操作</button><button id="leave" class="secondary">返回甲板首页</button></div>');
-  $('inLoadout').onclick=()=>armory(true);if(botSwap)$('inBotWeapon').onclick=botWeapon;$('inCrosshair').onclick=crosshairStudio;$('inBoard').onclick=()=>showDialog('board','SCOREBOARD','团队战绩',board(match.state));$('resume').onclick=resume;$('inSettings').onclick=settings;$('leave').onclick=toMenu;
+  const swapButton=match.state.breach?'':'<button id="inLoadout" class="secondary">'+swapLabel+'</button>';
+  showDialog('pause','MATCH MENU',onlineMatch?'好友对局进行中':'对局已暂停','<div class="actions"><button id="resume" class="primary">继续对局</button>'+swapButton+(botSwap?'<button id="inBotWeapon" class="secondary">电脑武器</button>':'')+'<button id="inCrosshair" class="secondary">自定义准星</button><button id="inBoard" class="secondary">查看战绩</button><button id="inSettings" class="secondary">设置与操作</button><button id="leave" class="secondary">返回甲板首页</button></div>');
+  if(swapButton)$('inLoadout').onclick=()=>armory(true);
+  if(botSwap)$('inBotWeapon').onclick=botWeapon;$('inCrosshair').onclick=crosshairStudio;$('inBoard').onclick=()=>showDialog('board','SCOREBOARD','团队战绩',board(match.state));$('resume').onclick=resume;$('inSettings').onclick=settings;$('leave').onclick=toMenu;
 }
 function dismiss(){if(dialogKind==='duelRoom'){duelRoom.leave();closePanel();return;}if(dialogKind==='duelEnter'){resume();return;}if(dialogKind==='loadout'){resume();return;}if(dialogKind==='end'){if(onlineMatch)duelRoom.lobby();else toMenu();return;}if(dialogKind==='pause'){resume();return;}closePanel();if(mode==='paused')pauseUI();}
 $('closePanel').onclick=dismiss;panel.oncancel=e=>{e.preventDefault();dismiss();};
@@ -540,11 +572,13 @@ function friendTags(state){
   const group=$('friendTags'),w=innerWidth,h=innerHeight;
   let idx=0;
   for(const a of state.actors){
-    if(!a.alive||a.team!==state.team)continue;
+    if(!a.alive||a.team!==state.team||a.name===state.spectating&&state.breach)continue;
     while(group.children.length<=idx)group.append(document.createElement('small'));
     const tag=group.children[idx++];
-    labelPosition.set(a.x,a.y+1.98,a.z).project(camera);
-    const hide=labelPosition.z<0||labelPosition.z>1||Math.abs(labelPosition.x)>1||Math.abs(labelPosition.y)>1;
+    labelPosition.set(a.x,a.y+1.98,a.z);
+    const obscured=state.breach&&match.obscured(labelPosition);
+    labelPosition.project(camera);
+    const hide=obscured||labelPosition.z<0||labelPosition.z>1||Math.abs(labelPosition.x)>1||Math.abs(labelPosition.y)>1;
     if(tag.hidden!==hide)tag.hidden=hide;
     if(!hide){
       if(tag.textContent!==a.name)tag.textContent=a.name;
@@ -561,12 +595,49 @@ function syncCombatHud(mode){
   const knife=mode==='knife';
   $('ammo').parentElement.hidden=knife;
   touch.querySelector('[data-touch=cycle]').hidden=knife;
+  touch.querySelector('[data-touch=interact]').hidden=mode!=='breach';
   touch.querySelector('[data-touch=reload]').textContent=knife?'检视':'换弹';
   touch.querySelector('[data-touch=aim]').textContent=knife?'重击':'瞄准';
   for(const button of touch.querySelectorAll('[data-touch=fire]')){
     button.textContent=knife?'轻击':'开火';
     if(button.classList.contains('leftTrigger'))button.setAttribute('aria-label',knife?'左侧轻击':'左侧开火');
   }
+}
+const breachResults={
+  'timeout':'时间耗尽',
+  'attackers-eliminated':'进攻方全灭',
+  'defenders-eliminated':'防守方全灭',
+  'detonated':'装置引爆',
+  'defused':'装置拆除'
+};
+function breachHud(data){
+  const round=data.breach;
+  $('breachHud').hidden=!round;
+  $('smokeOverlay').hidden=!data.smokeInside;
+  for(const [team,label] of [...$('scoreBoard').querySelectorAll('label')].entries()){
+    if(!round)label.textContent=teams[team];
+    else label.textContent=(team===0?'蓝队':'红队')+' · '+sideName[round.sideOf(team)];
+  }
+  if(!round)return;
+  const {bomb,action,result}=round,attack=data.team===round.attack;
+  const interact=round.available(data.player),button=bindLabel(binds.interact);
+  const hold=coarse?'长按交互':'按住 '+button;
+  let status;
+  if(result)status=(result.winner===data.team?'我方赢得回合':'对方赢得回合')+' · '+breachResults[result.reason];
+  else if(interact==='plant')status=hold+' 下包';
+  else if(interact==='defuse')status=hold+' 拆包';
+  else if(interact==='pickup')status=hold+' 拾包';
+  else if(bomb.status==='planted')status=attack?'A 点已下包 · 守住装置':'A 点已下包 · 回防拆包';
+  else if(bomb.status==='dropped')status=attack?'装置掉落 · 前往雷达标记拾取':'守住 A 点';
+  else if(attack)status=bomb.carrier===data.player?'你携带装置 · 前往 A 点':'护送 '+bomb.carrier.name+' 前往 A 点';
+  else status='守住 A 点 · 阻止下包';
+  const half=round.changedSides?'已换边 · ':'';
+  const smoke=data.alive&&data.inventory[3].ammo?'　·　4 烟雾弹':'';
+  put('breachStatus',half+status+(!result?smoke:''));
+  const progress=$('breachProgress');
+  progress.hidden=!action;progress.value=round.progress;
+  if(action)progress.setAttribute('aria-label',action.kind==='plant'?'下包进度':'拆包进度');
+  $('touch').querySelector('[data-touch=interact]').textContent=data.alive?'交互':'观战';
 }
 function hudEvent(type,data){
   if(type==='sfx'){deckAudio.sfx(data);return;}
@@ -575,14 +646,22 @@ function hudEvent(type,data){
     syncCombatHud(data.mode);
     put('blue',String(data.score[0]).padStart(2,'0'));put('red',String(data.score[1]).padStart(2,'0'));
     put('hp',data.hp);put('ammo',isMelee(data.weapon)?'∞':data.ammo);put('reserve',data.reserve);
-    put('goalText',(data.mode==='knife'?'3v3 刀战 · ':data.mode==='duel'?'单挑 1v1 · ':data.mode==='sniper'?'狙击对决 · ':'')+'目标 '+data.target);put('weaponName',names[data.weapon]);put('armor',data.armor);
+    const round=data.breach,smoke=round&&data.weapon==='he';
+    const goal=round?'第 '+round.number+' 回合 · 先到 '+data.target+(round.bomb.status==='planted'&&round.phase==='live'?' · 引爆':'')
+      :(data.mode==='knife'?'3v3 刀战 · ':data.mode==='duel'?'单挑 1v1 · ':data.mode==='sniper'?'狙击对决 · ':'')+'目标 '+data.target;
+    put('goalText',goal);put('weaponName',smoke?'烟雾弹':names[data.weapon]);put('armor',data.armor);
+    breachHud(data);
     $('scopeOverlay').hidden=!data.zoom||!data.alive;
     $('adsOverlay').hidden=!data.aiming||!!data.zoom||!data.alive;
     put('aimName',data.aimName||'');$('aimName').style.color=data.aimTeam===data.team?'var(--ice)':'var(--red)';
     put('protection',data.protect>0&&data.alive?'出生保护 '+data.protect.toFixed(1)+' s':'');
     $('hud').classList.toggle('lowhp',data.hp<30&&data.alive);$('viewport').classList.toggle('spectate',!data.alive);
     const key=data.inventory.map(w=>w.id).join('/')+data.slot;
-    if(key!==rackKey){rackKey=key;$('slotRack').innerHTML=data.inventory.map((w,i)=>'<button data-slot="'+i+'" class="'+(data.slot===i?'selected':'')+'" aria-label="'+names[w.id]+'"><b>'+(i+1)+'</b>'+weaponIcon(w.id)+'</button>').join('');}
+    const rackState=key+(round?' '+data.inventory[3].ammo:'');
+    if(rackState!==rackKey){
+      rackKey=rackState;
+      $('slotRack').innerHTML=data.inventory.map((w,i)=>'<button data-slot="'+i+'" class="'+(data.slot===i?'selected':'')+'" aria-label="'+(round&&i===3?'烟雾弹':names[w.id])+'"'+(round&&i===3&&!w.ammo?' disabled':'')+'><b>'+(i+1)+'</b>'+weaponIcon(w.id)+'</button>').join('');
+    }
     if(!$('roster').hidden){const html=board(data);if(html!==boardKey){boardKey=html;$('roster').innerHTML=html;}}
     if(lastBearing!==null)$('bearing').style.transform='translate(-50%,-50%) rotate('+(data.player.yaw-lastBearing)+'rad)';
     put('clock',clockText(Math.ceil(data.remaining)));
@@ -592,7 +671,10 @@ function hudEvent(type,data){
     put('gunstatus',data.reloading?'正在换弹 '+Math.round((data.reloadProgress||0)*100)+'%':data.aiming?'瞄准':isMelee(data.weapon)?'右键重击':data.weapon==='he'?'投掷':!data.ammo?'弹匣已空':lowAmmo?'弹药不足':'就绪');
     $('cross').hidden=data.aiming||!data.alive;$('respawn').hidden=data.alive||data.phase==='ended';
     $('slotRack').hidden=!data.alive;
-    if(!data.alive)put('respawnLabel','被 '+data.killedBy+' 击倒 · '+Math.ceil(data.respawnIn)+' 秒后复活');
+    if(!data.alive){
+      const spectating=data.spectating?'观战 '+data.spectating+' · '+(coarse?'点观战切换':bindLabel(binds.interact)+' 切换'):'等待本回合结束';
+      put('respawnLabel',round?'已阵亡 · '+spectating:'被 '+data.killedBy+' 击倒 · '+Math.ceil(data.respawnIn)+' 秒后复活');
+    }
     const report=data.alive?null:data.deathReport;
     // Online snapshots re-create the object each tick; avoid re-announcing the same report.
     const reportKey=report?JSON.stringify(report):null;
@@ -626,7 +708,8 @@ function hudEvent(type,data){
     const mvp=[...data.scoreboard].sort((a,b)=>(b.kills*2-b.deaths+b.headshots)-(a.kills*2-a.deaths+a.headshots))[0];
     const knife=data.mode==='knife';
     const accuracy=knife?'挥刀命中 '+data.hits+' / '+data.attempts+'（'+data.accuracy+'%）':data.headshots+' 爆头 · 命中率 '+data.accuracy+'%';
-    showDialog('end',knife?'3v3 刀战 · 对局结算':data.mode==='duel'?'单挑 1v1 · 对局结算':data.mode==='sniper'?'狙击对决 · 对局结算':'MATCH RESULT',b===r?'双方平局':win?'我方胜利':'对方胜利','<div class="result"><span>'+b+'</span> · <b>'+r+'</b></div><div class="row">MVP <b>'+mvp.name+' · '+mvp.kills+' 击杀</b></div><p class="panelNote">你的战绩　'+data.kills+' 击杀 · '+data.deaths+' 阵亡 · '+accuracy+'</p>'+board(data)+'<div id="finalDeathReport"></div><div class="actions"><button id="again" class="primary">再来一局</button><button id="home" class="secondary">返回首页</button></div>');const finalReport=$('finalDeathReport');
+    const rounds=data.breach?'<ol class="breachHistory">'+data.breach.history.map(({attack,winner,reason})=>'<li>'+('蓝队 红队'.split(' ')[winner])+' · '+sideName[+(attack===winner)]+' · '+breachResults[reason]+'</li>').join('')+'</ol>':'';
+    showDialog('end',data.breach?'3v3 单点爆破 · 对局结算':knife?'3v3 刀战 · 对局结算':data.mode==='duel'?'单挑 1v1 · 对局结算':data.mode==='sniper'?'狙击对决 · 对局结算':'MATCH RESULT',b===r?'双方平局':win?'我方胜利':'对方胜利','<div class="result"><span>'+b+'</span> · <b>'+r+'</b></div><div class="row">MVP <b>'+mvp.name+' · '+mvp.kills+' 击杀</b></div>'+rounds+'<p class="panelNote">你的战绩　'+data.kills+' 击杀 · '+data.deaths+' 阵亡 · '+accuracy+'</p>'+board(data)+'<div id="finalDeathReport"></div><div class="actions"><button id="again" class="primary">再来一局</button><button id="home" class="secondary">返回首页</button></div>');const finalReport=$('finalDeathReport');
     if(finalReport&&!data.alive)renderDeathReport(finalReport,data.deathReport);
     if(onlineMatch){$('again').textContent='返回好友房';$('again').onclick=duelRoom.lobby;}else $('again').onclick=start;$('home').onclick=toMenu;
   }
@@ -657,6 +740,7 @@ function dispatchBind(code,down,repeat=false){
     return true;
   }
   if(def.kind==='hold'){
+    if(def.action==='interact'&&(match.state.mode!=='breach'||down&&repeat))return match.state.mode==='breach';
     match.input(def.action,down);
     return true;
   }
