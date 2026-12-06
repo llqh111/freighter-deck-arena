@@ -1298,7 +1298,7 @@ export function createDeckAudio() {
   }
 
   function setSurface(mapId) {
-    surface = (mapId === 'pyramid' || mapId === 'breach') ? 'stone' : 'deck';
+    surface = (mapId === 'pyramid' || mapId === 'breach' || mapId === 'alley') ? 'stone' : 'deck';
   }
 
   return {enable, prime, step, cue, reset, sfx, setVolume, setAkFinish, setSurface};

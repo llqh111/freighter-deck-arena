@@ -20,6 +20,11 @@ const MAP_REGISTRY = [
     modulePath: new URL('../pyramid-world.js', import.meta.url),
     exportName: 'buildPyramidWorld',
   },
+  {
+    name: 'alley',
+    modulePath: new URL('../alley-world.js', import.meta.url),
+    exportName: 'buildAlleyWorld',
+  },
 ];
 
 function assert(condition, message) {

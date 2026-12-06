@@ -1,13 +1,13 @@
-import {names,teams,groups,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=47';
+import {names,teams,groups,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=48';
 import * as T from './three.module.js';
-import {maps} from './maps.js?v=6';
-import {createMatch} from './match.js?v=69';
-import {createViewModel} from './viewmodel.js?v=81';
+import {maps} from './maps.js?v=7';
+import {createMatch} from './match.js?v=70';
+import {createViewModel} from './viewmodel.js?v=82';
 import {isMelee,melees} from './arsenal.js?v=33';
-import {createDeckAudio} from './deck-audio.js?v=52';
+import {createDeckAudio} from './deck-audio.js?v=53';
 import {loadCrosshair,saveCrosshair,applyCrosshair,drawViewportCrosshair,parseValorantCode,exportValorantCode,studioMarkup,CROSSHAIR_PRESETS} from './crosshair.js?v=15';
 import {createDuelClient} from './duel-client.js?v=52';
-import {createDuelRoom,invited} from './duel-room.js?v=24';
+import {createDuelRoom,invited} from './duel-room.js?v=25';
 import {matchRules,matchDuration} from './match-rules.js?v=25';
 import {breachRules,sideName} from './breach-round.js';
 import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=2';
@@ -72,7 +72,7 @@ function icon(key){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 function setSound(){deckAudio.enable(sound && mode==='playing');match?.input('sound',sound);if(!sound)globalThis.speechSynthesis?.cancel();$('sound').innerHTML=icon(sound?'sound':'mute');$('sound').setAttribute('aria-label',sound?'关闭声音':'开启声音');$('sound').setAttribute('aria-pressed',String(sound));try{localStorage.setItem('df-sound',sound?'on':'off');}catch{}}
 $('options').innerHTML=icon('options');setSound();
 $('sound').onclick=()=>{sound=!sound;setSound();};
-function setMode(next){fireFingers.clear();mobileCrouch=false;document.querySelector('[data-touch=crouch]').setAttribute('aria-pressed','false');if(next!=='playing')globalThis.speechSynthesis?.cancel();$('roster').hidden=true;mode=next;frameDirty=true;draggingMouse=false;touchLook=null;deckAudio.enable(sound && next==='playing');document.body.dataset.mode=mode;$('hud').hidden=mode==='menu';$('touch').hidden=!(coarse&&mode==='playing');}
+function setMode(next){fireFingers.clear();mobileCrouch=false;document.querySelector('[data-touch=crouch]').setAttribute('aria-pressed','false');if(next!=='playing')globalThis.speechSynthesis?.cancel();if(next==='menu')$('notice').hidden=true;$('roster').hidden=true;mode=next;frameDirty=true;draggingMouse=false;touchLook=null;deckAudio.enable(sound && next==='playing');document.body.dataset.mode=mode;$('hud').hidden=mode==='menu';$('touch').hidden=!(coarse&&mode==='playing');}
 function showDialog(kind,sub,title,html){
   dialogKind=kind;panel.dataset.dialog=kind;$('panelSub').textContent=sub;$('panelTitle').textContent=title;$('panelContent').innerHTML=html;
   if(!panel.open)panel.showModal();
@@ -106,6 +106,8 @@ try{const saved=JSON.parse(localStorage.getItem('df-lobby')||'{}');
   if(Number.isFinite(saved.vol))prefs.vol=T.MathUtils.clamp(saved.vol,0,1);if(Number.isFinite(saved.fov))prefs.fov=T.MathUtils.clamp(saved.fov,65,100);
 }catch{}
 const params=new URLSearchParams(location.search);
+
+const localMapInspect=params.get('inspect')==='1'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 const openMode=params.get('mode'),openMap=params.get('map');
 if(Object.hasOwn(maps,openMap)&&openMap!=='breach')prefs.map=openMap;
 if(invited)prefs.mode='duel';
@@ -317,11 +319,15 @@ function staticMapLayer(target,horizontal){
   ctx.save();ctx.translate(w/2,h/2);if(horizontal)ctx.rotate(-Math.PI/2);ctx.scale(sc,sc);
   ctx.fillStyle='#203138';ctx.strokeStyle='#8a9c95';ctx.lineWidth=1/sc;
   ctx.fillRect(-dx/2,-dz/2,dx,dz);ctx.strokeRect(-dx/2,-dz/2,dx,dz);
-  const mapStyleColors={blue:'#3c6e91',red:'#9e4e41',mid:'#5e6a73',crate:'#a88456',wall:'#7b878c'};
+  const mapStyleColors={blue:'#3c6e91',red:'#9e4e41',mid:'#5e6a73',crate:'#a88456',door:'#704b2a',wall:'#7b878c',building:'#657678',ramp:'#84938b',bridge:'#8f7db8b8'};
   for(const s of world.solids){
     ctx.save();ctx.translate(s.x,s.z);ctx.rotate(-(s.yaw||0));
     ctx.fillStyle=s.style?mapStyleColors[s.style]||'#6d807e':(s.bottom>1.8?'#65757566':s.top<2?'#a5997b':'#6d807e');
-    ctx.fillRect(-s.w/2,-s.d/2,s.w,s.d);ctx.restore();
+    ctx.fillRect(-s.w/2,-s.d/2,s.w,s.d);
+    if(s.style==='bridge'){
+      ctx.strokeStyle='#d4c5f5';ctx.lineWidth=.20;ctx.strokeRect(-s.w/2,-s.d/2,s.w,s.d);
+    }
+    ctx.restore();
   }
   for(let t=0;t<2;t++){
     ctx.fillStyle=t?'#ff816e':'#78cbea';const z=world.spawns[t][0].z;
@@ -988,15 +994,28 @@ function resize(){
   for(const c of [camera,fly]){c.aspect=aspect;c.updateProjectionMatrix();}view.resize(aspect);
   updateCrosshair();frameDirty=true;
 }
+let inspectBadge=null, inspectFpsFrames=0, inspectFpsLast=0, inspectShotActive=false, inspectShotSpec=null;
 function render(time){
   const t=time*.001,delta=Math.max(0,t-elapsed),dt=Math.min(.08,delta);elapsed=t;
+  if(inspectBadge){
+    inspectFpsFrames++;
+    if(!inspectFpsLast)inspectFpsLast=time;
+    const span=time-inspectFpsLast;
+    if(span>=500){
+      const fps=(inspectFpsFrames*1000/span).toFixed(1);
+      const total=match?.state?(1+(match.state.actors?.length||0)):0;
+      const drawCalls=renderer?.info?.render?.calls??0;
+      inspectBadge.textContent=`FPS: ${fps} | map: ${world?.id||'-'} | ${mode} | ${total}p | calls: ${drawCalls}`;
+      inspectFpsFrames=0;inspectFpsLast=time;
+    }
+  }
   if((mode==='paused'||mode==='ended')&&!frameDirty&&time-lastIdleRender<66)return;
   if(mode==='paused'||mode==='ended'){lastIdleRender=time;frameDirty=false;}
   world.update(t,dt);
   if(mode==='menu'){
     const drift=Math.sin(t*.07)*.6;
-    const mc=world.menuCamera||{pos:[19,11.3,28.8],lookAt:[-1.9,2.0,-6.3]};
-    fly.position.set(mc.pos[0]+drift,mc.pos[1],mc.pos[2]);fly.lookAt(...mc.lookAt);
+    const mc=globalThis.__ARENA_CAM_OVERRIDE__||world.menuCamera||{pos:[19,11.3,28.8],lookAt:[-1.9,2.0,-6.3]};
+    fly.position.set(mc.pos[0]+(globalThis.__ARENA_CAM_OVERRIDE__?0:drift),mc.pos[1],mc.pos[2]);fly.lookAt(...mc.lookAt);
     renderer.clear();renderer.render(scene,fly);
   }else{
     if(mode==='playing'){
@@ -1009,6 +1028,13 @@ function render(time){
           match.update(step,t);left-=step;
         }while(left>1e-5&&mode==='playing');
       }else match.update(dt,t);
+      if(inspectShotActive&&inspectShotSpec){
+        const p=match.state.player;
+        p.x=inspectShotSpec.x;p.y=inspectShotSpec.y;p.z=inspectShotSpec.z;p.yaw=inspectShotSpec.yaw;p.vx=0;p.vz=0;p.shield=99;
+        camera.position.set(p.x,p.y+1.60,p.z);
+        camera.rotation.set(inspectShotSpec.pitch||0,p.yaw,0,'YXZ');
+        camera.updateMatrixWorld();
+      }
       const s=match.state;
       const focalPixels=innerHeight/(2*Math.tan(camera.fov*Math.PI/360));
       $('cross').style.setProperty('--gap',Math.min(38,s.spread*focalPixels).toFixed(1)+'px');
@@ -1183,11 +1209,63 @@ async function init(){
       toggleSlowMo:()=>{view.karambitConfig.slowMo=!view.karambitConfig.slowMo;return view.karambitConfig.slowMo;},
       toggleTrail:()=>{view.karambitConfig.showTrail=!view.karambitConfig.showTrail;return view.karambitConfig.showTrail;}
     };
+    if(localMapInspect){
+      const shotName=params.get('shot');
+      const inspectSize=Number(params.get('size'));
+      if([3,4,6,8].includes(inspectSize))prefs.size=inspectSize;
+      if(!shotName){
+        inspectBadge=document.createElement('div');
+        inspectBadge.id='inspectBadge';
+        inspectBadge.style.cssText='position:fixed;left:12px;bottom:86px;z-index:9999;background:rgba(10,16,20,.82);color:#f3d27a;font:600 12px/1.4 Consolas,monospace;padding:5px 9px;border:1px solid #f3d27a55;border-radius:3px;pointer-events:none;';
+        inspectBadge.textContent='FPS: --';
+        document.body.append(inspectBadge);
+      }
+      globalThis.__ARENA_INSPECT__={
+        getWorld:()=>world,
+        getMatch:()=>match,
+        getPrefs:()=>prefs,
+        getCamera:()=>camera,
+        getFlyCamera:()=>fly,
+        getRenderer:()=>renderer,
+        getScene:()=>scene,
+        setMenuCam:(pos,lookAt)=>{globalThis.__ARENA_CAM_OVERRIDE__=pos?{pos,lookAt}:null;frameDirty=true;},
+        setMode:m=>setMode(m),
+        startMatch:()=>start()
+      };
+    }
     match=localMatch=createMatch({scene,camera,world,view,emit:hudEvent});for(const key of ['quality','tod','vol','fov','akFinish','butterflyFinish','m9Finish','karambitFinish'])applyPref(key);setSound();resize();
     await view.ready;
     await prewarm();
     render(performance.now());drawMap($('chart'),null,true);renderer.setAnimationLoop(render);
     $('deploy').disabled=false;summary();$('readyText').textContent=currentMap().readyText;addEventListener('resize',resize);
+    if(localMapInspect){
+      const shotName=params.get('shot');
+      const fpShots={
+        blue_exit:{x:-9.8,y:0,z:14.6,yaw:0.28,pitch:-0.02},
+        red_exit:{x:9.8,y:0,z:-14.6,yaw:Math.PI+0.28,pitch:-0.02},
+        bridge:{x:-2.4,y:2.52,z:0.8,yaw:-Math.PI/2+0.12,pitch:-0.06},
+        underpass:{x:0.0,y:0,z:7.2,yaw:0.0,pitch:0.05},
+        lane1_door:{x:-13.9,y:0,z:-2.6,yaw:0.0,pitch:0.02},
+        lane1:{x:-13.6,y:0,z:10.4,yaw:0.05,pitch:-0.02},
+        lane3:{x:13.2,y:0,z:10.6,yaw:-0.05,pitch:-0.02},
+        white_room:{x:14.55,y:0,z:14.75,yaw:0.0,pitch:-0.02}
+      };
+      if(shotName==='topdown'||shotName==='overview'){
+        for(const sel of ['#menu','#mast','#foot','.map-preview','.shade']){
+          const el=document.querySelector(sel);if(el)el.style.display='none';
+        }
+        globalThis.__ARENA_CAM_OVERRIDE__=shotName==='topdown'
+          ? {pos:[0,45.5,0.08],lookAt:[0,0,0]}
+          : {pos:[-18.5,19.5,16.5],lookAt:[0,1.5,-1.0]};
+        frameDirty=true;
+      }else if(shotName&&fpShots[shotName]){
+        inspectShotSpec=fpShots[shotName];
+        inspectShotActive=true;
+        prefs.size=6;
+        start();
+        $('notice').hidden=true;
+      }
+    }
     if(invited)duelRoom.open(true);
   }catch(e){console.error(e);$('deployLabel').textContent='无法载入';$('readyText').textContent='3D 场景未能启动';notify('无法启动 3D 画面。请在开启硬件加速的 Chrome 或 Edge 中打开。');}
 }

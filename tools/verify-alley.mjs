@@ -1,0 +1,271 @@
+import * as T from '../three.module.js';
+import {buildAlleyWorld} from '../alley-world.js';
+import {createMatch} from '../match.js';
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+function makeRayChecker(world) {
+  const colliders = world.solids.map(s => {
+    const yaw = s.yaw || 0;
+    return {
+      ...s,
+      c: Math.cos(yaw),
+      n: Math.sin(yaw),
+      box: new T.Box3(new T.Vector3(-s.w / 2, s.bottom, -s.d / 2), new T.Vector3(s.w / 2, s.top, s.d / 2)),
+    };
+  });
+  const localRay = new T.Ray();
+  const tmp = new T.Vector3();
+  return function hasLOS(a, b) {
+    const origin = new T.Vector3(a.x, a.y, a.z);
+    const dir = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z);
+    const dist = dir.length();
+    if (dist < 1e-4) return true;
+    dir.multiplyScalar(1 / dist);
+    for (const s of colliders) {
+      const dx = origin.x - s.x, dz = origin.z - s.z;
+      localRay.origin.set(dx * s.c - dz * s.n, origin.y, dx * s.n + dz * s.c);
+      localRay.direction.set(dir.x * s.c - dir.z * s.n, dir.y, dir.x * s.n + dir.z * s.c);
+      const hit = localRay.intersectBox(s.box, tmp);
+      if (hit && localRay.origin.distanceTo(hit) < dist - 0.05) return false;
+    }
+    return true;
+  };
+}
+
+function makeStubs() {
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(78, 1, 0.05, 120);
+  const fx = new Proxy({reset() {}}, {get: (t, k) => (k in t ? t[k] : () => {})});
+  const view = new Proxy({}, {get: () => () => {}});
+  return {scene, camera, fx, view};
+}
+
+const world = buildAlleyWorld();
+const hasLOS = makeRayChecker(world);
+const BRIDGE_Y = world.ai.bridgeY;
+
+// 1. Spawn Sightline Safety Audit
+const threatPoints = [
+  {name: 'bridge-center', x: 0, y: BRIDGE_Y + 1.60, z: 0},
+  {name: 'bridge-east', x: 2.5, y: BRIDGE_Y + 1.60, z: 0},
+  {name: 'bridge-west', x: -2.5, y: BRIDGE_Y + 1.60, z: 0},
+  {name: 'lane1-mid', x: -13.6, y: 1.60, z: 0},
+  {name: 'lane3-mid', x: 13.4, y: 1.60, z: 0},
+  {name: 'lane3-north', x: 13.4, y: 1.60, z: -11.0},
+  {name: 'lane3-south', x: 13.4, y: 1.60, z: 11.0},
+  {name: 'lane1-north', x: -13.6, y: 1.60, z: -11.0},
+  {name: 'lane1-south', x: -13.6, y: 1.60, z: 11.0},
+  {name: 'mid-underpass', x: 0, y: 1.60, z: 0},
+];
+let spawnLeaks = 0;
+for (let team = 0; team < 2; team++) {
+  world.spawns[team].forEach((sp, idx) => {
+    const spEye = {x: sp.x, y: (sp.y ?? 0) + 1.60, z: sp.z};
+    for (const tp of threatPoints) {
+      if (hasLOS(tp, spEye)) {
+        console.error(`[SPAWN LEAK] team=${team} spawn[${idx}] (${sp.x},${sp.z}) visible from ${tp.name} (${tp.x},${tp.y},${tp.z})`);
+        spawnLeaks++;
+      }
+    }
+  });
+}
+assert(spawnLeaks === 0, `Found ${spawnLeaks} spawn sightline leaks!`);
+console.log('[PASS] Spawn safety audit: 0/16 spawns exposed to horizontal bridge, 1道, 2道 mid doors, 3道, or underpass');
+
+{
+  const {scene, camera, fx, view} = makeStubs();
+  const match = createMatch({scene, camera, world: {...world, fx}, view});
+  for (const team of [0, 1]) {
+    const ownDirection = team === 0 ? 1 : -1;
+    for (const spawn of world.spawns[team]) {
+      match.start({mode: 'tdm', size: 3, team});
+      const p = match.state.player;
+      const side = Math.sign(spawn.x);
+      Object.assign(p, spawn, {shield: 99});
+      assert(ownDirection * Math.cos(p.yaw) > 0, 'Spawn must face into the map');
+      match.input('forward', true);
+      for (let tick = 0; tick < 180 && side * p.x < 9.1; tick++) match.update(1 / 60);
+      assert(side * p.x >= 9.1 && Math.abs(p.z) < Math.abs(spawn.z), 'Spawn heading must reach the courtyard corner');
+      p.yaw = team === 0 ? 0 : Math.PI;
+      for (let tick = 0; tick < 100 && ownDirection * p.z > 12.4; tick++) match.update(1 / 60);
+      assert(ownDirection * p.z <= 12.4, 'The selected courtyard exit must be reachable on foot');
+    }
+    const p = match.state.player;
+    match.input('forward', false);
+    Object.assign(p, {alive: false, respawn: 2.5});
+    for (let tick = 0; tick < 149; tick++) match.update(1 / 60);
+    assert(!p.alive, 'TDM player must remain dead during the respawn delay');
+    match.update(1 / 60);
+    match.update(1 / 60);
+    assert(p.alive && p.shield > 0 && world.spawns[team].some(spawn =>
+      p.x === spawn.x && p.z === spawn.z && p.yaw === spawn.yaw),
+      'TDM player must respawn with protection and the selected courtyard heading');
+  }
+  match.dispose();
+  console.log('[PASS] All 16 spawn headings lead to walkable turns through both exits of each courtyard');
+  console.log('[PASS] TDM respawn delay, courtyard heading and protection for both teams');
+}
+
+// 2. Horizontal Bridge & Mid Doors Tactical Audit
+const bridgeEye = {x: 0, y: BRIDGE_Y + 1.60, z: 0};
+const bridgeEdgeN = {x: 0.2, y: BRIDGE_Y + 1.60, z: -2.0};
+const bridgeEdgeS = {x: 0.2, y: BRIDGE_Y + 1.60, z: 2.0};
+assert(!hasLOS(bridgeEye, {x: -13.6, y: 1.4, z: 7}), 'Horizontal bridge should NOT watch 1道 deep!');
+assert(!hasLOS(bridgeEye, {x: 13.4, y: 1.4, z: -7}), 'Horizontal bridge should NOT watch 3道 deep!');
+assert(hasLOS(bridgeEdgeN, {x: 0, y: 1.4, z: -6.5}), 'Horizontal bridge north parapet should contest North 2道!');
+assert(hasLOS(bridgeEdgeS, {x: 0, y: 1.4, z: 6.5}), 'Horizontal bridge south parapet should contest South 2道!');
+assert(hasLOS({x: 0, y: 1.60, z: 11.5}, {x: 0, y: 1.60, z: -11.5}), '2道 Mid Double Doors should have clean North-South under-bridge sniper line!');
+assert(!hasLOS({x: 0, y: BRIDGE_Y + 1.60, z: 0}, {x: 0, y: 1.4, z: 0}), 'Bridge deck should shield underpass from directly above!');
+const doorSolids = world.solids.filter(s => s.style === 'door');
+assert(doorSolids.length === 2 && doorSolids.every(s => s.material === 'wood'), `Expected 2 penetrable wooden door leaves on 1道, got ${doorSolids.length}`);
+console.log(`[PASS] Horizontal bridge tactical balance, 2道 underpass sightlines & iconic 1道 ajar double wood door (${doorSolids.length} leaves) verified`);
+
+// 3. Player Physical Traversal:
+//    (A) East <-> West ACROSS Horizontal Bridge (no jump!)
+//    (B) North <-> South UNDER Horizontal Bridge along 2道 (y = 0)
+//    (C) North <-> South through iconic 1道 ajar double wood door (z = -6.6)
+{
+  const {scene, camera, fx, view} = makeStubs();
+  const match = createMatch({scene, camera, world: {...world, fx}, view, emit: () => {}});
+  match.start({mode: 'tdm', size: 3, goal: 50, diff: 'easy', team: 0});
+  const p = match.state.player;
+
+  // (A) Walk East from 1道 (-12.5, 0, 1.05) -> UP horizontal bridge -> DOWN to 3道 (+12.5, 0, 1.05)
+  p.x = -12.5; p.y = 0; p.z = 1.05; p.yaw = -Math.PI / 2; p.shield = 99;
+  let maxY = 0, bridgeCrossTicks = 0;
+  match.input('forward', true);
+  match.input('sprint', true);
+  for (let t = 0; t < 360; t++) {
+    match.update(1 / 60);
+    bridgeCrossTicks++;
+    if (p.y > maxY) maxY = p.y;
+    if (p.x >= 12.2) break;
+  }
+  match.input('forward', false);
+  match.input('sprint', false);
+  for (let t = 0; t < 25; t++) match.update(1 / 60);
+  assert(maxY >= BRIDGE_Y - 0.02, `Player failed to climb horizontal bridge smoothly without jumping! maxY=${maxY}`);
+  assert(p.x >= 11.8 && p.y <= 0.05, `Player failed to descend East bridge ramp cleanly! x=${p.x.toFixed(2)}, y=${p.y.toFixed(2)}`);
+  console.log(`[PASS] Player 1道→横桥(y=${maxY.toFixed(2)}m)→3道 (no jump): ${(bridgeCrossTicks / 60).toFixed(2)}s`);
+
+  // (B) Walk North along 2道 (0, 0, 12.2) UNDER the horizontal bridge to (0, 0, -12.2)
+  p.x = 0; p.y = 0; p.z = 12.2; p.yaw = 0; p.shield = 99;
+  let underBridgePassed = false, maxUnderY = 0, midTicks = 0;
+  match.input('forward', true);
+  match.input('sprint', true);
+  for (let t = 0; t < 360; t++) {
+    match.update(1 / 60);
+    midTicks++;
+    if (Math.abs(p.z) < 2.0) {
+      underBridgePassed = true;
+      if (p.y > maxUnderY) maxUnderY = p.y;
+    }
+    if (p.z <= -12.0) break;
+  }
+  match.input('forward', false);
+  match.input('sprint', false);
+  assert(underBridgePassed && p.z <= -11.8 && maxUnderY < 0.05, `Player failed 2道 under-bridge traversal! z=${p.z.toFixed(2)}, maxUnderY=${maxUnderY}`);
+  console.log(`[PASS] Player 2道桥下南北直穿 (y=${maxUnderY.toFixed(2)}m): ${(midTicks / 60).toFixed(2)}s`);
+
+  for (const z of [-2.34, 2.34]) {
+    for (const [x, ceiling] of [[0, 2.23], [-2.02, 1.92], [2.02, 1.92]]) {
+      match.start({mode: 'tdm', size: 3, goal: 50, team: 0});
+      Object.assign(p, {x, y: 0, z, shield: 99});
+      match.input('jump', true);
+      let maxHeadY = 1.74;
+      for (let tick = 0; tick < 60; tick++) {
+        match.update(1 / 60);
+        maxHeadY = Math.max(maxHeadY, p.y + 1.74);
+      }
+      assert(Math.abs(maxHeadY - ceiling) < 0.01 && p.y === 0,
+        `Jump at bridge mouth (${x}, ${z}) must hit the visible stone at y=${ceiling}, got ${maxHeadY}`);
+    }
+  }
+  console.log('[PASS] Jumps beneath both bridge mouths stop at the visible stone and land on the lower route');
+
+  // (C) Walk North through iconic 1道 ajar double wood door at z = -6.6
+  p.x = -13.9; p.y = 0; p.z = -3.0; p.yaw = 0; p.shield = 99;
+  match.input('forward', true);
+  match.input('sprint', true);
+  for (let t = 0; t < 180; t++) {
+    match.update(1 / 60);
+    if (p.z <= -10.0) break;
+  }
+  match.input('forward', false);
+  match.input('sprint', false);
+  assert(p.z <= -9.8, `Player failed to walk cleanly through 1道 double wood door! z=${p.z.toFixed(2)}`);
+  console.log(`[PASS] Player 1道半开木门通行验证: z=-3.0 → ${p.z.toFixed(2)}`);
+}
+
+// 4. Multi-Scale TDM Simulation Audit (3v3, 4v4, 6v6, 8v8)
+const sizes = [3, 4, 6, 8];
+for (const size of sizes) {
+  const {scene, camera, fx, view} = makeStubs();
+  const killsByZone = {lane1: 0, lane2: 0, lane3: 0, bridge: 0, underpass: 0};
+  const match = createMatch({
+    scene, camera, world: {...world, fx}, view,
+    emit: (type, data) => {
+      if (type === 'feed') {
+        const all = [match.state.player, ...match.state.actors];
+        const killer = all.find(u => u.name === data.killer);
+        if (killer) {
+          if (killer.x < -10.4) killsByZone.lane1++;
+          else if (killer.x > 10.4) killsByZone.lane3++;
+          else killsByZone.lane2++;
+          if (killer.y >= 2.0) killsByZone.bridge++;
+          else if (Math.abs(killer.x) <= 3.2 && Math.abs(killer.z) <= 2.6 && killer.y < 0.4) killsByZone.underpass++;
+        }
+      }
+    }
+  });
+  match.start({mode: 'tdm', size, goal: 30, diff: 'normal', team: 0});
+  const allUnits = [match.state.player, ...match.state.actors];
+  const blueCount = allUnits.filter(u => u.team === 0).length;
+  const redCount = allUnits.filter(u => u.team === 1).length;
+  assert(allUnits.length === size * 2 && blueCount === size && redCount === size,
+    `Expected ${size}v${size} (${size * 2} total), got ${blueCount}v${redCount}`);
+
+  let bridgeBotTicks = 0, underpassBotTicks = 0, lane1Ticks = 0, lane2Ticks = 0, lane3Ticks = 0;
+  const bridgeVisitors = new Set(), underpassVisitors = new Set();
+
+  let ticks = 0;
+  const simLimit = 60 * 90;
+  while (match.state.phase === 'playing' && ticks < simLimit) {
+    match.update(1 / 60);
+    ticks++;
+    for (const b of match.state.actors) {
+      if (!b.alive) continue;
+      if (Math.abs(b.z) < 13.8) {
+        if (b.x < -10.4) lane1Ticks++;
+        else if (b.x > 10.4) lane3Ticks++;
+        else if (Math.abs(b.x) <= 3.5) lane2Ticks++;
+      }
+      if (b.y >= 2.0 && Math.abs(b.x) <= 3.6) {
+        bridgeBotTicks++;
+        bridgeVisitors.add(b.id);
+      }
+      if (Math.abs(b.x) <= 3.0 && Math.abs(b.z) <= 2.5 && b.y < 0.4) {
+        underpassBotTicks++;
+        underpassVisitors.add(b.id);
+      }
+    }
+  }
+  const totalMain = Math.max(1, lane1Ticks + lane2Ticks + lane3Ticks);
+  const pct = n => (n * 100 / totalMain).toFixed(1) + '%';
+
+  console.log(
+    `[PASS] ${size}v${size} (${allUnits.length}p): score=${match.state.score.join('-')} in ${(ticks / 60).toFixed(1)}s | ` +
+    `3-lane 1道=${pct(lane1Ticks)} 2道=${pct(lane2Ticks)} 3道=${pct(lane3Ticks)} | ` +
+    `bridgeBots=${bridgeVisitors.size} (${bridgeBotTicks}t) underpassBots=${underpassVisitors.size} (${underpassBotTicks}t) | ` +
+    `kills=${JSON.stringify(killsByZone)}`
+  );
+
+  assert(lane1Ticks > 0 && lane2Ticks > 0 && lane3Ticks > 0, `${size}v${size}: All 3 lanes must be active!`);
+  assert(bridgeVisitors.size >= 1, `${size}v${size}: Bots must actively traverse the horizontal bridge!`);
+  assert(underpassVisitors.size >= 1, `${size}v${size}: Bots must actively traverse the 2道 underpass beneath the bridge!`);
+}
+
+console.log('\nALL HORIZONTAL-BRIDGE ALLEY AUDITS PASSED!');

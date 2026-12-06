@@ -1,6 +1,7 @@
 import {buildWorld} from './world.js?v=25';
 import {buildPyramidWorld} from './pyramid-world.js?v=4';
 import {buildBreachWorld} from './breach-world.js';
+import {buildAlleyWorld} from './alley-world.js?v=1';
 
 export const maps={
   ship:{
@@ -35,7 +36,18 @@ export const maps={
     legend:['保卫者墓室','潜伏者墓室','侧翼通道方向'],
     readyText:'神殿就绪',
     build:buildPyramidWorld
+  },
+  alley:{
+    id:'alley',
+    name:'巷战',
+    eng:'STREET COMBAT',
+    intro:'经典老城街区团队竞技：2×2 灰泥民宅围合 1道木门短巷、2道桥下中路与 3道开阔长巷，东西横向中桥快速换线，支持 3v3 至 8v8 快节奏激战。',
+    mapTitle:'巷战平面图',
+    radarLabel:'街区雷达',
+    legend:['保卫者庭院','潜伏者庭院','横向中桥方向'],
+    readyText:'街区就绪',
+    build:buildAlleyWorld
   }
 };
 
-export const mapOrder=['ship','pyramid'];
+export const mapOrder=['ship','pyramid','alley'];

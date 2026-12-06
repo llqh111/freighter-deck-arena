@@ -123,13 +123,18 @@ button[data-pref=butterflyFinish][data-value=violet-tide]::before{background:lin
 
 #hud:has(#respawn:not([hidden])) #feed{visibility:hidden}
 
-#mapPick{margin-top:12px;max-width:min(300px,100%)}
+#mapPick{margin-top:12px;max-width:min(360px,100%)}
 #mapPick .choice{margin:0}
 #mapPick legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #mapPick button{background:#15232bd9;padding:8px 7px;white-space:nowrap}
 #mapPick [aria-pressed=true]{background:#38382c}
-#mapPick+#modePick{margin-top:8px}
-@media(max-height:570px){#mapPick{margin-top:7px}#mapPick button{padding:5px 9px}}
+#mapPick+#modePick,#mapPick+#breachPick{margin-top:8px}
+#breachPick{margin-top:8px;max-width:min(360px,100%)}
+#breachPick .choice{margin:0}
+#breachPick legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#breachPick button{background:#15232bd9;padding:7px 7px;white-space:nowrap}
+#breachPick [aria-pressed=true]{background:#38382c}
+@media(max-height:570px){#mapPick,#breachPick{margin-top:7px}#mapPick button,#breachPick button{padding:5px 9px}}
 
 .kbHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 8px}
 .kbHead .sectionTitle{margin:0}

@@ -159,81 +159,108 @@ function makeGrid(list,bounds,cell=1,margin=RADIUS+.5){
   }
   return {at:(x,z)=>cells[ri(z)*cols+ci(x)]};
 }
-function treadHeight(x,z,treadGrid){
+function treadHeight(x,z,treadGrid,maxTop=Infinity){
   let height=0;
-  for(const s of treadGrid.at(x,z))if(s.top>height && footprint(x,z,s))height=s.top;
+  for(const s of treadGrid.at(x,z))if(s.top<=maxTop && s.top>height && footprint(x,z,s))height=s.top;
   return height;
 }
 
 function makeNavigator(world,solidGrid,treadGrid){
   const {minX,maxX,minZ,maxZ}=world.bounds, step=.9;
-  const cols=Math.floor((maxX-minX)/step), rows=Math.floor((maxZ-minZ)/step), n=cols*rows;
-  const walk=new Uint8Array(n), xOf=id=>minX+(id%cols+.5)*step, zOf=id=>minZ+(Math.floor(id/cols)+.5)*step;
+  const cols=Math.floor((maxX-minX)/step), rows=Math.floor((maxZ-minZ)/step), cellCount=cols*rows;
+  const xOfCell=c=>minX+(c+.5)*step, zOfCell=r=>minZ+(r+.5)*step;
   function clear(x,z,height){
     return x>=minX+RADIUS && x<=maxX-RADIUS && z>=minZ+RADIUS && z<=maxZ-RADIUS && !solidGrid.at(x,z).some(s=>s.bottom<height+HEIGHT && s.top>height+.001 && footprint(x,z,s,RADIUS));
   }
-  const heights=new Float32Array(n), links=Array.from({length:n},()=>[]);
-  for(let i=0;i<n;i++){
-    heights[i]=treadHeight(xOf(i),zOf(i),treadGrid);
-    walk[i]=Number(clear(xOf(i),zOf(i),heights[i]));
+  // Multi-layer navigation graph: each (col, row) can host multiple vertical layers
+  // (e.g., ground underpass at y=0 and elevated bridge deck directly overhead at y=2.7).
+  const cellNodes=Array.from({length:cellCount},()=>[]);
+  const nodeX=[], nodeZ=[], nodeH=[], nodeCell=[];
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const cx=xOfCell(c), cz=zOfCell(r), cell=r*cols+c;
+    const candidates=[0];
+    for(const s of treadGrid.at(cx,cz)){
+      if(footprint(cx,cz,s))candidates.push(s.top);
+    }
+    candidates.sort((a,b)=>a-b);
+    let last=-999;
+    for(const h of candidates){
+      if(h-last<.03)continue;
+      last=h;
+      if(clear(cx,cz,h)){
+        const id=nodeX.length;
+        nodeX.push(cx); nodeZ.push(cz); nodeH.push(h); nodeCell.push(cell);
+        cellNodes[cell].push(id);
+      }
+    }
   }
-  // Validate the intervening segment, including individual stair risers.
+  const n=nodeX.length, links=Array.from({length:n},()=>[]);
+  // Validate the intervening segment along a specific vertical layer, including individual stair risers.
   // A ledge has a downward edge but no edge in the opposite direction.
-  function canSegment(x0,z0,h0,x1,z1,samples){
+  function canSegment(x0,z0,h0,x1,z1,h1,samples){
     let previous=h0;
     for(let k=1;k<=samples;k++){
       const t=k/samples,x=T.MathUtils.lerp(x0,x1,t),z=T.MathUtils.lerp(z0,z1,t);
-      const h=treadHeight(x,z,treadGrid);
+      const h=treadHeight(x,z,treadGrid,previous+STEP);
       if(h>previous+STEP || !clear(x,z,h))return false;
       previous=h;
     }
-    return true;
+    return Math.abs(previous-h1)<=STEP;
   }
   const dirs=[[0,1],[0,-1],[-1,0],[1,0],[1,1],[1,-1],[-1,1],[-1,-1]];
-  for(let at=0;at<n;at++)if(walk[at]){
-    const c0=at%cols,r0=Math.floor(at/cols);
+  for(let at=0;at<n;at++){
+    const cell=nodeCell[at], c0=cell%cols, r0=Math.floor(cell/cols);
+    const x0=nodeX[at], z0=nodeZ[at], h0=nodeH[at];
     for(const [dc,dr] of dirs){
-      const c1=c0+dc,r1=r0+dr;
+      const c1=c0+dc, r1=r0+dr;
       if(c1<0||c1>=cols||r1<0||r1>=rows)continue;
-      const next=r1*cols+c1;
-      if(!walk[next])continue;
+      const nextList=cellNodes[r1*cols+c1];
+      if(!nextList.length)continue;
       if(dc&&dr){
-        const s1=r0*cols+c1,s2=r1*cols+c0;
-        if(!walk[s1]||!walk[s2]||Math.abs(heights[s1]-heights[at])>STEP||Math.abs(heights[s2]-heights[at])>STEP)continue;
+        const s1=cellNodes[r0*cols+c1], s2=cellNodes[r1*cols+c0];
+        if(!s1.some(id=>Math.abs(nodeH[id]-h0)<=STEP)||!s2.some(id=>Math.abs(nodeH[id]-h0)<=STEP))continue;
       }
-      if(canSegment(xOf(at),zOf(at),heights[at],xOf(next),zOf(next),dc&&dr?8:6))links[at].push(next);
+      const samples=dc&&dr?8:6;
+      for(const next of nextList){
+        if(canSegment(x0,z0,h0,nodeX[next],nodeZ[next],nodeH[next],samples))links[at].push(next);
+      }
     }
   }
-  function nearest(x,z){
+  function nearest(x,z,y=null){
     const col=clamp(Math.floor((x-minX)/step),0,cols-1), row=clamp(Math.floor((z-minZ)/step),0,rows-1);
-    let best=-1,dist=Infinity;
-    for(let r=0;r<Math.max(cols,rows);r++){
-      for(let iz=Math.max(0,row-r);iz<=Math.min(rows-1,row+r);iz++)for(let ix=Math.max(0,col-r);ix<=Math.min(cols-1,col+r);ix++){
-        if(Math.max(Math.abs(ix-col),Math.abs(iz-row))!==r)continue;
-        const id=iz*cols+ix, d=sq(xOf(id)-x)+sq(zOf(id)-z);
-        if(walk[id] && d<dist){best=id;dist=d;}
+    let best=-1, dist=Infinity;
+    for(let rad=0;rad<Math.max(cols,rows);rad++){
+      for(let iz=Math.max(0,row-rad);iz<=Math.min(rows-1,row+rad);iz++)for(let ix=Math.max(0,col-rad);ix<=Math.min(cols-1,col+rad);ix++){
+        if(Math.max(Math.abs(ix-col),Math.abs(iz-row))!==rad)continue;
+        for(const id of cellNodes[iz*cols+ix]){
+          const dh=y===null?0:Math.abs(nodeH[id]-y);
+          const d=sq(nodeX[id]-x)+sq(nodeZ[id]-z)+(dh>.65?dh*dh*64:dh*dh*2);
+          if(d<dist){best=id;dist=d;}
+        }
       }
-      if(best>=0)return best;
+      if(best>=0&&(y===null||Math.abs(nodeH[best]-y)<=.65||rad>=2))return best;
     }
-    return -1;
+    return best;
   }
   function flatClear(x0,z0,h0,x1,z1){
     const dist=Math.hypot(x1-x0,z1-z0),samples=Math.max(3,Math.ceil(dist/.42));
     for(let k=1;k<=samples;k++){
       const t=k/samples,x=T.MathUtils.lerp(x0,x1,t),z=T.MathUtils.lerp(z0,z1,t);
-      const h=treadHeight(x,z,treadGrid);
+      const h=treadHeight(x,z,treadGrid,h0+STEP);
       if(Math.abs(h-h0)>.06 || !clear(x,z,h))return false;
     }
     return true;
   }
-  function route(x,z,tx,tz){
-    const a=nearest(x,z),b=nearest(tx,tz);
+  function route(x,z,tx,tz,y=0,ty=null){
+    const a=nearest(x,z,y), b=nearest(tx,tz,ty);
     if(a<0||b<0||a===b)return [];
     const prev=new Int32Array(n).fill(-1), queue=new Int32Array(n);
     let start=0,end=1,closest=a,best=Infinity;
     queue[0]=a;prev[a]=a;
     while(start<end){
-      const at=queue[start++], diff=sq(xOf(at)-tx)+sq(zOf(at)-tz);
+      const at=queue[start++];
+      const dh=ty===null?0:Math.abs(nodeH[at]-ty);
+      const diff=sq(nodeX[at]-tx)+sq(nodeZ[at]-tz)+dh*dh*12;
       if(diff<best){best=diff;closest=at;} if(at===b)break;
       for(const next of links[at]){
         if(prev[next]!==-1)continue;
@@ -241,48 +268,48 @@ function makeNavigator(world,solidGrid,treadGrid){
       }
     }
     const raw=[];
-    for(let at=closest;at!==a;at=prev[at])raw.push({x:xOf(at),z:zOf(at),h:heights[at]});
+    for(let at=closest;at!==a;at=prev[at])raw.push({x:nodeX[at],z:nodeZ[at],h:nodeH[at]});
     raw.reverse();
-    if(raw.length<=2)return raw.map(({x:px,z:pz})=>({x:px,z:pz}));
+    if(raw.length<=2)return raw.map(({x:px,z:pz,h})=>({x:px,z:pz,y:h}));
     const smooth=[];
-    let anchor={x,z,h:heights[a]},i=0;
+    let anchor={x,z,h:nodeH[a]},i=0;
     while(i<raw.length){
       let far=i;
       const limit=Math.min(raw.length-1,i+8);
       for(let j=limit;j>i;j--){
         if(Math.abs(raw[j].h-anchor.h)<.06 && flatClear(anchor.x,anchor.z,anchor.h,raw[j].x,raw[j].z)){far=j;break;}
       }
-      smooth.push({x:raw[far].x,z:raw[far].z});
+      smooth.push({x:raw[far].x,z:raw[far].z,y:raw[far].h});
       anchor=raw[far];
       i=far+1;
     }
     return smooth;
   }
   const coverOrigin=new T.Vector3(),coverDir=new T.Vector3();
-  function findCover(x,z,threatX,threatY,threatZ,wallDistFn,maxRadius=8.5){
+  function findCover(x,z,threatX,threatY,threatZ,wallDistFn,maxRadius=8.5,y=0){
     const c0=clamp(Math.floor((x-minX)/step),0,cols-1),r0=clamp(Math.floor((z-minZ)/step),0,rows-1);
     const rad=Math.ceil(maxRadius/step);
     let best=null,bestScore=Infinity;
     for(let iz=Math.max(0,r0-rad);iz<=Math.min(rows-1,r0+rad);iz++){
       for(let ix=Math.max(0,c0-rad);ix<=Math.min(cols-1,c0+rad);ix++){
-        const id=iz*cols+ix;
-        if(!walk[id])continue;
-        const cx=xOf(id),cz=zOf(id),dSelf=Math.hypot(cx-x,cz-z);
-        if(dSelf<1.1||dSelf>maxRadius)continue;
-        const dThreat=Math.hypot(cx-threatX,cz-threatZ);
-        if(dThreat<4.5)continue;
-        const h=heights[id];
-        if(Math.abs(h-treadHeight(x,z,treadGrid))>.6)continue;
-        coverOrigin.set(cx,h+1.22,cz);
-        coverDir.set(threatX-cx,threatY+1.35-(h+1.22),threatZ-cz);
-        const len=coverDir.length();
-        if(len<.5)continue;
-        coverDir.multiplyScalar(1/len);
-        const hitDist=wallDistFn(coverOrigin,coverDir,len);
-        if(hitDist<len-.45){
-          // Prefer close cover that is near the blocking object (tight peekable cover).
-          const score=dSelf+Math.min(hitDist,4)*.45-Math.min(dThreat,16)*.12;
-          if(score<bestScore){bestScore=score;best={x:cx,z:cz};}
+        for(const id of cellNodes[iz*cols+ix]){
+          const cx=nodeX[id],cz=nodeZ[id],dSelf=Math.hypot(cx-x,cz-z);
+          if(dSelf<1.1||dSelf>maxRadius)continue;
+          const dThreat=Math.hypot(cx-threatX,cz-threatZ);
+          if(dThreat<4.5)continue;
+          const h=nodeH[id];
+          if(Math.abs(h-y)>.65)continue;
+          coverOrigin.set(cx,h+1.22,cz);
+          coverDir.set(threatX-cx,threatY+1.35-(h+1.22),threatZ-cz);
+          const len=coverDir.length();
+          if(len<.5)continue;
+          coverDir.multiplyScalar(1/len);
+          const hitDist=wallDistFn(coverOrigin,coverDir,len);
+          if(hitDist<len-.45){
+            // Prefer close cover that is near the blocking object (tight peekable cover).
+            const score=dSelf+Math.min(hitDist,4)*.45-Math.min(dThreat,16)*.12;
+            if(score<bestScore){bestScore=score;best={x:cx,z:cz,y:h};}
+          }
         }
       }
     }
@@ -377,11 +404,14 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(initial)return list[a.id%list.length];
     const scored=list.map(sp=>{
       let score=Math.random()*1.5;
+      const sy=sp.y??0;
       for(const u of units){
         if(u===a||!u.alive)continue;
         const d=Math.hypot(u.x-sp.x,u.z-sp.z);
-        if(u.team!==a.team&&d<12)score-=(12-d)*8;
-        else if(u.team===a.team&&d<1.4)score-=(1.4-d)*20;
+        if(u.team!==a.team){
+          if(d<14)score-=(14-d)*8;
+          if(d<42&&visible(u,{x:sp.x,y:sy,z:sp.z,crouch:false},true))score-=75;
+        }else if(d<1.4)score-=(1.4-d)*20;
       }
       return {sp,score};
     }).sort((u,v)=>v.score-u.score);
@@ -432,7 +462,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const b=world.bounds,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.14));
     for(let i=0;i<steps;i++){
       let x=clamp(a.x+dx/steps,b.minX+RADIUS,b.maxX-RADIUS),z=clamp(a.z+dz/steps,b.minZ+RADIUS,b.maxZ-RADIUS);
-      const surface=treadHeight(x,z,treadGrid);
+      const surface=treadHeight(x,z,treadGrid,a.y+STEP);
       const raised=(a!==p||grounded)&&surface<=a.y+STEP && surface>a.y;
       const y=raised?surface:a.y;
       // Project off each wall along its true contact normal to slide along oblique faces.
@@ -446,7 +476,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         x+=(vx*s.c+vz*s.n)*push;z+=(-vx*s.n+vz*s.c)*push;
       }
       a.x=clamp(x,b.minX+RADIUS,b.maxX-RADIUS);a.z=clamp(z,b.minZ+RADIUS,b.maxZ-RADIUS);
-      const actual=treadHeight(a.x,a.z,treadGrid);
+      const actual=treadHeight(a.x,a.z,treadGrid,a.y+STEP);
       if(raised && actual<=a.y+STEP)a.y=Math.max(a.y,actual);
     }
   }
@@ -838,7 +868,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const ux=dx/len,uz=dz/len;
     const limit=Math.min(range,len,maxProj)-.3;
     for(const u of units){
-      if(u===b||!u.alive||u.team!==b.team)continue;
+      if(u===b||!u.alive||u.team!==b.team||Math.abs(u.y-b.y)>1.35)continue;
       const rx=u.x-b.x,rz=u.z-b.z,proj=rx*ux+rz*uz;
       if(proj>.30&&proj<limit){
         const perp=Math.abs(rx*uz-rz*ux);
@@ -857,7 +887,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(knifeMode||!dest)return dest;
     const [z0=20,z1=-20]=world.ai?.spawnZoneZ||[];
     const z=b.team===0?Math.max(z1+1.5,dest.z):Math.min(z0-1.5,dest.z);
-    return z===dest.z?dest:{x:dest.x,z};
+    return z===dest.z?dest:{...dest,z};
   }
   function pickBotDest(b,enemies){
     if(breach){
@@ -912,25 +942,27 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     if(b.lastSeen&&clock-b.lastSeen.t<3.8){
       if(b.role==='sniper'){
-        const cov=navigator.findCover(b.x,b.z,b.lastSeen.x,b.lastSeen.y||0,b.lastSeen.z,wallDistance,7);
+        const cov=navigator.findCover(b.x,b.z,b.lastSeen.x,b.lastSeen.y||0,b.lastSeen.z,wallDistance,7,b.y);
         if(cov&&!inSpawnZone({team:b.team,z:cov.z}))return clampOutOfEnemySpawn(b,cov);
       }
-      return clampOutOfEnemySpawn(b,{x:b.lastSeen.x,z:b.lastSeen.z});
+      return clampOutOfEnemySpawn(b,{x:b.lastSeen.x,z:b.lastSeen.z,y:b.lastSeen.y});
     }
     if(b.role==='flanker'&&world.vents?.length&&!b.ventDone){
       const vent=world.vents[b.team===0?1:0];
       if(vent){
+        const transverse=Math.abs(vent.exit.x-vent.entry.x)>Math.abs(vent.exit.z-vent.entry.z);
         const ownSide=b.team===0?b.z>midZ+halfZ*.2:b.z<midZ-halfZ*.2;
         const maxEntryDist=Math.max(18,Math.hypot(maxX-minX,maxZ-minZ)*.45);
         if(ownSide&&Math.hypot(b.x-vent.entry.x,b.z-vent.entry.z)<maxEntryDist&&!b.ventUsed){
-          if(Math.hypot(b.x-vent.entry.x,b.z-vent.entry.z)<2.2){b.ventUsed=true;return vent.exit;}
-          return vent.entry;
+          if(Math.hypot(b.x-vent.entry.x,b.z-vent.entry.z)<2.2){b.ventUsed=true;return {...vent.exit,y:vent.exit.y??0};}
+          return {...vent.entry,y:vent.entry.y??0};
         }
         if(b.ventUsed){
-          const pastExit=(b.z-vent.exit.z)*dirZ>=1.5||Math.hypot(b.x-vent.exit.x,b.z-vent.exit.z)<=3.2;
-          const offGallery=Math.abs(b.x-vent.exit.x)>3.2;
+          const nearExit=Math.hypot(b.x-vent.exit.x,b.z-vent.exit.z)<=3.2;
+          const pastExit=transverse?nearExit:((b.z-vent.exit.z)*dirZ>=1.5||nearExit);
+          const offGallery=transverse?(Math.abs(b.z-vent.exit.z)>3.8):(Math.abs(b.x-vent.exit.x)>3.2);
           if(pastExit||offGallery){b.ventUsed=false;b.ventDone=true;}
-          else return vent.exit;
+          else return {...vent.exit,y:vent.exit.y??0};
         }
       }
     }
@@ -960,14 +992,17 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     const laneX=world.ai?.lanes?.[b.lane+1]??b.lane*7.0;
     const radarEnemy=enemies.find(e=>e.radarT>0&&Math.abs(e.x-laneX)<7.5);
-    if(radarEnemy&&Math.random()<.72)return clampOutOfEnemySpawn(b,{x:radarEnemy.x,z:radarEnemy.z});
+    if(radarEnemy&&Math.random()<.72)return clampOutOfEnemySpawn(b,{x:radarEnemy.x,z:radarEnemy.z,y:radarEnemy.y});
     if(!b.holdPos||clock>b.holdUntil||Math.hypot(b.x-b.holdPos.x,b.z-b.holdPos.z)<2.2){
       const deepEnemy=(b.z-midZ)*dirZ>halfZ*.55;
       const advanceZ=deepEnemy
         ? clamp(midZ+(Math.random()-.5)*halfZ*.5,loZ+3.5,hiZ-3.5)
         : clamp(b.z+dirZ*(b.role==='sniper'?(7.5+Math.random()*6):(9+Math.random()*8)),loZ+3.5,hiZ-3.5);
       if(deepEnemy)b.lane=((b.lane+2)%3)-1;
-      b.holdPos=clampOutOfEnemySpawn(b,{x:clamp(laneX+(Math.random()-.5)*4.5,loX,hiX),z:advanceZ});
+      const targetX=clamp(laneX+(Math.random()-.5)*(b.lane===0&&world.ai?.bridgeY?2.8:4.5),loX,hiX);
+      const wantBridge=world.ai?.bridgeY&&Math.abs(advanceZ)<4.2&&((b.id+Math.floor(clock/12))%3===0);
+      const targetY=world.ai?.bridgeY?(wantBridge?world.ai.bridgeY:(Math.abs(advanceZ)<4.2&&Math.abs(targetX)<3.5?0:undefined)):undefined;
+      b.holdPos=clampOutOfEnemySpawn(b,{x:wantBridge?(Math.random()-.5)*4.2:targetX,z:wantBridge?(Math.random()-.5)*1.6:advanceZ,y:targetY});
       b.holdUntil=clock+5+Math.random()*4;
     }
     return b.holdPos;
@@ -993,7 +1028,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   function advanceBot(b,dt){
     const wNow=active(b);
     recoverBurst(b.burst,arsenal[wNow.id],clock,dt);
-    const support=treadHeight(b.x,b.z,treadGrid);
+    const support=treadHeight(b.x,b.z,treadGrid,b.y+.085);
     if(b.y>support){b.fall=(b.fall||0)+18*dt;b.y=Math.max(support,b.y-b.fall*dt);}else b.fall=0;
     if(b.reloadUntil>0&&clock>=b.reloadUntil){
       const rw=b.inventory[b.reloadingSlot??b.slot];
@@ -1028,7 +1063,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     // Soft separation so teammates do not clump or body-block the player.
     let sepX=0,sepZ=0;
     for(const u of units){
-      if(u===b||!u.alive)continue;
+      if(u===b||!u.alive||Math.abs(u.y-b.y)>1.4)continue;
       const dx=b.x-u.x,dz=b.z-u.z,d=Math.hypot(dx,dz);
       const minD=knifeMode&&u.team!==b.team?.86:(u===p?1.35:1.05);
       if(d<minD){
@@ -1096,8 +1131,8 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         }
         // Seek cover if low HP or reloading under fire.
         if(!knifeMode&&(b.hp<38||b.reloadUntil>clock)&&clock>b.coverUntil){
-          const cov=navigator.findCover(b.x,b.z,bestFoe.x,bestFoe.y,bestFoe.z,wallDistance,8.5);
-          if(cov){b.path=navigator.route(b.x,b.z,cov.x,cov.z);b.coverUntil=clock+2.4;}
+          const cov=navigator.findCover(b.x,b.z,bestFoe.x,bestFoe.y,bestFoe.z,wallDistance,8.5,b.y);
+          if(cov){b.path=navigator.route(b.x,b.z,cov.x,cov.z,b.y,cov.y);b.coverUntil=clock+2.4;}
         }
       }else{
         // Out of combat: switch back to primary and do proactive tactical reload.
@@ -1110,7 +1145,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         }
         if(clock>b.coverUntil){
           const dest=pickBotDest(b,enemies);
-          if(dest)b.path=navigator.route(b.x,b.z,dest.x,dest.z);
+          if(dest)b.path=navigator.route(b.x,b.z,dest.x,dest.z,b.y,dest.y??null);
           if(b.lastHeard&&clock-(b.lastHeard.t||0)>4.8)b.lastHeard=null;
         }
       }
@@ -1233,8 +1268,8 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           b.slot=1;b.burst=newBurst();b.shot=.32;sfx('equip','deagle',b);
         }else{
           startBotReload(b);
-          const cov=navigator.findCover(b.x,b.z,foe.x,foe.y,foe.z,wallDistance,8);
-          if(cov){b.path=navigator.route(b.x,b.z,cov.x,cov.z);b.coverUntil=clock+def.reload;}
+          const cov=navigator.findCover(b.x,b.z,foe.x,foe.y,foe.z,wallDistance,8,b.y);
+          if(cov){b.path=navigator.route(b.x,b.z,cov.x,cov.z,b.y,cov.y);b.coverUntil=clock+def.reload;}
         }
       }
       return;
@@ -1472,7 +1507,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     state.mode=Object.hasOwn(matchRules,opts.mode)?opts.mode:'tdm';
     if(state.mode==='breach'&&(network||!world.site))state.mode='tdm';
     const rules=matchRules[state.mode];
-    const size=state.mode==='breach'?(breachRules.sizes.includes(opts.size)?opts.size:rules.size):(state.mode==='tdm'||sniperMode)&&[3,4,6,8].includes(opts.size)?opts.size:rules.size;
+    const size=state.mode==='breach'?(breachRules.sizes.includes(opts.size)?opts.size:rules.size):(state.mode==='tdm'||state.mode==='sniper')&&[3,4,6,8].includes(opts.size)?opts.size:rules.size;
     state.target=network&&Number.isInteger(opts.goal)&&opts.goal>0?opts.goal:(rules.goals.includes(opts.goal)?opts.goal:rules.goal);
     breach=state.mode==='breach'?createBreachRound(world.site,state.target,size):null;
     state.breach=breach;state.spectating='';
