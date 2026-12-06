@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {createSquad} from './match.js?v=63';
+import {createSquad} from './match.js?v=64';
 import {isMelee} from './arsenal.js?v=32';
 
 export function createDuelClient({scene,camera,view,world,send,emit}){

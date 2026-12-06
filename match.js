@@ -323,7 +323,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(!sound)return;
     const x=a.x-p.x,z=a.z-p.z,dist=Math.hypot(x,z);
     const base=extra.volume??1;
-    const fall=kind==='step'?(dist>16?0:1/(1+dist*.16)):(kind==='clang'||kind==='timber')?(dist>18?0:1/(1+dist*.18)):1/(1+dist*.09);
+    const fall=kind==='step'?(dist>=18?0:(1-dist/18)**1.65):(kind==='clang'||kind==='timber')?(dist>18?0:1/(1+dist*.18)):1/(1+dist*.09);
     const vol=base*fall;
     if(vol<.025)return;
     emit('sfx',{...extra,kind,weapon,volume:vol,pan:clamp((x*Math.cos(p.yaw)-z*Math.sin(p.yaw))/Math.max(1,dist),-1,1)});
@@ -727,7 +727,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     if(p.vx||p.vz)move(p,p.vx*dt,p.vz*dt);
     if(dt>0){p.vx=(p.x-oldX)/dt;p.vz=(p.z-oldZ)/dt;}
-    p.quiet=!!keys.walk||p.crouch;const walked=Math.hypot(p.x-oldX,p.z-oldZ);p.walking=walked>dt*.1;
+    p.quiet=!!keys.walk||p.crouch;const walked=Math.hypot(p.x-oldX,p.z-oldZ);p.walking=walked>dt*.45;
     if(p.walking&&!p.quiet&&grounded&&Math.floor(bob)!==Math.floor(bob+walked*2))for(const b of bots){
       if(b.team!==p.team&&Math.hypot(b.x-p.x,b.z-p.z)<8)b.lastHeard={x:p.x,z:p.z,t:clock};
     }bob+=walked*2;vertical(dt);state.grounded=grounded;state.verticalSpeed=jumpVel;
@@ -916,7 +916,11 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       b.reloadUntil=0;b.crouch=false;
     }
     const enemies=units.filter(a=>a.alive && a.team!==b.team);
-    if(b.walking){b.stepIn=(b.stepIn??0)-dt;if(b.stepIn<=0){sfx('step','',b);b.stepIn=.43;}}
+    if(b.walking&&!b.crouch&&!b.fall){
+      if(b.stepIn===undefined)b.stepIn=Math.random()*.42;
+      b.stepIn-=dt;
+      if(b.stepIn<=0){sfx('step','',b);b.stepIn=.41+Math.random()*.05;}
+    }
     b.think-=dt;b.shot-=dt;b.swingT=Math.max(0,(b.swingT||0)-dt);b.walking=false;
     if(knifeMode){
       resolveBotStrike(b);

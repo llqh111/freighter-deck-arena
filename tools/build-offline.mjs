@@ -52,7 +52,20 @@ const inlineTypes = {
   './assets/guns/sfx/gaia/gaia_kill_2.mp3': 'audio/mpeg',
   './assets/guns/sfx/gaia/gaia_kill_3.mp3': 'audio/mpeg',
   './assets/guns/sfx/gaia/gaia_kill_4.mp3': 'audio/mpeg',
-  './assets/guns/sfx/gaia/gaia_kill_5.mp3': 'audio/mpeg'
+  './assets/guns/sfx/gaia/gaia_kill_5.mp3': 'audio/mpeg',
+  './assets/footsteps/deck_1.wav': 'audio/wav',
+  './assets/footsteps/deck_2.wav': 'audio/wav',
+  './assets/footsteps/deck_3.wav': 'audio/wav',
+  './assets/footsteps/deck_4.wav': 'audio/wav',
+  './assets/footsteps/deck_5.wav': 'audio/wav',
+  './assets/footsteps/deck_6.wav': 'audio/wav',
+  './assets/footsteps/land_deck.wav': 'audio/wav',
+  './assets/footsteps/stone_1.ogg': 'audio/ogg',
+  './assets/footsteps/stone_2.ogg': 'audio/ogg',
+  './assets/footsteps/stone_3.ogg': 'audio/ogg',
+  './assets/footsteps/stone_4.ogg': 'audio/ogg',
+  './assets/footsteps/stone_5.ogg': 'audio/ogg',
+  './assets/footsteps/stone_6.ogg': 'audio/ogg'
 };
 
 const offlineAssets = {
@@ -88,7 +101,7 @@ const result = await esbuild.build({
 
 const bundleJs = result.outputFiles[0].text.replace(/<\/script>/gi, '<\\/script>');
 const css = fs.readFileSync(path.join(root, 'ui.css'), 'utf8');
-const notices = ['THREE-LICENSE.txt', 'assets/butterfly/NOTICE.txt', 'assets/karambit/NOTICE.txt', 'assets/guns/sfx/NOTICE.txt']
+const notices = ['THREE-LICENSE.txt', 'assets/butterfly/NOTICE.txt', 'assets/karambit/NOTICE.txt', 'assets/guns/sfx/NOTICE.txt', 'assets/footsteps/NOTICE.txt']
   .map(file => fs.readFileSync(path.join(root, file), 'utf8').trim()).join('\n\n');
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 

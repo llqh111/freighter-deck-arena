@@ -1,0 +1,12 @@
+CC0 Footstep Audio Credits
+
+1. Metal Footsteps on Concrete (CC0 1.0 Public Domain)
+   Source: https://opengameart.org/content/metal-footsteps-on-concrete
+   Used (trimmed, normalized 24kHz mono WAV):
+   - deck_1.wav .. deck_6.wav
+   - land_deck.wav
+
+2. Fantozzi's Footsteps (Grass/Sand & Stone) (CC0 1.0 Public Domain)
+   Source: https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+   Used:
+   - stone_1.ogg .. stone_6.ogg (from Fantozzi-StoneL1..3 / StoneR1..3)

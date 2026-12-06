@@ -1,12 +1,12 @@
 import {names,teams,groups,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=44';
 import * as T from './three.module.js';
 import {maps} from './maps.js?v=3';
-import {createMatch} from './match.js?v=63';
+import {createMatch} from './match.js?v=64';
 import {createViewModel} from './viewmodel.js?v=81';
 import {isMelee,melees} from './arsenal.js?v=32';
-import {createDeckAudio} from './deck-audio.js?v=46';
+import {createDeckAudio} from './deck-audio.js?v=48';
 import {loadCrosshair,saveCrosshair,applyCrosshair,drawViewportCrosshair,parseValorantCode,exportValorantCode,studioMarkup,CROSSHAIR_PRESETS} from './crosshair.js?v=15';
-import {createDuelClient} from './duel-client.js?v=51';
+import {createDuelClient} from './duel-client.js?v=52';
 import {createDuelRoom,invited} from './duel-room.js?v=24';
 import {matchRules,matchDuration} from './match-rules.js?v=24';
 import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=1';
@@ -146,6 +146,7 @@ function switchMap(mapId){
   match=localMatch=createMatch({scene,camera,world,view,emit:hudEvent});
   world.setQuality(prefs.quality);world.setTime(prefs.tod);
   view?.syncEnv?.(world.id,prefs.tod);
+  deckAudio.setSurface?.(world.id);
   match.input('fov',prefs.fov);
   renderer.shadowMap.needsUpdate=true;
   drawMap($('chart'),null,true);
@@ -995,6 +996,7 @@ async function init(){
     renderer.toneMapping=T.AgXToneMapping;renderer.toneMappingExposure=1.06;
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
     world=currentMap().build(scene);view=createViewModel(deckAudio.sfx);view.initEnv?.(renderer);
+    deckAudio.setSurface(world.id);
     const dbgParam=new URLSearchParams(location.search).get('debug');
     if(dbgParam==='karambit'||dbgParam==='karambit-notrail')view.karambitConfig.showGizmos=true;
     if(dbgParam==='karambit-notrail')view.karambitConfig.showTrail=false;

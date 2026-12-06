@@ -31,6 +31,11 @@ try{
     if(file.endsWith('.wav')||file.endsWith('.mp3')||file.endsWith('.ogg'))publicFiles.add('assets/guns/sfx/gaia/'+file);
   }
 }catch{}
+try{
+  for(const file of await readdir(new URL('./assets/footsteps/',import.meta.url))){
+    if(file.endsWith('.wav')||file.endsWith('.ogg'))publicFiles.add('assets/footsteps/'+file);
+  }
+}catch{}
 
 const server=createServer(async(req,res)=>{
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405).end();return;}

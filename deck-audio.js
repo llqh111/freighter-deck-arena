@@ -30,6 +30,21 @@ const gaiaAudioAssets = {
   gaia_kill_4: new URL('./assets/guns/sfx/gaia/gaia_kill_4.mp3', import.meta.url).href,
   gaia_kill_5: new URL('./assets/guns/sfx/gaia/gaia_kill_5.mp3', import.meta.url).href
 };
+const footstepAssets = {
+  deck_1: new URL('./assets/footsteps/deck_1.wav', import.meta.url).href,
+  deck_2: new URL('./assets/footsteps/deck_2.wav', import.meta.url).href,
+  deck_3: new URL('./assets/footsteps/deck_3.wav', import.meta.url).href,
+  deck_4: new URL('./assets/footsteps/deck_4.wav', import.meta.url).href,
+  deck_5: new URL('./assets/footsteps/deck_5.wav', import.meta.url).href,
+  deck_6: new URL('./assets/footsteps/deck_6.wav', import.meta.url).href,
+  stone_1: new URL('./assets/footsteps/stone_1.ogg', import.meta.url).href,
+  stone_2: new URL('./assets/footsteps/stone_2.ogg', import.meta.url).href,
+  stone_3: new URL('./assets/footsteps/stone_3.ogg', import.meta.url).href,
+  stone_4: new URL('./assets/footsteps/stone_4.ogg', import.meta.url).href,
+  stone_5: new URL('./assets/footsteps/stone_5.ogg', import.meta.url).href,
+  stone_6: new URL('./assets/footsteps/stone_6.ogg', import.meta.url).href,
+  land_deck: new URL('./assets/footsteps/land_deck.wav', import.meta.url).href
+};
 const shotGainByWeapon = {ak47: .96, m4a1: .94, awm: 1.55, mp5: .82, deagle: 1.38};
 const gunFoleyLayers = {
   gunRackPull: {asset: 'click_light', mix: .72, synth: .28, rate: .98},
@@ -77,9 +92,18 @@ export function createDeckAudio() {
   let context, samples, master;
   let volume = .8, beat = 0, waterIn = 0, gullIn = 8;
   let enabled = false, prewarmed = false, prewarmIdx = 0;
-  let countdown = .10, foot = 0;
+  let countdown = .10, foot = 0, lastStepIdx = 0, surface = 'deck';
   let akFinish = 'gaia';
   const playing = new Set();
+
+  function pickRealStep() {
+    if (!samples) return null;
+    // Non-repeating random selection across 6 real-recorded surface steps (prevents robotic loops)
+    let idx = 1 + Math.floor(Math.random() * 6);
+    if (idx === lastStepIdx) idx = (idx % 6) + 1;
+    lastStepIdx = idx;
+    return samples[surface + '_' + idx] || samples['deck_' + idx] || null;
+  }
 
   function makeSample(duration, synth, pan = 0) {
     const rate = context.sampleRate;
@@ -99,21 +123,27 @@ export function createDeckAudio() {
   }
 
   function shoe(side, fast) {
-    let seed = 8374 + side * 321, smooth = 0, prev = 0;
-    const base = (fast ? 74 : 63) + side * 3;
+    let seed = 8374 + side * 321, lp = 0, mp = 0, prev = 0;
+    const base = (fast ? 92 : 78) + side * 5;
     const tau = 2 * Math.PI;
-    const coefficient = 1 - Math.exp(-tau * 950 / context.sampleRate);
-    return makeSample(.235, t => {
+    const lpCoeff = 1 - Math.exp(-tau * 750 / context.sampleRate);
+    const mpCoeff = 1 - Math.exp(-tau * 2600 / context.sampleRate);
+    return makeSample(.19, t => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       const white = seed / 2147483648 - 1;
-      smooth += coefficient * (white - smooth);
-      const scuff = .095 * (white - prev) * Math.exp(-85 * t);
+      lp += lpCoeff * (white - lp);
+      mp += mpCoeff * (white - mp);
+      const grit = mp - lp;
+      // Crisp tactical boot heel strike (t=0) + subtle toe-off scuff (t=0.026s)
+      const heel = .42 * Math.sin(tau * (base * t + .48 * (1 - Math.exp(-42 * t)))) * Math.exp(-38 * t);
+      const deckClick = (.22 * grit + .12 * (white - prev)) * Math.exp(-95 * t);
       prev = white;
-      const sole = .23 * Math.sin(tau * (base * t + .62 * (1 - Math.exp(-36 * t)))) * Math.exp(-28 * t);
-      const plate = (.056 * Math.sin(tau * (360 + side * 17) * t) +
-                     .032 * Math.sin(tau * (870 + side * 33) * t)) * Math.exp(-30 * t);
-      return (sole + plate + scuff + .22 * smooth * Math.exp(-38 * t)) * (fast ? .96 : .73);
-    }, side ? .15 : -.15);
+      const dtToe = t - .026;
+      const toe = dtToe > 0 ? (.24 * grit + .14 * lp) * Math.exp(-72 * dtToe) : 0;
+      const plate = (.085 * Math.sin(tau * (420 + side * 24) * t) +
+                     .055 * Math.sin(tau * (1120 + side * 47) * t)) * Math.exp(-42 * t);
+      return Math.max(-.92, Math.min(.92, (heel + deckClick + toe + plate) * (fast ? 1.05 : .82)));
+    }, side ? .14 : -.14);
   }
 
   // Classic CrossFire transport-ship style kill / headshot / multi-kill / knife / grenade stingers.
@@ -576,7 +606,7 @@ export function createDeckAudio() {
         master.connect(context.destination);
       }
       samples = {};
-      for (const [asset, url] of Object.entries({...butterflyAssets, ...gunAudioAssets, ...gaiaAudioAssets})) {
+      for (const [asset, url] of Object.entries({...butterflyAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...footstepAssets})) {
         fetch(url)
           .then(response => response.ok ? response.arrayBuffer() : null)
           .then(data => data && context.decodeAudioData(data))
@@ -640,20 +670,28 @@ export function createDeckAudio() {
   }
 
   function step(dt, {walking, sprint, grounded, alive, hp = 100, quiet = false}) {
+    const safeDt = Math.min(.1, Math.max(0, dt));
     if (alive && hp <= 30 && samples && enabled) {
-      beat -= dt;
+      beat -= safeDt;
       if (beat <= 0) { sfx({kind: 'pulse'}); beat = .85; }
     }
-    if (quiet) { countdown = .1; return; }
-    if (!samples || !enabled || !walking || !grounded || !alive) {
-      countdown = .10;
+    // Keep ticking cooldown while idle/quiet so counter-strafing (A/D) never double-triggers rapid footsteps,
+    // while resuming movement after a real pause still steps crisply within 0.08s.
+    if (quiet || !samples || !enabled || !walking || !grounded || !alive) {
+      countdown = Math.max(.08, countdown - safeDt);
       return;
     }
-    countdown -= Math.min(.1, Math.max(0, dt));
+    countdown -= safeDt;
     if (countdown > 0) return;
-    play(getFoot(sprint, foot));
+    const realStep = pickRealStep();
+    const rate = (sprint ? 1.04 : .96) + Math.random() * .08;
+    if (realStep) {
+      play(realStep, sprint ? .58 : .44, foot ? .08 : -.08, 0, rate);
+    } else {
+      play(getFoot(sprint, foot), sprint ? .62 : .48, 0, 0, rate);
+    }
     foot ^= 1;
-    countdown += sprint ? .287 : .417;
+    countdown = sprint ? .305 : .415;
   }
 
   function gaiaKillSound(head, multi = 1) {
@@ -722,6 +760,21 @@ export function createDeckAudio() {
     if (!enabled || !samples) return;
     if (level < .025) return;
     const spread = Math.max(-1, Math.min(1, pan));
+    if (kind === 'step') {
+      const realStep = pickRealStep();
+      const rate = .93 + Math.random() * .14;
+      if (realStep) {
+        play(realStep, level * .82, spread, 0, rate);
+        return;
+      }
+      const side = Math.random() < .5 ? 0 : 1;
+      play(getFoot(false, side), level * .75, spread, 0, rate);
+      return;
+    }
+    if (kind === 'land' && samples.land_deck) {
+      play(samples.land_deck, level * .72, spread, 0, .95 + Math.random() * .10);
+      return;
+    }
     if (kind === 'shot') {
       const isGaiaAk = akFinish === 'gaia' && weapon === 'ak47';
       if (isGaiaAk && samples.gaia_shot) {
@@ -794,5 +847,9 @@ export function createDeckAudio() {
     akFinish = value === 'default' ? 'default' : 'gaia';
   }
 
-  return {enable, prime, step, cue, reset, sfx, setVolume, setAkFinish};
+  function setSurface(mapId) {
+    surface = mapId === 'pyramid' ? 'stone' : 'deck';
+  }
+
+  return {enable, prime, step, cue, reset, sfx, setVolume, setAkFinish, setSurface};
 }
