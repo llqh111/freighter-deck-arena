@@ -1,10 +1,10 @@
 import {names,teams,groups,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=44';
 import * as T from './three.module.js';
 import {maps} from './maps.js?v=3';
-import {createMatch} from './match.js?v=64';
+import {createMatch} from './match.js?v=65';
 import {createViewModel} from './viewmodel.js?v=81';
 import {isMelee,melees} from './arsenal.js?v=32';
-import {createDeckAudio} from './deck-audio.js?v=48';
+import {createDeckAudio} from './deck-audio.js?v=51';
 import {loadCrosshair,saveCrosshair,applyCrosshair,drawViewportCrosshair,parseValorantCode,exportValorantCode,studioMarkup,CROSSHAIR_PRESETS} from './crosshair.js?v=15';
 import {createDuelClient} from './duel-client.js?v=52';
 import {createDuelRoom,invited} from './duel-room.js?v=24';

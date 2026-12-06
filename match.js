@@ -323,10 +323,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(!sound)return;
     const x=a.x-p.x,z=a.z-p.z,dist=Math.hypot(x,z);
     const base=extra.volume??1;
-    const fall=kind==='step'?(dist>=18?0:(1-dist/18)**1.65):(kind==='clang'||kind==='timber')?(dist>18?0:1/(1+dist*.18)):1/(1+dist*.09);
+    const fall=kind==='step'?(dist>=22?0:(1-dist/22)**1.45):(kind==='clang'||kind==='timber')?(dist>18?0:1/(1+dist*.18)):1/(1+dist*.09);
     const vol=base*fall;
     if(vol<.025)return;
-    emit('sfx',{...extra,kind,weapon,volume:vol,pan:clamp((x*Math.cos(p.yaw)-z*Math.sin(p.yaw))/Math.max(1,dist),-1,1)});
+    const pan=clamp((x*Math.cos(p.yaw)-z*Math.sin(p.yaw))/Math.max(1,dist),-1,1);
+    const forward=dist>.1?(-x*Math.sin(p.yaw)-z*Math.cos(p.yaw))/dist:1;
+    const behind=clamp(-forward,0,1);
+    emit('sfx',{...extra,kind,weapon,volume:vol,pan,dist,behind});
   }
   function hud(){
     const w=active(p);

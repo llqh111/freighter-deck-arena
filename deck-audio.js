@@ -45,7 +45,7 @@ const footstepAssets = {
   stone_6: new URL('./assets/footsteps/stone_6.ogg', import.meta.url).href,
   land_deck: new URL('./assets/footsteps/land_deck.wav', import.meta.url).href
 };
-const shotGainByWeapon = {ak47: .96, m4a1: .94, awm: 1.55, mp5: .82, deagle: 1.38};
+const shotGainByWeapon = {ak47: .86, m4a1: .82, awm: .68, mp5: .74, deagle: 1.18};
 const gunFoleyLayers = {
   gunRackPull: {asset: 'click_light', mix: .72, synth: .28, rate: .98},
   gunRackRelease: {asset: 'click_crisp', heavyAsset: 'click_heavy', mix: .92, synth: .26, rate: 1.02},
@@ -87,6 +87,242 @@ const gunFoleyDurations = {
   gaiaEquipChime: .26
 };
 
+export function stepLowpass(dist = 0, behind = 0) {
+  const b = Math.max(0, Math.min(1, behind));
+  if (dist <= 1.2 && b <= .1) return 0;
+  const dNorm = Math.max(0, Math.min(1, dist / 22));
+  // Air-absorption curve: 0m ~14kHz, 10m ~3.7kHz, 18m ~1.5kHz, 22m ~1.25kHz
+  let hz = 1250 + 12750 * Math.pow(1 - dNorm, 2.7);
+  // Pinna behind-head occlusion: distinctly darker when enemy steps are behind the listener
+  if (b > .05) {
+    const behindCap = 1100 + 3600 * Math.pow(1 - dNorm, 1.3);
+    hz = Math.min(hz * (1 - .38 * b), hz * (1 - b) + behindCap * b);
+  }
+  return Math.max(950, Math.min(18500, hz));
+}
+
+// One-time offline mastering for CC0 footstep clips: transient alignment, Valorant/CS2 spectral balancing, heel-to-toe roll, and RMS loudness matching.
+export async function processFootstepBuffer(rawBuffer, assetKey) {
+  const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+  if (!Offline || !rawBuffer) return rawBuffer;
+  try {
+    const isDeck = assetKey.startsWith('deck_') || assetKey === 'land_deck';
+    const isLand = assetKey === 'land_deck';
+    const variantIdx = isLand ? 0 : (Number(assetKey.slice(-1)) || 1);
+    const sr = rawBuffer.sampleRate;
+    const dur = isLand ? .24 : .175;
+    const tau = 2 * Math.PI;
+
+    // 1. Align raw recording to its mid-high impact transient (hp > 300Hz) so attack is instantaneous
+    const rawLen = rawBuffer.length;
+    const rawMono = new Float32Array(rawLen);
+    for (let c = 0; c < rawBuffer.numberOfChannels; c++) {
+      const ch = rawBuffer.getChannelData(c);
+      for (let i = 0; i < rawLen; i++) rawMono[i] += ch[i] / rawBuffer.numberOfChannels;
+    }
+    const envWin = Math.max(16, Math.round(.002 * sr));
+    const hpC = 1 - Math.exp(-tau * 320 / sr);
+    let hpState = 0, bestE = 0, peakIdx = 0, runSum = 0;
+    const hpArr = new Float32Array(rawLen);
+    for (let i = 0; i < rawLen; i++) {
+      hpState += hpC * (rawMono[i] - hpState);
+      const h = rawMono[i] - hpState;
+      hpArr[i] = h;
+      runSum += h * h;
+      if (i >= envWin) runSum -= hpArr[i - envWin] * hpArr[i - envWin];
+      if (runSum > bestE) { bestE = runSum; peakIdx = Math.max(0, i - (envWin >> 1)); }
+    }
+    const preRoll = Math.round(.0016 * sr);
+    const startIdx = Math.max(0, peakIdx - preRoll);
+    const keepLen = Math.min(rawLen - startIdx, Math.ceil((isLand ? .12 : .075) * sr));
+    const trimmedBuf = new Offline(1, Math.max(64, keepLen), sr).createBuffer(1, Math.max(64, keepLen), sr);
+    const trimOut = trimmedBuf.getChannelData(0);
+    let trimPeak = 0;
+    for (let i = 0; i < keepLen; i++) {
+      const t = i / sr;
+      const fadeIn = Math.min(1, t / .0008);
+      // Rapid tight decay on raw clip so it reinforces the heel transient without 13ms ripples
+      const decayRate = isLand ? 30 : (isDeck ? 85 : 98);
+      const env = fadeIn * Math.exp(-decayRate * Math.max(0, t - .0035));
+      const fadeOut = Math.min(1, (keepLen - 1 - i) / Math.max(1, .008 * sr));
+      const v = rawMono[startIdx + i] * env * fadeOut;
+      trimOut[i] = v;
+      if (Math.abs(v) > trimPeak) trimPeak = Math.abs(v);
+    }
+    if (trimPeak > 1e-4) {
+      const s = .85 / trimPeak;
+      for (let i = 0; i < keepLen; i++) trimOut[i] *= s;
+    }
+
+    const offline = new Offline(2, Math.ceil(dur * sr), sr);
+
+    // Master tonal bus: tight low cleanup + Valorant presence lift + gentle top roll-off
+    const bus = offline.createGain();
+    bus.gain.value = 1;
+    const mHp = offline.createBiquadFilter();
+    mHp.type = 'highpass'; mHp.frequency.value = isLand ? 70 : 82; mHp.Q.value = .72;
+    const mPres = offline.createBiquadFilter();
+    mPres.type = 'peaking'; mPres.frequency.value = isDeck ? 3100 : 3400; mPres.Q.value = 1.1; mPres.gain.value = 3.2;
+    const mLp = offline.createBiquadFilter();
+    mLp.type = 'lowpass'; mLp.frequency.value = isDeck ? 5400 : 6200; mLp.Q.value = .68;
+    bus.connect(mHp);
+    mHp.connect(mPres);
+    mPres.connect(mLp);
+    mLp.connect(offline.destination);
+
+    // Layer 1: Cleaned organic surface texture from aligned CC0 recording
+    const rawSrc = offline.createBufferSource();
+    rawSrc.buffer = trimmedBuf;
+    const hp1 = offline.createBiquadFilter();
+    hp1.type = 'highpass'; hp1.frequency.value = isDeck ? 210 : 240; hp1.Q.value = .75;
+    const hp2 = offline.createBiquadFilter();
+    hp2.type = 'highpass'; hp2.frequency.value = isDeck ? 210 : 150; hp2.Q.value = .75;
+    const midEq = offline.createBiquadFilter();
+    midEq.type = 'peaking';
+    midEq.frequency.value = isDeck ? 420 : 2700;
+    midEq.Q.value = 1.25;
+    midEq.gain.value = isDeck ? -4.5 : 1.5;
+    const rawGain = offline.createGain();
+    rawGain.gain.value = isLand ? .24 : (isDeck ? .26 : .26);
+    rawSrc.connect(hp1);
+    hp1.connect(hp2);
+    hp2.connect(midEq);
+    midEq.connect(rawGain);
+    rawGain.connect(bus);
+    rawSrc.start(0);
+
+    // Layer 2: Tactical boot heel strike + surface signature + controlled heel-to-toe roll
+    const synLen = Math.ceil(dur * sr);
+    const synBuf = offline.createBuffer(2, synLen, sr);
+    const synL = synBuf.getChannelData(0);
+    const synR = synBuf.getChannelData(1);
+
+    let seed = 4129 + variantIdx * 7919 + (isDeck ? 131 : 617);
+    const vSpread = ((variantIdx - 3.5) / 3.5); // -0.71 .. +0.71 per variant
+    const toeDelay = isLand ? .034 : (.035 + ((variantIdx * 5) % 6) * .0026); // 35..48ms natural heel-to-toe timing
+    let lpSub = 0, lpMid = 0, lpPresLo = 0, lpPresHi = 0, lpAir = 0;
+    const cSub = 1 - Math.exp(-tau * 260 / sr);
+    const cMid = 1 - Math.exp(-tau * (isDeck ? 1350 : 1550) / sr);
+    const cPresLo = 1 - Math.exp(-tau * (isDeck ? 2000 : 2200) / sr);
+    const cPresHi = 1 - Math.exp(-tau * (isDeck ? 4100 : 4500) / sr);
+    const cAir = 1 - Math.exp(-tau * 7600 / sr);
+    let weightPhase = 0;
+    const plateF1 = 820 + vSpread * 52;
+    const plateF2 = 1660 + vSpread * 95;
+    const plateF3 = 2860 + vSpread * 140;
+    const stoneF1 = 1680 + vSpread * 115;
+    const stoneF2 = 3240 + vSpread * 180;
+
+    for (let i = 0; i < synLen; i++) {
+      const t = i / sr;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const w = seed / 2147483648 - 1;
+      lpSub += cSub * (w - lpSub);
+      lpMid += cMid * (w - lpMid);
+      lpPresLo += cPresLo * (w - lpPresLo);
+      lpPresHi += cPresHi * (w - lpPresHi);
+      lpAir += cAir * (w - lpAir);
+
+      const midBand = lpMid - lpSub;
+      const presBand = lpPresHi - lpPresLo;
+      const airBand = lpAir - lpPresHi;
+
+      // Ultra-snappy boot heel contact (~1.4ms ramp) so attack stays 1.5-4.5ms
+      const atk = Math.min(1, t / .0014);
+
+      // (a) Tight boot weight thump (fast 220->82Hz sweep + 195Hz sole-body punch: solid boot weight, <150Hz ~8-18%)
+      const wFreq = (isLand ? 74 : 80) + (isLand ? 140 : 140) * Math.exp(-155 * t);
+      weightPhase += tau * wFreq / sr;
+      const weightAmp = isLand ? .165 : (isDeck ? .145 : .108);
+      const weight = weightAmp * atk * Math.sin(weightPhase) * Math.exp(-(isLand ? 74 : 98) * t)
+        + (isLand ? .115 : (isDeck ? .092 : .076)) * atk * Math.sin(tau * (195 + vSpread * 14) * t) * Math.exp(-130 * t);
+
+      // (b) Crisp boot sole slap (tight decay leaves clean gap before toe-off roll)
+      const soleMid = (isLand ? .56 : .48) * atk * midBand * Math.exp(-(isLand ? 98 : 155) * t);
+      const solePres = (isLand ? .88 : (isDeck ? .78 : .76)) * atk * presBand * Math.exp(-(isLand ? 118 : 172) * t);
+      const soleAir = (isLand ? .16 : (isDeck ? .14 : .17)) * atk * airBand * Math.exp(-195 * t);
+
+      // (c) Material micro-signature (damped steel deck ring vs hard stone crisp tap)
+      let mat = 0;
+      if (isDeck) {
+        mat = (.068 * Math.sin(tau * plateF1 * t)
+          + .054 * Math.sin(tau * plateF2 * t)
+          + .038 * Math.sin(tau * plateF3 * t)) * atk * Math.exp(-125 * t);
+      } else {
+        mat = (.055 * Math.sin(tau * stoneF1 * t)
+          + .042 * Math.sin(tau * stoneF2 * t)) * atk * Math.exp(-160 * t);
+      }
+
+      // (d) Consistent, controlled heel-to-toe forefoot roll (-8.5..-13dB at 35-48ms, never double-hit)
+      let toe = 0;
+      const dt = t - toeDelay;
+      if (dt > 0) {
+        const toeEnv = Math.min(1, dt / .0035) * Math.exp(-(isLand ? 62 : 78) * dt);
+        const toeScale = isLand ? .32 : (isDeck ? .44 : .37);
+        const toeBody = (isLand ? .11 : (isDeck ? .15 : .145)) * Math.min(1, dt / .0032)
+          * (.60 * Math.sin(tau * (245 + vSpread * 18) * dt)
+            + .26 * Math.sin(tau * (680 + vSpread * 42) * dt)
+            + .14 * Math.sin(tau * (1850 + vSpread * 95) * dt))
+          * Math.exp(-95 * dt);
+        toe = toeScale * toeEnv * (.72 * presBand + .48 * midBand + .10 * airBand) + toeBody;
+      }
+
+      // (e) Subtle tactical gear/cloth breath anchored softly behind the forefoot roll
+      const dtCloth = Math.max(0, t - toeDelay);
+      const clothEnv = t >= toeDelay ? Math.sin(Math.PI * Math.min(1, dtCloth / .060)) * Math.exp(-36 * dtCloth) : 0;
+      const cloth = (isLand ? .038 : .018) * (presBand * .65 + midBand * .35) * clothEnv;
+
+      const fadeOut = Math.min(1, (dur - t) / .020);
+      const val = (weight + soleMid + solePres + soleAir + mat + toe + cloth) * fadeOut;
+      synL[i] = val + airBand * .018 * Math.exp(-110 * t) * fadeOut;
+      synR[i] = val - airBand * .018 * Math.exp(-110 * t) * fadeOut;
+    }
+    const synSrc = offline.createBufferSource();
+    synSrc.buffer = synBuf;
+    synSrc.connect(bus);
+    synSrc.start(0);
+
+    const rendered = await offline.startRendering();
+
+    // 3. Match active-region RMS across all variants & surfaces, with gentle transparent peak safety
+    const len = rendered.length;
+    const ch0 = rendered.getChannelData(0);
+    const ch1 = rendered.getChannelData(1);
+    const mWin = Math.max(16, Math.round(.002 * sr));
+    const mHop = Math.max(4, Math.round(.0005 * sr));
+    const env = [];
+    let maxE = 0;
+    for (let i = 0; i + mWin <= len; i += mHop) {
+      let s = 0;
+      for (let k = 0; k < mWin; k++) { const m = .5 * (ch0[i + k] + ch1[i + k]); s += m * m; }
+      const r = Math.sqrt(s / mWin);
+      env.push(r);
+      if (r > maxE) maxE = r;
+    }
+    if (maxE > 1e-5) {
+      let on = 0, last = env.length - 1;
+      for (let i = 0; i < env.length; i++) { if (env[i] > maxE * .0316) { on = i; break; } }
+      for (let i = env.length - 1; i >= on; i--) { if (env[i] > maxE * .01) { last = i; break; } }
+      const a0 = on * mHop, a1 = Math.min(len, last * mHop + mWin);
+      let sumSq = 0;
+      for (let i = a0; i < a1; i++) { const m = .5 * (ch0[i] + ch1[i]); sumSq += m * m; }
+      const activeRms = Math.sqrt(sumSq / Math.max(1, a1 - a0));
+      const targetRms = isLand ? .205 : .172;
+      const gain = activeRms > 1e-5 ? targetRms / activeRms : 1;
+      for (let i = 0; i < len; i++) {
+        let l = ch0[i] * gain, r = ch1[i] * gain;
+        if (Math.abs(l) > .78) l = Math.sign(l) * (.78 + .14 * Math.tanh((Math.abs(l) - .78) / .14));
+        if (Math.abs(r) > .78) r = Math.sign(r) * (.78 + .14 * Math.tanh((Math.abs(r) - .78) / .14));
+        ch0[i] = l;
+        ch1[i] = r;
+      }
+    }
+    return rendered;
+  } catch {
+    return rawBuffer;
+  }
+}
+
 // Short, cached Web Audio samples with idle prewarming and classic CF kill cues.
 export function createDeckAudio() {
   let context, samples, master;
@@ -123,27 +359,113 @@ export function createDeckAudio() {
   }
 
   function shoe(side, fast) {
-    let seed = 8374 + side * 321, lp = 0, mp = 0, prev = 0;
-    const base = (fast ? 92 : 78) + side * 5;
+    let seed = 8374 + side * 321, lp = 0, mp = 0, hp = 0, prev = 0;
+    const base = (fast ? 96 : 82) + side * 5;
     const tau = 2 * Math.PI;
-    const lpCoeff = 1 - Math.exp(-tau * 750 / context.sampleRate);
-    const mpCoeff = 1 - Math.exp(-tau * 2600 / context.sampleRate);
-    return makeSample(.19, t => {
+    const lpCoeff = 1 - Math.exp(-tau * 680 / context.sampleRate);
+    const mpCoeff = 1 - Math.exp(-tau * 3600 / context.sampleRate);
+    const hpCoeff = 1 - Math.exp(-tau * 1800 / context.sampleRate);
+    return makeSample(.21, t => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       const white = seed / 2147483648 - 1;
       lp += lpCoeff * (white - lp);
       mp += mpCoeff * (white - mp);
-      const grit = mp - lp;
-      // Crisp tactical boot heel strike (t=0) + subtle toe-off scuff (t=0.026s)
-      const heel = .42 * Math.sin(tau * (base * t + .48 * (1 - Math.exp(-42 * t)))) * Math.exp(-38 * t);
-      const deckClick = (.22 * grit + .12 * (white - prev)) * Math.exp(-95 * t);
+      hp += hpCoeff * (white - hp);
+      const crisp = mp - hp;
+      const grit = hp - lp;
+      // Crisp Valorant/CS2 tactical boot heel strike (t=0) + distinct toe-off roll (t=0.040s)
+      const heel = .40 * Math.sin(tau * (base * t + .52 * (1 - Math.exp(-46 * t)))) * Math.exp(-42 * t);
+      const heelSnap = (.34 * crisp + .18 * grit + .12 * (white - prev)) * Math.exp(-105 * t);
       prev = white;
-      const dtToe = t - .026;
-      const toe = dtToe > 0 ? (.24 * grit + .14 * lp) * Math.exp(-72 * dtToe) : 0;
-      const plate = (.085 * Math.sin(tau * (420 + side * 24) * t) +
-                     .055 * Math.sin(tau * (1120 + side * 47) * t)) * Math.exp(-42 * t);
-      return Math.max(-.92, Math.min(.92, (heel + deckClick + toe + plate) * (fast ? 1.05 : .82)));
-    }, side ? .14 : -.14);
+      const dtToe = t - .040;
+      const toe = dtToe > 0 ? (.24 * crisp + .16 * grit + .12 * lp) * Math.exp(-78 * dtToe) : 0;
+      const plate = surface === 'deck'
+        ? (.065 * Math.sin(tau * (440 + side * 24) * t) + .042 * Math.sin(tau * (1080 + side * 47) * t)) * Math.exp(-52 * t)
+        : 0;
+      return Math.max(-.92, Math.min(.92, (heel + heelSnap + toe + plate) * (fast ? 1.06 : .84)));
+    }, side ? .10 : -.10);
+  }
+
+  // CS2 AWP 5-layer stereo synthesis: supersonic N-wave crack + 1-3kHz chest punch + sub sweep + bolt ring + rolling stereo thunder tail.
+  function awpBlast() {
+    const rate = context.sampleRate;
+    const duration = 2.15;
+    const len = Math.ceil(duration * rate);
+    const buffer = context.createBuffer(2, len, rate);
+    const outL = buffer.getChannelData(0);
+    const outR = buffer.getChannelData(1);
+    const tau = 2 * Math.PI;
+
+    let seedL = 19471, seedR = 52837;
+    let bpLo = 0, bpHi = 0;
+    let tailL = 0, tailR = 0;
+    let bodyPhase = 0;
+    const bpLoCoeff = 1 - Math.exp(-tau * 920 / rate);
+    const bpHiCoeff = 1 - Math.exp(-tau * 3200 / rate);
+    const reflections = [
+      [.085, .30, -.34],
+      [.185, .24, .38],
+      [.320, .18, -.28],
+      [.510, .13, .26],
+      [.780, .085, -.20]
+    ];
+
+    for (let i = 0; i < len; i++) {
+      const t = i / rate;
+      seedL = (Math.imul(seedL, 1664525) + 1013904223) >>> 0;
+      seedR = (Math.imul(seedR, 1664525) + 1013904223) >>> 0;
+      const nL = seedL / 2147483648 - 1;
+      const nR = seedR / 2147483648 - 1;
+      const nMono = .5 * (nL + nR);
+
+      // 1. Supersonic N-wave spike + ultra-fast broadband crack (0-12ms)
+      let nWave = 0;
+      if (t < .0065) {
+        const u = t / .0065;
+        nWave = (1 - 2 * u) * Math.exp(-u * 1.4) * .56;
+      }
+      const crack = nWave + nMono * (.62 * Math.exp(-420 * t) + .34 * Math.exp(-125 * t));
+
+      // 2. Aggressive 1-3kHz mid punch (~38ms decay)
+      bpLo += bpLoCoeff * (nMono - bpLo);
+      bpHi += bpHiCoeff * (nMono - bpHi);
+      const midPunch = (bpHi - bpLo) * .92 * Math.exp(-28 * t);
+
+      // 3. Heavy .338 sub body sweep (138Hz -> 58Hz) + 44Hz chest rumble
+      const instFreq = 58 + 80 * Math.exp(-32 * t);
+      bodyPhase += tau * instFreq / rate;
+      const body = .66 * Math.sin(bodyPhase) * Math.exp(-9.8 * t)
+        + .36 * Math.sin(tau * 44 * t) * Math.exp(-7.2 * t)
+        + .20 * Math.sin(tau * 185 * t * Math.exp(-2.8 * t)) * Math.exp(-24 * t);
+
+      // 4. Subtle steel receiver/bolt metallic ring
+      const ring = (.075 * Math.sin(tau * 2140 * t) + .052 * Math.sin(tau * 3420 * t) + .030 * Math.sin(tau * 5180 * t)) * Math.exp(-58 * t);
+
+      // 5. Rolling CS2 thunder tail: time-darkening decorrelated stereo lowpass noise + 5 discrete reflections
+      const tailCut = 380 + 1150 * Math.exp(-2.4 * t);
+      const tailCoeff = 1 - Math.exp(-tau * tailCut / rate);
+      tailL += tailCoeff * (nL - tailL);
+      tailR += tailCoeff * (nR - tailR);
+      const tailEnv = Math.min(1, t / .028) * Math.exp(-1.85 * Math.max(0, t - .02));
+      let reflL = 0, reflR = 0;
+      for (let r = 0; r < reflections.length; r++) {
+        const [dt0, amp, panR] = reflections[r];
+        const dt = t - dt0;
+        if (dt > 0 && dt < .42) {
+          const env = amp * Math.min(1, dt / .008) * Math.exp(-9.5 * dt);
+          reflL += tailL * env * (1 - panR * .55);
+          reflR += tailR * env * (1 + panR * .55);
+        }
+      }
+
+      const fade = Math.min(1, t / .0012, Math.max(0, (duration - t) / .14));
+      const core = crack + midPunch + body + ring;
+      const rawL = (core + tailL * .62 * tailEnv + reflL) * fade;
+      const rawR = (core + tailR * .62 * tailEnv + reflR) * fade;
+      outL[i] = Math.tanh(rawL * 1.12) * .94;
+      outR[i] = Math.tanh(rawR * 1.12) * .94;
+    }
+    return buffer;
   }
 
   // Classic CrossFire transport-ship style kill / headshot / multi-kill / knife / grenade stingers.
@@ -541,6 +863,11 @@ export function createDeckAudio() {
     return samples[key];
   }
 
+  function getAwpBlast() {
+    if (!samples.awp_blast) samples.awp_blast = awpBlast();
+    return samples.awp_blast;
+  }
+
   const prewarmQueue = [
     ...Object.keys(bayonetSounds).map(kind=>()=>sampleFor(kind,'m9')),
     () => sampleFor('m9Flesh','m9',true),
@@ -550,6 +877,7 @@ export function createDeckAudio() {
     ]),
     () => getFoot(false, 0), () => getFoot(false, 1),
     () => getFoot(true, 0), () => getFoot(true, 1),
+    () => getAwpBlast(),
     () => { if (!samples.kill_b_1__) samples.kill_b_1__ = cfKillSound(false, 1, '', false); },
     () => { if (!samples.kill_h_1__) samples.kill_h_1__ = cfKillSound(true, 1, '', false); },
     () => { if (!samples.kill_b_2__) samples.kill_b_2__ = cfKillSound(false, 2, '', false); },
@@ -595,9 +923,9 @@ export function createDeckAudio() {
       master.gain.value = volume;
       const limiter = context.createDynamicsCompressor?.();
       if (limiter) {
-        limiter.threshold.value = -4;
-        limiter.knee.value = 6;
-        limiter.ratio.value = 8;
+        limiter.threshold.value = -1.5;
+        limiter.knee.value = 4;
+        limiter.ratio.value = 6;
         limiter.attack.value = 0.002;
         limiter.release.value = 0.08;
         master.connect(limiter);
@@ -610,7 +938,15 @@ export function createDeckAudio() {
         fetch(url)
           .then(response => response.ok ? response.arrayBuffer() : null)
           .then(data => data && context.decodeAudioData(data))
-          .then(buffer => { if (buffer) samples[asset] = buffer; })
+          .then(buffer => {
+            if (!buffer) return;
+            samples[asset] = buffer;
+            if (Object.hasOwn(footstepAssets, asset)) {
+              processFootstepBuffer(buffer, asset).then(mastered => {
+                if (samples && mastered) samples[asset] = mastered;
+              });
+            }
+          })
           .catch(() => {}); // The synthesized layer remains available if the asset cannot be loaded.
       }
       return true;
@@ -625,22 +961,37 @@ export function createDeckAudio() {
     schedulePrewarm();
   }
 
-  function play(buffer, level = 1, pan = 0, offset = 0, rate = 1) {
+  function awpLowpass(dist = 0, behind = 0) {
+    if (dist <= 4 && behind <= .15) return 0;
+    let hz = 1400 + 16600 * Math.pow(Math.max(0, 1 - dist / 65), 1.5);
+    if (behind > 0) hz *= (1 - .18 * Math.min(1, behind));
+    return Math.max(1100, Math.min(18500, hz));
+  }
+
+  function play(buffer, level = 1, pan = 0, offset = 0, rate = 1, lowpassHz = 0) {
     if (!enabled || context?.state !== 'running' || !buffer) return;
     if (level < .025) return;
     if (playing.size >= 40 && level < .35) return;
     const source = context.createBufferSource();
     source.buffer = buffer;
     if (rate !== 1) source.playbackRate.value = rate;
+    let filter = null;
+    if (lowpassHz > 0 && lowpassHz < 18500 && context.createBiquadFilter) {
+      filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = lowpassHz;
+      filter.Q.value = .65;
+    }
     const gain = context.createGain();
     gain.gain.value = Math.max(0, Math.min(1.85, level));
     const stereo = context.createStereoPanner?.();
-    source.connect(gain);
+    if (filter) { source.connect(filter); filter.connect(gain); }
+    else source.connect(gain);
     if (stereo) { stereo.pan.value = pan; gain.connect(stereo); stereo.connect(master); }
     else gain.connect(master);
     playing.add(source);
     source.onended = () => {
-      source.disconnect(); gain.disconnect(); stereo?.disconnect();
+      source.disconnect(); filter?.disconnect(); gain.disconnect(); stereo?.disconnect();
       playing.delete(source);
     };
     source.start(0, offset);
@@ -684,11 +1035,12 @@ export function createDeckAudio() {
     countdown -= safeDt;
     if (countdown > 0) return;
     const realStep = pickRealStep();
-    const rate = (sprint ? 1.04 : .96) + Math.random() * .08;
+    const rate = (sprint ? 1.03 : .96) + (Math.random() - .5) * .08;
+    const jitter = .94 + Math.random() * .12;
     if (realStep) {
-      play(realStep, sprint ? .58 : .44, foot ? .08 : -.08, 0, rate);
+      play(realStep, (sprint ? .44 : .32) * jitter, foot ? .06 : -.06, 0, rate);
     } else {
-      play(getFoot(sprint, foot), sprint ? .62 : .48, 0, 0, rate);
+      play(getFoot(sprint, foot), (sprint ? .48 : .36) * jitter, 0, 0, rate);
     }
     foot ^= 1;
     countdown = sprint ? .305 : .415;
@@ -756,26 +1108,38 @@ export function createDeckAudio() {
     }
   }
 
-  function sfx({kind, weapon = '', volume: level = 1, pan = 0, head = false}) {
+  function sfx({kind, weapon = '', volume: level = 1, pan = 0, head = false, dist = 0, behind = 0}) {
     if (!enabled || !samples) return;
     if (level < .025) return;
     const spread = Math.max(-1, Math.min(1, pan));
     if (kind === 'step') {
       const realStep = pickRealStep();
-      const rate = .93 + Math.random() * .14;
+      const rate = .92 + Math.random() * .16;
+      const jitter = .92 + Math.random() * .16;
+      const lpHz = stepLowpass(dist, behind);
       if (realStep) {
-        play(realStep, level * .82, spread, 0, rate);
+        play(realStep, level * .96 * jitter, spread, 0, rate, lpHz);
         return;
       }
       const side = Math.random() < .5 ? 0 : 1;
-      play(getFoot(false, side), level * .75, spread, 0, rate);
+      play(getFoot(false, side), level * .88 * jitter, spread, 0, rate, lpHz);
       return;
     }
     if (kind === 'land' && samples.land_deck) {
-      play(samples.land_deck, level * .72, spread, 0, .95 + Math.random() * .10);
+      const lpHz = stepLowpass(dist, behind);
+      play(samples.land_deck, level * .76, spread, 0, .95 + Math.random() * .10, lpHz);
       return;
     }
     if (kind === 'shot') {
+      if (weapon === 'awm') {
+        const lpHz = awpLowpass(dist, behind);
+        const blast = getAwpBlast();
+        play(blast, level * 1.08, spread, 0, .985 + Math.random() * .03, lpHz);
+        if (samples.shot_awm) {
+          play(samples.shot_awm, level * shotGainByWeapon.awm, spread, 0, .94 + Math.random() * .04, lpHz);
+        }
+        return;
+      }
       const isGaiaAk = akFinish === 'gaia' && weapon === 'ak47';
       if (isGaiaAk && samples.gaia_shot) {
         const rate = .985 + Math.random() * .03;
@@ -794,7 +1158,7 @@ export function createDeckAudio() {
           const gain = level * (shotGainByWeapon[weapon] ?? .88);
           play(realShot, gain, spread, 0, rate);
           if (level > .55 && samples.click_light) {
-            play(samples.click_light, level * (weapon === 'm4a1' ? .20 : .14), spread, 0, weapon === 'awm' ? .85 : 1.16);
+            play(samples.click_light, level * (weapon === 'm4a1' ? .20 : .14), spread, 0, 1.16);
           }
         }
         return;
