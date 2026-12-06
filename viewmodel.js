@@ -1,4 +1,6 @@
 import {buildArmory} from './armory-models.js?v=49';
+import {buildGlbGuns} from './gun-models.js?v=9';
+import {createGunMotion} from './gun-motion.js?v=3';
 import {isMelee} from './arsenal.js?v=32';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=25';
 import {createButterflyMotion} from './butterfly-motion.js?v=25';
@@ -103,13 +105,38 @@ export function createViewModel(playMotionSound = () => {}) {
   const fixed = new T.Group(), magazine = new T.Group(), support = new T.Group();
   scene.add(rig);
   rig.add(fixed, magazine, support);
-  scene.add(new T.HemisphereLight(0xe8f3ff, 0x8e7861, 2.05));
-  const key = new T.DirectionalLight(0xffdfb1, 3.35);
+  const hemi = new T.HemisphereLight(0xe2edff, 0x7c8f88, 1.55);
+  scene.add(hemi);
+  const key = new T.DirectionalLight(0xffdfad, 2.55);
   key.position.set(-2, 3, -2);
   scene.add(key);
-  const rim = new T.DirectionalLight(0xa4d6f6, 1.55);
+  const rim = new T.DirectionalLight(0x9bcff4, 1.15);
   rim.position.set(3, 2, 1);
   scene.add(rim);
+  const worldSunDir = new T.Vector3(-40, 41, -48).normalize();
+  const baseKeyDir = new T.Vector3(-0.45, 0.72, -0.52).normalize();
+  const dynamicSun = new T.Vector3();
+  const yAxis = new T.Vector3(0, 1, 0);
+  function syncEnv(mapId = 'ship', tod = 'day') {
+    const late = tod === 'late' || tod === 'dusk' || tod === 'sunset';
+    if (mapId === 'pyramid') {
+      hemi.color.setHex(late ? 0xffc88a : 0xe8f3ff);
+      hemi.groundColor.setHex(late ? 0x8f6c4a : 0xc9a576);
+      hemi.intensity = late ? 1.38 : 1.62;
+      key.color.setHex(late ? 0xffae66 : 0xffe7bd);
+      key.intensity = late ? 2.35 : 2.68;
+      rim.color.setHex(late ? 0xa4b8cc : 0xb9d9ee);
+      worldSunDir.set(-40, late ? 18 : 44, -44).normalize();
+    } else {
+      hemi.color.setHex(late ? 0xffc994 : 0xe2edff);
+      hemi.groundColor.setHex(late ? 0x6c5e56 : 0x7c8f88);
+      hemi.intensity = late ? 1.35 : 1.55;
+      key.color.setHex(late ? 0xffa86a : 0xffdfad);
+      key.intensity = late ? 2.30 : 2.55;
+      rim.color.setHex(late ? 0x8ab8de : 0x9bcff4);
+      worldSunDir.set(-40, late ? 22 : 41, -48).normalize();
+    }
+  }
   const steelGrain = brushedSurface(), twill = brushedSurface(true);
   const paint = (color, roughness, metalness, map) => {
     const m = new T.MeshStandardMaterial({color, roughness, metalness, map: map || null});
@@ -246,9 +273,9 @@ export function createViewModel(playMotionSound = () => {}) {
     cloth,clothFold,glove,knuckle,sleeveBand,steelGrain,twill
   };
   const arsenal=buildArmory(parts);
-  const original=new T.Group();
-  original.name='m4a1';original.add(fixed,magazine,support);
-  arsenal.m4a1={root:original,mag:magazine,hand:support,sight:sightY,hipX:.222,hipY:-.191,hipZ:-.546,muzzle:-.65,kick:.94};
+  fixed.visible=magazine.visible=support.visible=false;
+  const glbGuns=buildGlbGuns(parts);
+  Object.assign(arsenal,glbGuns.guns);
   for (const entry of Object.values(arsenal)){rig.add(entry.root);entry.root.visible=false;}
   const fixedBlades=Object.entries({m9:buildBayonet(parts),...buildClassicBlades(parts)}).map(([weapon,model])=>{
     model.root.visible=false;
@@ -266,10 +293,11 @@ export function createViewModel(playMotionSound = () => {}) {
     m4a1:  {z:.74,p:1.04,r:.46,kZ:285,cZ:22,kP:250,cP:20.5,kR:230,cR:19,cam:.42},
     awm:   {z:1.58,p:2.35,r:.92,kZ:160,cZ:15.5,kP:140,cP:14.5,kR:145,cR:14,cam:1.15},
     mp5:   {z:.50,p:.72,r:.38,kZ:340,cZ:25,kP:300,cP:23,kR:260,cR:21,cam:.28},
-    deagle:{z:1.12,p:2.65,r:.82,kZ:215,cZ:17,kP:175,cP:15.5,kR:185,cR:15.5,cam:.85}
+    deagle:{z:1.38,p:3.35,r:1.05,kZ:190,cZ:15.5,kP:152,cP:14.0,kR:168,cR:14.5,cam:1.12}
   };
   let id='m4a1', current=arsenal[id];current.root.visible=true;
-  let phase=0,recoil=0,spark=0,aim=0,walk=0,sprintBlend=0,gunCrouch=0,loading=-1,reloadSignal=false,reloadSeatFired=false;
+  let phase=0,recoil=0,spark=0,aim=0,walk=0,sprintBlend=0,gunCrouch=0,loading=-1,reloadSignal=false;
+  let reloadMagOutFired=false,reloadSeatFired=false,reloadRackPullFired=false,reloadRackRelFired=false;
   let kickZ=0,kickVZ=0,kickP=0,kickVP=0,kickR=0,kickVR=0;
   let swayX=0,swayY=0,tilt=0,karambitFraming=0;
   let wasGrounded=true,airOffset=0,landDip=0,landVel=0,camKickPitch=0,camKickRoll=0;
@@ -284,6 +312,7 @@ export function createViewModel(playMotionSound = () => {}) {
     playMotionSound({kind:cue,weapon:'butterfly',volume:Math.min(.95,base+boost),pan:.13});
   });
   const karambitMotion=createKarambitMotion((cue,volume)=>playMotionSound({kind:cue,weapon:'karambit',volume,pan:.13}));
+  const gunMotion=createGunMotion(playMotionSound);
   const sleeveDirection=new T.Vector3(),wristUp=new T.Vector3(0,1,0);
   const wristSocket=new T.Vector3(.049,-.046,.102);
   const bayonetAdditive=new T.Quaternion(),bayonetEuler=new T.Euler(0,0,0,'YXZ');
@@ -300,10 +329,13 @@ export function createViewModel(playMotionSound = () => {}) {
     if(current.motion&&next!==id){current.model.resetTrail();current.motion.holster();}
     else current.root.visible=false;
     id=next;current=arsenal[id];current.root.visible=true;
-    current.root.position.set(0,0,0);draw=1;gesture=inspectT=1;loading=-1;reloadSignal=false;reloadSeatFired=false;aim=0;recoil=spark=0;
+    current.root.position.set(0,0,0);draw=1;gesture=inspectT=1;loading=-1;reloadSignal=false;
+    reloadMagOutFired=reloadSeatFired=reloadRackPullFired=reloadRackRelFired=false;aim=0;recoil=spark=0;
     kickZ=kickVZ=kickP=kickVP=kickR=kickVR=0;
     camKickPitch=camKickRoll=0;camera.rotation.set(0,0,0);
     butterflyMotion.reset();karambitMotion.reset();karambitFraming=0;
+    if(current.isGlbGun){draw=0;gunMotion.equip(id);}
+    else{gunMotion.stopInspect();}
     if(id==='karambit'){draw=0;karambitMotion.draw();}
     if(current.motion){draw=0;current.model.resetTrail();current.motion.equip();}
     if(id==='butterfly'){
@@ -313,7 +345,7 @@ export function createViewModel(playMotionSound = () => {}) {
       curPivX=PIVOT_TABLE[0][0];curPivY=PIVOT_TABLE[0][1];curPivZ=PIVOT_TABLE[0][2];
       butterflyMotion.draw();
     }
-    flash.visible=false;flash.position.set(0,id==='deagle'?.029:.010,current.muzzle??-.5);
+    flash.visible=false;flash.position.set(0,current.muzzleY??(id==='deagle'?.065:.045),current.muzzle??-.5);
   }
   function flourish(){
     if(current.motion)current.motion.flourish();
@@ -328,7 +360,8 @@ export function createViewModel(playMotionSound = () => {}) {
   function reload(duration) {
     if(id==='he'||isMelee(id)||loading>=0)return;
     loadDuration=Number.isFinite(duration)?Math.max(.30,duration):({awm:3.0,deagle:1.8,mp5:1.75,ak47:2.35,m4a1:2.15})[id];
-    loading=0;reloadSeatFired=false;inspectT=1;
+    loading=0;reloadMagOutFired=reloadSeatFired=reloadRackPullFired=reloadRackRelFired=false;inspectT=1;
+    gunMotion.interruptDraw();gunMotion.stopInspect();
   }
   function shoot(action='primary',frameTime=0){
     if(current.motion){current.motion.attack(action,frameTime);return;}
@@ -337,6 +370,7 @@ export function createViewModel(playMotionSound = () => {}) {
       butterflyMotion.attack(action==='heavy'?'heavy':'light');
       return;
     }
+    gunMotion.interruptDraw();gunMotion.stopInspect();
     inspectT=1;gesture=0;
     if(id==='he'){gestureDuration=.65;return;}
     gestureDuration=id==='awm'?.95:.15;
@@ -415,9 +449,21 @@ export function createViewModel(playMotionSound = () => {}) {
   }
   function update(dt, values={}) {
     dt=Math.max(0,Math.min(dt,.1));
+    if(Number.isFinite(values.yaw)){
+      dynamicSun.copy(worldSunDir).applyAxisAngle(yAxis,-values.yaw).lerp(baseKeyDir,.35).normalize().multiplyScalar(4.0);
+      key.position.copy(dynamicSun);
+      rim.position.set(-dynamicSun.x*.75,Math.max(1.2,dynamicSun.y*.55),-dynamicSun.z*.65);
+    }
     const melee=isMelee(id);
     if(values.reloading&&!reloadSignal)reload();reloadSignal=!!values.reloading;
-    if(loading>=0){loading+=dt/loadDuration;if(loading>=1){loading=-1;reloadSeatFired=false;}}
+    if(loading>=0){loading+=dt/loadDuration;if(loading>=1){loading=-1;reloadMagOutFired=reloadSeatFired=reloadRackPullFired=reloadRackRelFired=false;}}
+    const gPose=gunMotion.update(dt,!!current.isGlbGun,!!(values.aiming||values.reloading||loading>=0));
+    if(values.aiming&&current.isGlbGun)gunMotion.interruptDraw();
+    const gImp=gunMotion.consumeImpulse();
+    if(gImp){
+      kickVZ+=gImp.z;kickVP+=gImp.p;kickVR+=gImp.r;
+      camKickPitch+=gImp.camP;camKickRoll+=gImp.camR;
+    }
     const smooth=(a,b,x)=>{const u=T.MathUtils.clamp((x-a)/(b-a),0,1);return u*u*(3-2*u);};
     const pulse=(a,b,x)=>Math.sin(Math.PI*T.MathUtils.clamp((x-a)/(b-a),0,1));
     // 4-stage procedural firearm reload: 1. cant & eject (0..0.24) -> 2. fetch mag (0.24..0.56) ->
@@ -430,10 +476,24 @@ export function createViewModel(playMotionSound = () => {}) {
       const magOut=Math.min(eject,insert);
       const seatSlap=pulse(.69,.79,t);
       reloadBolt=pulse(.79,.93,t);
+      if(t>=.12&&!reloadMagOutFired){
+        reloadMagOutFired=true;
+        playMotionSound({kind:'gunMagOut',weapon:id,volume:.74,pan:.06});
+      }
       if(t>=.71&&!reloadSeatFired){
         reloadSeatFired=true;
         kickVP+=.48;kickVZ-=.14;kickVR+=.22;
         camKickPitch+=.0022;camKickRoll-=.0025;
+        playMotionSound({kind:'gunMagIn',weapon:id,volume:.84,pan:.06});
+      }
+      if(t>=.80&&!reloadRackPullFired){
+        reloadRackPullFired=true;
+        playMotionSound({kind:id==='mp5'?'gunSlap':'gunRackPull',weapon:id,volume:.76,pan:.08});
+      }
+      if(t>=.89&&!reloadRackRelFired){
+        reloadRackRelFired=true;
+        if(id!=='mp5')playMotionSound({kind:'gunRackRelease',weapon:id,volume:.82,pan:.08});
+        kickVP+=.22;kickVZ-=.12;
       }
       reloadPose=smooth(0,.12,t)*(1-smooth(.86,1,t));
       reloadRoll=reloadPose*(id==='deagle'?.38:.58)+seatSlap*.10-reloadBolt*.14;
@@ -458,7 +518,14 @@ export function createViewModel(playMotionSound = () => {}) {
       }
     }else{
       current.mag.position.set(0,0,0);current.mag.rotation.set(0,0,0);
-      if(!current.isArticulatedButterfly){current.hand.position.set(0,0,0);current.hand.rotation.set(0,0,0);}
+      if(!current.isArticulatedButterfly){
+        if(current.isGlbGun){
+          current.hand.position.set(gPose.handX,gPose.handY,gPose.handZ);
+          current.hand.rotation.set(gPose.handRx,gPose.handRy,gPose.handRz);
+        }else{
+          current.hand.position.set(0,0,0);current.hand.rotation.set(0,0,0);
+        }
+      }
     }
     draw=Math.max(0,draw-dt*(id==='awm'?2.8:melee?5.2:3.6));
     inspectT=Math.min(1,inspectT+dt*(melee?.78:.68));
@@ -508,11 +575,23 @@ export function createViewModel(playMotionSound = () => {}) {
     flash.visible=spark>0&&!item;
     if(current.action){
       const bolt=id==='awm'?Math.sin(Math.PI*T.MathUtils.clamp((gesture-.22)/.62,0,1)):0;
-      const slideBack=id==='deagle'?Math.max(recoil*.042,kickZ*.34):0;
+      const slideBack=id==='deagle'?Math.max(recoil*.048,kickZ*.38):(id==='ak47'||id==='m4a1')?Math.max(recoil*.030,kickZ*.24):0;
       const rackZ=reloadBolt*(id==='deagle'?.044:id==='awm'?.075:.062);
-      current.action.position.z=Math.max(bolt*.083,slideBack,rackZ);
-      current.action.rotation.z=Math.max(bolt*.34,id==='awm'?reloadBolt*.30:0);
+      current.action.position.z=Math.max(bolt*.083,slideBack,rackZ,gPose.boltZ);
+      current.action.rotation.z=id==='awm'?Math.max(bolt*.18,reloadBolt*.16):0;
       current.action.visible=id!=='he'||!(gesture>.34&&gesture<.97);
+    }
+    if(current.boltHandle&&id==='awm'){
+      const lift=smooth(.18,.32,gesture)*(1-smooth(.72,.86,gesture));
+      const pull=pulse(.30,.72,gesture);
+      current.boltHandle.position.z=Math.max(pull*.082,reloadBolt*.072,gPose.boltZ);
+      current.boltHandle.rotation.z=Math.max(lift*.92,reloadBolt*.78,gPose.boltRotZ);
+    }
+    if(current.hammer&&id==='deagle'){
+      current.hammer.rotation.x=gPose.hammerRotX-Math.min(.65,recoil*.42);
+    }
+    if(current.spinPivot&&current.isGlbGun){
+      current.spinPivot.rotation.set(gPose.gunSpinX,0,gPose.gunSpinZ);
     }
     const offset=Math.min(current.hipX,.160*aspect),idle=1-aim;
     const throwing=id==='he'?movement:0;
@@ -644,10 +723,11 @@ export function createViewModel(playMotionSound = () => {}) {
       camKickRoll=ease(camKickRoll,0,dt,20);
       camera.rotation.set(camKickPitch,0,camKickRoll);
     }
+    const gDrawScale=current.isGlbGun?idle:0;
     rig.position.set(
-      idle*(offset+Math.sin(phase)*(.0014+walk*(.005+gunSprint*.004)*bflyScale))+reloadPose*.034-gunSprint*.042+mx-(melee?0:inspection*.10)-swayX,
-      T.MathUtils.lerp(current.hipY,-current.sight,aim)+idle*Math.cos(phase*2)*(.0013+walk*(.003+gunSprint*.003)*bflyScale)+reloadDropY-gunSprint*.038-gunCrouch*idle*.012+springZ*.08-draw*(id==='butterfly'?.15:(melee?.17:.24))+my+inspection*.027+throwing*.14+swayY+(id==='butterfly'?0:airOffset+landDip),
-      T.MathUtils.lerp(current.hipZ,-.48,aim)+springZ+reloadPose*.036+gunSprint*.024+draw*.07+mz-throwing*.12);
+      idle*(offset+Math.sin(phase)*(.0014+walk*(.005+gunSprint*.004)*bflyScale))+reloadPose*.034-gunSprint*.042+mx-(melee||current.isGlbGun?0:inspection*.10)+gPose.x*gDrawScale-swayX,
+      T.MathUtils.lerp(current.hipY,-current.sight,aim)+idle*Math.cos(phase*2)*(.0013+walk*(.003+gunSprint*.003)*bflyScale)+reloadDropY-gunSprint*.038-gunCrouch*idle*.012+springZ*.08-draw*(id==='butterfly'?.15:(melee?.17:.24))+my+(current.isGlbGun?0:inspection*.027)+gPose.y*gDrawScale+throwing*.14+swayY+(id==='butterfly'?0:airOffset+landDip),
+      T.MathUtils.lerp(current.hipZ,-.48,aim)+springZ+reloadPose*.036+gunSprint*.024+draw*.07+gPose.z*gDrawScale+mz-throwing*.12);
     if(id==='karambit'){
       karambitRigEul.set(
         .045*idle+swayY*1.4,
@@ -658,9 +738,9 @@ export function createViewModel(playMotionSound = () => {}) {
       rig.quaternion.copy(karambitBaseRigQ.setFromEuler(karambitRigEul)).multiply(karambitMotion.handQuat);
     }else{
       rig.rotation.set(
-        .045*idle+springP+reloadPitch-gunSprint*.20-draw*(melee?.35:.52)+throwing*.85+swayY*1.4+landDip*1.1,
-        .190*idle+reloadYaw+gunSprint*.38+sprintBob*.04-(melee?0:inspection*.57)-swayX*1.5,
-        -.056*idle+springR+reloadRoll+gunSprint*.24+gunCrouch*idle*.045+draw*.22-(melee?0:inspection*.84)-tilt);
+        .045*idle+springP+reloadPitch-gunSprint*.20-draw*(melee?.35:.52)+gPose.rx*gDrawScale+throwing*.85+swayY*1.4+landDip*1.1,
+        .190*idle+reloadYaw+gunSprint*.38+sprintBob*.04-(melee||current.isGlbGun?0:inspection*.57)+gPose.ry*gDrawScale-swayX*1.5,
+        -.056*idle+springR+reloadRoll+gunSprint*.24+gunCrouch*idle*.045+draw*.22-(melee||current.isGlbGun?0:inspection*.84)+gPose.rz*gDrawScale-tilt);
     }
     if(id==='karambit'&&values.alive!==false){
       if(KARAMBIT_INSPECT_CONFIG.showTrail)current.updateTrail(dt,karambitTrail);
@@ -673,7 +753,8 @@ export function createViewModel(playMotionSound = () => {}) {
     for(const entry of fixedBlades)updateFixedBlade(entry,dt,values);
   }
   update(0);
-  return {scene,camera,ready:Promise.all([arsenal.karambit.karambit.ready,arsenal.m9.model.ready]),update,equip,flourish,fidget,reload,shoot,
+  return {scene,camera,ready:Promise.all([arsenal.karambit.karambit.ready,arsenal.m9.model.ready,glbGuns.ready]),update,equip,flourish,fidget,reload,shoot,
+    setAkFinish(finish){glbGuns.setAkFinish(finish);},
     setButterflyFinish(finish){arsenal.butterfly.setFinish(finish);},
     setM9Finish(finish){arsenal.m9.model.setFinish(finish);},
     setKarambitFinish(finish){arsenal.karambit.karambit.setFinish(finish);},
@@ -686,6 +767,7 @@ export function createViewModel(playMotionSound = () => {}) {
       if(current.motion)current.motion.inspect();
       else if(id==='karambit')karambitMotion.inspect();
       else if(id==='butterfly')butterflyMotion.inspect();
+      else if(current.isGlbGun&&loading<0&&gesture>=.98)gunMotion.inspect();
       else if(loading<0&&gesture>=.98)inspectT=0;
     },
     holster(){
@@ -699,6 +781,7 @@ export function createViewModel(playMotionSound = () => {}) {
     getKarambitDebugState(){return karambitMotion.getDebugState();},
     isKarambitActive(){return id==='karambit';},
     setTeam(team){sleeveBand.color.set(team===1?0xae4c3b:0x47788b);},
+    syncEnv,
     initEnv(renderer){
       if(scene.environment||!renderer)return;
       const pmrem=new T.PMREMGenerator(renderer);

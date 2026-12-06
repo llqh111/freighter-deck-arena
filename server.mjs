@@ -9,7 +9,7 @@ const port=Number(process.env.PORT??8787);
 const addresses=Object.entries(networkInterfaces()).flatMap(([name,entries])=>entries
   .filter(address=>address.family==='IPv4'&&!address.internal)
   .map(({address})=>({address,name})));
-const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',wav:'audio/wav',glb:'model/gltf-binary'};
+const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',wav:'audio/wav',mp3:'audio/mpeg',ogg:'audio/ogg',glb:'model/gltf-binary'};
 const publicFiles=new Set((await readdir(new URL('./',import.meta.url),{withFileTypes:true}))
   .filter(entry=>entry.isFile()&&Object.hasOwn(types,entry.name.split('.').at(-1))).map(entry=>entry.name));
 for(const file of await readdir(new URL('./assets/butterfly/',import.meta.url))){
@@ -20,6 +20,17 @@ publicFiles.add('assets/karambit/karambit_default.glb');
 publicFiles.add('assets/karambit/karambit_skin3.glb');
 publicFiles.add('assets/karambit/karambit_skin4.glb');
 publicFiles.add('assets/bayonet/m9_bayonet_fade.glb');
+for(const file of await readdir(new URL('./assets/guns/',import.meta.url))){
+  if(file.endsWith('.glb'))publicFiles.add('assets/guns/'+file);
+}
+for(const file of await readdir(new URL('./assets/guns/sfx/',import.meta.url))){
+  if(file.endsWith('.wav')||file.endsWith('.mp3')||file.endsWith('.ogg'))publicFiles.add('assets/guns/sfx/'+file);
+}
+try{
+  for(const file of await readdir(new URL('./assets/guns/sfx/gaia/',import.meta.url))){
+    if(file.endsWith('.wav')||file.endsWith('.mp3')||file.endsWith('.ogg'))publicFiles.add('assets/guns/sfx/gaia/'+file);
+  }
+}catch{}
 
 const server=createServer(async(req,res)=>{
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405).end();return;}

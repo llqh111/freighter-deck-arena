@@ -641,7 +641,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const w=active(p),def=arsenal[w.id];
     shotTimer=def.melee?(def.drawCd??.12):w.id==='awm'?.34:.26;
     view.equip(w.id);
-    if(!timedMeleeContacts[w.id])sfx('equip',w.id);
+    if(!timedMeleeContacts[w.id]&&!['ak47','m4a1','awm','mp5','deagle'].includes(w.id))sfx('equip',w.id);
     hud();
   }
   function reload(){
@@ -1302,7 +1302,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(ownsBots)for(const b of bots){if(state.phase==='playing'&&b.alive)advanceBot(b,dt);}
     animate?.(clock,true);
     const swayDecay=Math.exp(-dt*12);
-    view.update(dt,{alive:p.alive,moving:p.alive&&p.walking,sprinting:state.sprinting,crouching:p.crouch,grounded,vy:jumpVel,aiming:state.aiming,reloading:loadTimer>0,swayX:lookSwayX,swayY:lookSwayY,strafe:Number(!!keys.right)-Number(!!keys.left)});
+    view.update(dt,{alive:p.alive,moving:p.alive&&p.walking,sprinting:state.sprinting,crouching:p.crouch,grounded,vy:jumpVel,aiming:state.aiming,reloading:loadTimer>0,swayX:lookSwayX,swayY:lookSwayY,strafe:Number(!!keys.right)-Number(!!keys.left),yaw:p.yaw});
     lookSwayX*=swayDecay;lookSwayY*=swayDecay;
     for(const t of tracerPool){if(t.left>0){t.left-=dt;if(t.left<=0)t.m.visible=false;}}
     for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.left-=dt;if(e.left<=0){scene.remove(e.m);effects.splice(i,1);}}

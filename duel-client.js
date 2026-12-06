@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {createSquad} from './match.js?v=61';
+import {createSquad} from './match.js?v=63';
 import {isMelee} from './arsenal.js?v=32';
 
 export function createDuelClient({scene,camera,view,world,send,emit}){
@@ -104,7 +104,7 @@ export function createDuelClient({scene,camera,view,world,send,emit}){
     view.update(dt,{alive:state.alive,moving:player.walking,sprinting:state.sprinting,
       crouching:state.crouching,grounded:state.grounded,aiming:state.aiming,reloading:state.reloading,
       swayX,swayY,vy:state.verticalSpeed,
-      strafe:Number(!!buttons.get('right'))-Number(!!buttons.get('left'))});
+      strafe:Number(!!buttons.get('right'))-Number(!!buttons.get('left')),yaw:player.yaw});
     const decay=Math.exp(-dt*12);
     swayX*=decay;swayY*=decay;
   }

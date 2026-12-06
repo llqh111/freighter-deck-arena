@@ -26,7 +26,33 @@ const inlineTypes = {
   './assets/karambit/karambit_default.glb': 'model/gltf-binary',
   './assets/karambit/karambit_skin3.glb': 'model/gltf-binary',
   './assets/karambit/karambit_skin4.glb': 'model/gltf-binary',
-  './assets/bayonet/m9_bayonet_fade.glb': 'model/gltf-binary'
+  './assets/bayonet/m9_bayonet_fade.glb': 'model/gltf-binary',
+  './assets/guns/ak47.glb': 'model/gltf-binary',
+  './assets/guns/m4a1.glb': 'model/gltf-binary',
+  './assets/guns/awm.glb': 'model/gltf-binary',
+  './assets/guns/mp5.glb': 'model/gltf-binary',
+  './assets/guns/deagle.glb': 'model/gltf-binary',
+  './assets/guns/sfx/shot_ak47.mp3': 'audio/mpeg',
+  './assets/guns/sfx/shot_ak47.wav': 'audio/wav',
+  './assets/guns/sfx/shot_m4a1.wav': 'audio/wav',
+  './assets/guns/sfx/shot_awm.wav': 'audio/wav',
+  './assets/guns/sfx/shot_mp5.wav': 'audio/wav',
+  './assets/guns/sfx/shot_deagle.wav': 'audio/wav',
+  './assets/guns/sfx/click_heavy.wav': 'audio/wav',
+  './assets/guns/sfx/click_latch.wav': 'audio/wav',
+  './assets/guns/sfx/click_crisp.wav': 'audio/wav',
+  './assets/guns/sfx/click_light.wav': 'audio/wav',
+  './assets/guns/sfx/gaia/gaia_shot.wav': 'audio/wav',
+  './assets/guns/sfx/gaia/gaia_equip.wav': 'audio/wav',
+  './assets/guns/sfx/gaia/gaia_mag_out.wav': 'audio/wav',
+  './assets/guns/sfx/gaia/gaia_mag_in.wav': 'audio/wav',
+  './assets/guns/sfx/gaia/gaia_rack_pull.wav': 'audio/wav',
+  './assets/guns/sfx/gaia/gaia_rack_rel.wav': 'audio/wav',
+  './assets/guns/sfx/gaia/gaia_kill_1.mp3': 'audio/mpeg',
+  './assets/guns/sfx/gaia/gaia_kill_2.mp3': 'audio/mpeg',
+  './assets/guns/sfx/gaia/gaia_kill_3.mp3': 'audio/mpeg',
+  './assets/guns/sfx/gaia/gaia_kill_4.mp3': 'audio/mpeg',
+  './assets/guns/sfx/gaia/gaia_kill_5.mp3': 'audio/mpeg'
 };
 
 const offlineAssets = {
@@ -35,7 +61,7 @@ const offlineAssets = {
     build.onResolve({filter: /\?v=\d+$/}, args => ({
       path: path.resolve(args.resolveDir, args.path.replace(/\?v=\d+$/, ''))
     }));
-    build.onLoad({filter: /(?:world|deck-audio|karambit-model|bayonet-model)\.js$/}, async args => {
+    build.onLoad({filter: /(?:world|deck-audio|karambit-model|bayonet-model|gun-models)\.js$/}, async args => {
       let contents = await fs.promises.readFile(args.path, 'utf8');
       contents = contents.replace(
         /new URL\(['"](\.\/[^'"]+)['"]\s*,\s*import\.meta\.url\)\.href/g,
@@ -62,7 +88,7 @@ const result = await esbuild.build({
 
 const bundleJs = result.outputFiles[0].text.replace(/<\/script>/gi, '<\\/script>');
 const css = fs.readFileSync(path.join(root, 'ui.css'), 'utf8');
-const notices = ['THREE-LICENSE.txt', 'assets/butterfly/NOTICE.txt', 'assets/karambit/NOTICE.txt']
+const notices = ['THREE-LICENSE.txt', 'assets/butterfly/NOTICE.txt', 'assets/karambit/NOTICE.txt', 'assets/guns/sfx/NOTICE.txt']
   .map(file => fs.readFileSync(path.join(root, file), 'utf8').trim()).join('\n\n');
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 

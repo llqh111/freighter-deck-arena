@@ -1,0 +1,612 @@
+import * as T from './three.module.js';
+
+const GUN_URLS = {
+  ak47: new URL('./assets/guns/ak47.glb', import.meta.url).href,
+  m4a1: new URL('./assets/guns/m4a1.glb', import.meta.url).href,
+  awm: new URL('./assets/guns/awm.glb', import.meta.url).href,
+  mp5: new URL('./assets/guns/mp5.glb', import.meta.url).href,
+  deagle: new URL('./assets/guns/deagle.glb', import.meta.url).href
+};
+
+// Professional CS2 GLB geometry + in-browser edge-preserving Valorant stylization pass:
+// strips grimy micro-scratches & noisy normal maps while preserving crisp UV part boundaries
+// (wood vs steel, olive chassis vs black barrel, chrome slide vs dark grip) so the guns
+// sit in the exact same clean stylized visual layer as the freighter world & knives.
+const GUN_SPECS = {
+  ak47: {
+    rot: 'y180', scale: 1.06, offset: [0, -0.018, 0.105],
+    hipX: 0.205, hipY: -0.166, hipZ: -0.505,
+    sight: 0.104, muzzle: -0.608, muzzleY: 0.048, kick: 1.12,
+    style: {sat: 1.32, contrast: 1.14, gain: 0.86, tint: [1.02, 0.99, 0.96], roughness: 0.40, metalness: 0.48, env: 0.98},
+    rightHand: {
+      shoulder: [0.165, -0.32, 0.44],
+      palm: [0.022, -0.052, 0.108], gripRot: [0.20, -0.10, 0.08]
+    },
+    leftHand: {
+      shoulder: [-0.22, -0.28, 0.12],
+      palm: [-0.018, 0.008, -0.280], gripRot: [0.08, 0.28, -0.18]
+    }
+  },
+  m4a1: {
+    rot: 'y180', scale: 1.00, offset: [0, -0.075, 0.115],
+    hipX: 0.208, hipY: -0.170, hipZ: -0.515,
+    sight: 0.130, muzzle: -0.730, muzzleY: 0.045, kick: 0.94,
+    style: {sat: 1.16, contrast: 1.18, gain: 0.72, tint: [0.94, 0.98, 1.04], roughness: 0.38, metalness: 0.56, env: 1.02},
+    rightHand: {
+      shoulder: [0.165, -0.32, 0.45],
+      palm: [0.022, -0.068, 0.128], gripRot: [0.22, -0.10, 0.08]
+    },
+    leftHand: {
+      shoulder: [-0.23, -0.27, 0.06],
+      palm: [-0.020, 0.015, -0.310], gripRot: [0.08, 0.28, -0.18]
+    }
+  },
+  awm: {
+    rot: 'y180', scale: 0.86, offset: [0, -0.166, 0.155],
+    hipX: 0.208, hipY: -0.172, hipZ: -0.575,
+    sight: 0.098, muzzle: -0.785, muzzleY: 0.028, kick: 1.60,
+    boltPivot: [0.007, 0.028, 0.049],
+    style: {sat: 1.30, contrast: 1.14, gain: 0.94, tint: [0.99, 1.02, 0.96], roughness: 0.44, metalness: 0.38, env: 0.95},
+    rightHand: {
+      shoulder: [0.168, -0.32, 0.45],
+      palm: [0.022, -0.060, 0.110], gripRot: [0.18, -0.08, 0.08]
+    },
+    leftHand: {
+      shoulder: [-0.23, -0.29, 0.14],
+      palm: [-0.016, -0.020, -0.168], gripRot: [0.08, 0.28, -0.18]
+    }
+  },
+  mp5: {
+    rot: 'x-90', scale: 1.10, offset: [0, -0.015, 0.045],
+    hipX: 0.188, hipY: -0.160, hipZ: -0.455,
+    sight: 0.101, muzzle: -0.340, muzzleY: 0.033, kick: 0.62,
+    style: {sat: 1.12, contrast: 1.15, gain: 0.96, tint: [0.96, 0.99, 1.03], roughness: 0.42, metalness: 0.50, env: 1.00},
+    rightHand: {
+      shoulder: [0.158, -0.31, 0.42],
+      palm: [0.022, -0.068, 0.088], gripRot: [0.20, -0.10, 0.08]
+    },
+    leftHand: {
+      shoulder: [-0.21, -0.27, 0.14],
+      palm: [-0.016, 0.004, -0.172], gripRot: [0.08, 0.28, -0.18]
+    }
+  },
+  deagle: {
+    rot: 'y180', scale: 1.16, offset: [0, -0.052, 0.062],
+    hipX: 0.155, hipY: -0.092, hipZ: -0.475,
+    sight: 0.088, muzzle: -0.218, muzzleY: 0.056, kick: 1.48,
+    hammerPivot: [0, 0.048, 0.100],
+    spinPivot: [0, 0.008, -0.002],
+    style: {sat: 1.08, contrast: 1.22, gain: 0.92, tint: [0.97, 1.00, 1.04], roughness: 0.26, metalness: 0.72, env: 1.24},
+    rightHand: {
+      shoulder: [0.155, -0.25, 0.36],
+      palm: [0.018, -0.014, 0.048], gripRot: [0.16, -0.10, 0.08]
+    },
+    leftHand: {
+      shoulder: [-0.165, -0.25, 0.32],
+      palm: [-0.018, -0.018, 0.036], gripRot: [0.14, 0.22, -0.10]
+    }
+  }
+};
+
+// Edge-preserving bilateral filter + Valorant clean color grade on a 256x256 canvas.
+// Removes high-frequency dirt/scratches while preserving crisp part borders (wood/steel/olive/chrome).
+function stylizeAlbedo(sourceTex, cfg) {
+  if (!sourceTex?.image) return null;
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(sourceTex.image, 0, 0, size, size);
+  const imgData = ctx.getImageData(0, 0, size, size);
+  let src = imgData.data;
+  let dst = new Uint8ClampedArray(src.length);
+
+  // 2 passes of 3x3 edge-preserving bilateral smooth (wipes grime/scratches, keeps sharp edges)
+  const sigma2 = 2 * 26 * 26;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < size; y++) {
+      const y0 = Math.max(0, y - 1), y1 = Math.min(size - 1, y + 1);
+      for (let x = 0; x < size; x++) {
+        const x0 = Math.max(0, x - 1), x1 = Math.min(size - 1, x + 1);
+        const idx = (y * size + x) * 4;
+        const cr = src[idx], cg = src[idx + 1], cb = src[idx + 2];
+        let sr = 0, sg = 0, sb = 0, sw = 0;
+        for (let ny = y0; ny <= y1; ny++) {
+          const row = ny * size;
+          for (let nx = x0; nx <= x1; nx++) {
+            const ni = (row + nx) * 4;
+            const dr = src[ni] - cr, dg = src[ni + 1] - cg, db = src[ni + 2] - cb;
+            const d2 = dr * dr + dg * dg + db * db;
+            const w = Math.exp(-d2 / sigma2);
+            sr += src[ni] * w; sg += src[ni + 1] * w; sb += src[ni + 2] * w; sw += w;
+          }
+        }
+        dst[idx] = sr / sw;
+        dst[idx + 1] = sg / sw;
+        dst[idx + 2] = sb / sw;
+        dst[idx + 3] = 255;
+      }
+    }
+    const tmp = src; src = dst; dst = tmp;
+  }
+
+  // Clean stylized color grade (saturation lift + crisp contrast + subtle tint)
+  const {sat, contrast, gain, tint} = cfg;
+  for (let i = 0; i < src.length; i += 4) {
+    let r = src[i] / 255, g = src[i + 1] / 255, b = src[i + 2] / 255;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    r = lum + (r - lum) * sat;
+    g = lum + (g - lum) * sat;
+    b = lum + (b - lum) * sat;
+    r = ((r - 0.5) * contrast + 0.5) * gain * tint[0];
+    g = ((g - 0.5) * contrast + 0.5) * gain * tint[1];
+    b = ((b - 0.5) * contrast + 0.5) * gain * tint[2];
+    imgData.data[i] = Math.max(0, Math.min(255, Math.round(r * 255)));
+    imgData.data[i + 1] = Math.max(0, Math.min(255, Math.round(g * 255)));
+    imgData.data[i + 2] = Math.max(0, Math.min(255, Math.round(b * 255)));
+    imgData.data[i + 3] = 255;
+  }
+  ctx.putImageData(imgData, 0, 0);
+
+  const out = new T.CanvasTexture(c);
+  out.colorSpace = T.SRGBColorSpace;
+  out.flipY = false;
+  out.anisotropy = 4;
+  sourceTex.dispose();
+  return out;
+}
+
+// Gaia's Vengeance (盖亚的复仇) custom ivory-white ancient bark + crimson crystal vein texture
+function makeGaiaAkTexture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  // Carved ivory-white sacred tree bark base
+  const bg = ctx.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, '#f0ede6');
+  bg.addColorStop(0.5, '#e2dfd7');
+  bg.addColorStop(1, '#ebe7de');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+  // Gnarled organic bark ridges & pale ash grooves
+  for (let i = 0; i < 64; i++) {
+    const y = (i / 64) * size;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(136,128,118,0.28)' : 'rgba(255,255,252,0.42)';
+    ctx.lineWidth = i % 5 === 0 ? 2.4 : 1.1;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 32; x <= size; x += 32) {
+      ctx.lineTo(x, y + Math.sin(x * 0.055 + i * 0.7) * 5.5);
+    }
+    ctx.stroke();
+  }
+  // Subtle crimson-ruby crystal root veins woven through the bark
+  for (let i = 0; i < 12; i++) {
+    const y0 = 14 + i * 21;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(224,28,62,0.52)' : 'rgba(255,72,96,0.34)';
+    ctx.lineWidth = i % 3 === 0 ? 2.2 : 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, y0);
+    ctx.bezierCurveTo(70, y0 - 14, 150, y0 + 16, size, y0 - 4);
+    ctx.stroke();
+  }
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Sculpted glowing faceted crimson-ruby crystal clusters for Gaia's Vengeance AK-47
+function buildGaiaAkCrystals(bodyGroup, magGroup) {
+  const crystalMat = new T.MeshStandardMaterial({
+    color: 0xff1e42,
+    emissive: 0xd91036,
+    emissiveIntensity: 0.78,
+    roughness: 0.12,
+    metalness: 0.22
+  });
+  crystalMat.envMapIntensity = 1.65;
+  const crystalCoreMat = new T.MeshBasicMaterial({color: 0xff627a, toneMapped: false});
+
+  const bodyCrystals = new T.Group();
+  const magCrystals = new T.Group();
+  const shardGeo = new T.OctahedronGeometry(1, 0);
+
+  function addShard(parent, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, bright = false) {
+    const m = new T.Mesh(shardGeo, bright ? crystalCoreMat : crystalMat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.set(rx, ry, rz);
+    parent.add(m);
+  }
+
+  // Glowing crimson crystal core along receiver sides, top spine & handguard veins
+  for (const side of [-1, 1]) {
+    addShard(bodyCrystals, side * 0.023, 0.044, -0.02, 0.008, 0.015, 0.048, 0.12, 0, side * 0.22);
+    addShard(bodyCrystals, side * 0.024, 0.048, -0.10, 0.007, 0.012, 0.036, -0.18, 0, side * 0.16, true);
+    addShard(bodyCrystals, side * 0.025, 0.052, -0.24, 0.007, 0.013, 0.042, 0.16, 0, side * 0.26);
+    addShard(bodyCrystals, side * 0.023, 0.046, -0.34, 0.006, 0.010, 0.032, -0.10, 0, side * 0.18);
+  }
+  // Top receiver crystal ridge (stays cleanly below iron-sight line!)
+  addShard(bodyCrystals, 0, 0.088, -0.03, 0.010, 0.011, 0.044, 0.08, 0, 0);
+  addShard(bodyCrystals, 0, 0.084, -0.27, 0.008, 0.010, 0.036, -0.06, 0, 0, true);
+  // Subtle glowing ruby crystal tip on front sight
+  addShard(bodyCrystals, 0, 0.101, -0.57, 0.0032, 0.007, 0.004, 0, 0, 0, true);
+
+  // Glowing ruby crystal core embedded into the banana magazine
+  for (const side of [-1, 1]) {
+    addShard(magCrystals, side * 0.014, -0.078, -0.115, 0.006, 0.038, 0.016, 0.24, 0, side * 0.14);
+    addShard(magCrystals, side * 0.015, -0.125, -0.132, 0.005, 0.024, 0.012, 0.32, 0, side * 0.12, true);
+  }
+
+  bodyGroup.add(bodyCrystals);
+  magGroup.add(magCrystals);
+  return {bodyCrystals, magCrystals};
+}
+
+function makeMountMatrix(spec) {
+  const m = new T.Matrix4().makeTranslation(...spec.offset);
+  m.multiply(new T.Matrix4().makeScale(spec.scale, spec.scale, spec.scale));
+  if (spec.rot === 'y180') m.multiply(new T.Matrix4().makeRotationY(Math.PI));
+  else if (spec.rot === 'x-90') m.multiply(new T.Matrix4().makeRotationX(-Math.PI / 2));
+  return m;
+}
+
+function classifyJoint(jointName) {
+  const n = (jointName || '').toLowerCase();
+  if (n.includes('clip') || n.includes('mag')) return 'mag';
+  if (n.includes('bolt_action')) return 'boltHandle';
+  if (n.includes('bolt') || n.includes('slide')) return 'action';
+  if (n.includes('hammer')) return 'hammer';
+  if (n.includes('trigger')) return 'trigger';
+  return 'body';
+}
+
+async function loadGunGlb(id, spec) {
+  const url = GUN_URLS[id];
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Gun GLB fetch failed: ${id}`);
+  const buffer = await response.arrayBuffer();
+  const header = new DataView(buffer);
+  if (header.getUint32(0, true) !== 0x46546c67 || header.getUint32(4, true) !== 2) {
+    throw new Error(`Invalid GLB header: ${id}`);
+  }
+  const jsonLength = header.getUint32(12, true);
+  const bin = 28 + jsonLength;
+  const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, jsonLength)));
+
+  function readTyped(index) {
+    const a = gltf.accessors[index];
+    const view = gltf.bufferViews[a.bufferView];
+    const byteOff = bin + (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
+    const numComp = ({SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4})[a.type] || 1;
+    const count = a.count * numComp;
+    let Ctor = Float32Array;
+    if (a.componentType === 5121) Ctor = Uint8Array;
+    else if (a.componentType === 5123) Ctor = Uint16Array;
+    else if (a.componentType === 5125) Ctor = Uint32Array;
+    return {array: new Ctor(buffer, byteOff, count), numComp, count: a.count};
+  }
+
+  // Only decode baseColor images (we intentionally skip noisy photorealistic normal/roughness maps!)
+  const usedBaseSources = new Set();
+  for (const m of gltf.materials || []) {
+    const bIdx = m.pbrMetallicRoughness?.baseColorTexture?.index;
+    if (bIdx !== undefined) {
+      const srcIdx = gltf.textures?.[bIdx]?.source;
+      if (srcIdx !== undefined) usedBaseSources.add(srcIdx);
+    }
+  }
+
+  const textures = new Map();
+  const loader = new T.TextureLoader();
+  for (const srcIdx of usedBaseSources) {
+    const img = gltf.images?.[srcIdx];
+    if (!img) continue;
+    const view = gltf.bufferViews[img.bufferView];
+    const bytes = new Uint8Array(buffer, bin + (view.byteOffset ?? 0), view.byteLength);
+    const blobUrl = URL.createObjectURL(new Blob([bytes], {type: img.mimeType || 'image/png'}));
+    try {
+      const rawTex = await loader.loadAsync(blobUrl);
+      textures.set(srcIdx, stylizeAlbedo(rawTex, spec.style));
+    } finally {
+      URL.revokeObjectURL(blobUrl);
+    }
+  }
+
+  const materials = (gltf.materials || [{}]).map(m => {
+    const bIdx = m.pbrMetallicRoughness?.baseColorTexture?.index;
+    const srcIdx = bIdx !== undefined ? gltf.textures?.[bIdx]?.source : undefined;
+    const map = srcIdx !== undefined ? textures.get(srcIdx) || null : null;
+    const mat = new T.MeshStandardMaterial({
+      map,
+      roughness: spec.style.roughness,
+      metalness: spec.style.metalness,
+      side: T.FrontSide
+    });
+    mat.envMapIntensity = spec.style.env;
+    return mat;
+  });
+
+  const mountMat = makeMountMatrix(spec);
+  const buckets = {
+    body: [], mag: [], action: [], boltHandle: [], hammer: [], trigger: []
+  };
+
+  const skin = gltf.skins?.[0];
+  const nodes = gltf.nodes || [];
+
+  for (let mi = 0; mi < (gltf.meshes || []).length; mi++) {
+    const meshDef = gltf.meshes[mi];
+    for (const prim of meshDef.primitives) {
+      const pos = readTyped(prim.attributes.POSITION);
+      const nrm = prim.attributes.NORMAL !== undefined ? readTyped(prim.attributes.NORMAL) : null;
+      const uv = prim.attributes.TEXCOORD_0 !== undefined ? readTyped(prim.attributes.TEXCOORD_0) : null;
+      const idx = prim.indices !== undefined ? readTyped(prim.indices) : null;
+      const jnt = prim.attributes.JOINTS_0 !== undefined ? readTyped(prim.attributes.JOINTS_0) : null;
+      const mat = materials[prim.material ?? 0] || materials[0];
+
+      const useSkinSplit = !!(skin && jnt && idx);
+      const useMp5MagSplit = id === 'mp5' && meshDef.name.toLowerCase().includes('mag') && !!idx;
+
+      if (useSkinSplit || useMp5MagSplit) {
+        const partIndices = {};
+        const triCount = idx.array.length / 3;
+        for (let t = 0; t < triCount; t++) {
+          const i0 = idx.array[t * 3];
+          const i1 = idx.array[t * 3 + 1];
+          const i2 = idx.array[t * 3 + 2];
+          let bucketName = 'body';
+          if (useSkinSplit) {
+            const j0 = jnt.array[i0 * 4];
+            const j1 = jnt.array[i1 * 4];
+            const j2 = jnt.array[i2 * 4];
+            const domJoint = (j0 === j1 || j0 === j2) ? j0 : j1;
+            const nodeIdx = skin.joints[domJoint];
+            bucketName = classifyJoint(nodes[nodeIdx]?.name);
+          } else {
+            const cy = (pos.array[i0 * 3 + 1] + pos.array[i1 * 3 + 1] + pos.array[i2 * 3 + 1]) / 3;
+            const cz = (pos.array[i0 * 3 + 2] + pos.array[i1 * 3 + 2] + pos.array[i2 * 3 + 2]) / 3;
+            if (cz < -0.008 && cy < 0.195) bucketName = 'mag';
+          }
+          if (!partIndices[bucketName]) partIndices[bucketName] = [];
+          partIndices[bucketName].push(i0, i1, i2);
+        }
+
+        for (const [bucketName, subIdx] of Object.entries(partIndices)) {
+          const remap = new Map();
+          const outPos = [], outNrm = [], outUv = [], outIdx = [];
+          for (let k = 0; k < subIdx.length; k++) {
+            const orig = subIdx[k];
+            let nv = remap.get(orig);
+            if (nv === undefined) {
+              nv = outPos.length / 3;
+              remap.set(orig, nv);
+              outPos.push(pos.array[orig * 3], pos.array[orig * 3 + 1], pos.array[orig * 3 + 2]);
+              if (nrm) outNrm.push(nrm.array[orig * 3], nrm.array[orig * 3 + 1], nrm.array[orig * 3 + 2]);
+              if (uv) outUv.push(uv.array[orig * 2], uv.array[orig * 2 + 1]);
+            }
+            outIdx.push(nv);
+          }
+          const geo = new T.BufferGeometry();
+          geo.setAttribute('position', new T.Float32BufferAttribute(outPos, 3));
+          if (nrm) geo.setAttribute('normal', new T.Float32BufferAttribute(outNrm, 3));
+          if (uv) geo.setAttribute('uv', new T.Float32BufferAttribute(outUv, 2));
+          geo.setIndex(outIdx);
+          geo.applyMatrix4(mountMat);
+          if (!nrm) geo.computeVertexNormals();
+          buckets[bucketName].push(new T.Mesh(geo, mat));
+        }
+      } else {
+        const geo = new T.BufferGeometry();
+        geo.setAttribute('position', new T.BufferAttribute(new Float32Array(pos.array), 3));
+        if (nrm) geo.setAttribute('normal', new T.BufferAttribute(new Float32Array(nrm.array), 3));
+        if (uv) geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv.array), 2));
+        if (idx) {
+          const IdxCtor = idx.array instanceof Uint32Array ? Uint32Array : Uint16Array;
+          geo.setIndex(new T.BufferAttribute(new IdxCtor(idx.array), 1));
+        }
+        geo.applyMatrix4(mountMat);
+        if (!nrm) geo.computeVertexNormals();
+        buckets.body.push(new T.Mesh(geo, mat));
+      }
+    }
+  }
+
+  return buckets;
+}
+
+// Seamless 5-finger tactical gloves & forearms matching the knife viewmodels.
+function buildTacticalArm(parent, parts, cfg, isLeft) {
+  const {tube, pad, box, cloth, clothFold, glove, knuckle, sleeveBand, rubber, alloy} = parts;
+  const side = isLeft ? -1 : 1;
+  const s = new T.Vector3(...cfg.shoulder);
+  const p = new T.Vector3(...cfg.palm);
+  const toShoulder = s.clone().sub(p).normalize();
+  const wrist = p.clone().addScaledVector(toShoulder, 0.044);
+  const cuffEnd = p.clone().addScaledVector(toShoulder, 0.014);
+  const at = t => s.clone().lerp(wrist, t).toArray();
+
+  tube(parent, cloth, cfg.shoulder, wrist.toArray(), 0.082, 0.040, 14);
+  for (const t of [0.36, 0.62, 0.78]) {
+    tube(parent, clothFold, at(t - 0.024), at(t + 0.016), 0.084 - 0.042 * t, 0.082 - 0.042 * t, 14);
+  }
+  tube(parent, sleeveBand, at(0.82), at(0.89), 0.048, 0.045, 14);
+  tube(parent, rubber, at(0.90), cuffEnd.toArray(), 0.044, 0.036, 12);
+  const bridge = p.clone().lerp(wrist, 0.45);
+  pad(parent, glove, bridge.x, bridge.y, bridge.z, 0.035, 0.031, 0.036);
+  if (isLeft) {
+    const strapPos = at(0.94);
+    box(parent, alloy, strapPos[0] - 0.010, strapPos[1] + 0.033, strapPos[2], 0.020, 0.008, 0.024);
+  }
+
+  const handGroup = new T.Group();
+  handGroup.position.copy(p);
+  handGroup.rotation.set(...cfg.gripRot);
+  parent.add(handGroup);
+
+  pad(handGroup, glove, 0, 0, 0, 0.034, 0.028, 0.044);
+  pad(handGroup, knuckle, side * -0.005, 0.018, -0.013, 0.029, 0.012, 0.019);
+  for (let i = 0; i < 4; i++) {
+    const xOff = side * (-0.016 + i * 0.010);
+    pad(handGroup, alloy, xOff, 0.024, -0.022, 0.005, 0.004, 0.0055);
+  }
+
+  for (let i = 0; i < 4; i++) {
+    const f = new T.Group();
+    if (isLeft) {
+      const zOff = -0.026 + i * 0.015;
+      f.position.set(0.012, -0.002 + (i === 0 ? 0.004 : 0), zOff);
+      tube(f, glove, [0, 0, 0], [0.020, 0.020, -0.002], 0.0082, 0.0072, 8);
+      pad(f, knuckle, 0.019, 0.019, -0.002, 0.0076, 0.0072, 0.0076);
+      tube(f, glove, [0.020, 0.020, -0.002], [0.012, 0.040, -0.003], 0.0068, 0.0058, 8);
+      pad(f, glove, 0.012, 0.040, -0.003, 0.0058, 0.0056, 0.0060);
+    } else {
+      const yOff = 0.016 - i * 0.014;
+      const zOff = -0.020 + i * 0.006;
+      f.position.set(-0.012, yOff, zOff);
+      if (i === 0) {
+        tube(f, glove, [0, 0, 0], [-0.009, 0.004, -0.030], 0.0078, 0.0068, 8);
+        pad(f, knuckle, -0.009, 0.004, -0.030, 0.0072, 0.0068, 0.0072);
+        tube(f, glove, [-0.009, 0.004, -0.030], [-0.018, -0.001, -0.046], 0.0066, 0.0055, 8);
+      } else {
+        tube(f, glove, [0, 0, 0], [-0.022, -0.004, -0.012], 0.0078, 0.0068, 8);
+        pad(f, knuckle, -0.022, -0.004, -0.012, 0.0072, 0.0068, 0.0072);
+        tube(f, glove, [-0.022, -0.004, -0.012], [-0.026, -0.009, 0.008], 0.0066, 0.0055, 8);
+      }
+    }
+    handGroup.add(f);
+  }
+
+  const thumb = new T.Group();
+  if (isLeft) {
+    thumb.position.set(-0.018, 0.010, -0.010);
+    tube(thumb, glove, [0, 0, 0], [-0.004, 0.022, -0.022], 0.0090, 0.0078, 8);
+    tube(thumb, knuckle, [-0.004, 0.022, -0.022], [0.009, 0.030, -0.038], 0.0078, 0.0065, 8);
+  } else {
+    thumb.position.set(-0.016, 0.014, 0.012);
+    tube(thumb, glove, [0, 0, 0], [-0.020, 0.010, -0.016], 0.0090, 0.0078, 8);
+    tube(thumb, knuckle, [-0.020, 0.010, -0.016], [-0.026, 0.005, -0.032], 0.0078, 0.0065, 8);
+  }
+  handGroup.add(thumb);
+  return handGroup;
+}
+
+export function buildGlbGuns(parts) {
+  const guns = {};
+  const promises = [];
+  let akFinish = 'gaia';
+  let akDefaultMat = null, akGaiaMat = null, akMeshes = [], akCrystals = null;
+
+  function applyAkFinish() {
+    const isGaia = akFinish === 'gaia';
+    if (akCrystals) {
+      akCrystals.bodyCrystals.visible = isGaia;
+      akCrystals.magCrystals.visible = isGaia;
+    }
+    const mat = isGaia ? akGaiaMat : akDefaultMat;
+    if (mat) {
+      for (const m of akMeshes) m.material = mat;
+    }
+  }
+
+  for (const [id, spec] of Object.entries(GUN_SPECS)) {
+    const root = new T.Group();
+    root.name = id;
+    const gunSpinPivot = new T.Group();
+    const gunCarrier = new T.Group();
+    gunSpinPivot.add(gunCarrier);
+    const body = new T.Group();
+    const mag = new T.Group();
+    const action = new T.Group();
+    const boltHandlePivot = new T.Group();
+    const boltHandle = new T.Group();
+    boltHandlePivot.add(boltHandle);
+    const hammerPivot = new T.Group();
+    const hammer = new T.Group();
+    hammerPivot.add(hammer);
+    const trigger = new T.Group();
+    const rightArm = new T.Group();
+    const hand = new T.Group();
+
+    if (spec.spinPivot) {
+      gunSpinPivot.position.set(...spec.spinPivot);
+      gunCarrier.position.set(-spec.spinPivot[0], -spec.spinPivot[1], -spec.spinPivot[2]);
+    }
+    if (spec.boltPivot) {
+      boltHandlePivot.position.set(...spec.boltPivot);
+      boltHandle.position.set(-spec.boltPivot[0], -spec.boltPivot[1], -spec.boltPivot[2]);
+    }
+    if (spec.hammerPivot) {
+      hammerPivot.position.set(...spec.hammerPivot);
+      hammer.position.set(-spec.hammerPivot[0], -spec.hammerPivot[1], -spec.hammerPivot[2]);
+    }
+
+    gunCarrier.add(body, mag, action, boltHandlePivot, hammerPivot, trigger);
+    root.add(gunSpinPivot, rightArm, hand);
+
+    buildTacticalArm(rightArm, parts, spec.rightHand, false);
+    buildTacticalArm(hand, parts, spec.leftHand, true);
+    parts.bake(rightArm);
+    parts.bake(hand);
+
+    if (id === 'ak47') {
+      akCrystals = buildGaiaAkCrystals(body, mag);
+    }
+
+    const entry = {
+      id, root, body, mag, action,
+      spinPivot: gunSpinPivot,
+      boltHandle: boltHandlePivot,
+      hammer: hammerPivot,
+      trigger,
+      rightArm,
+      hand,
+      hipX: spec.hipX,
+      hipY: spec.hipY,
+      hipZ: spec.hipZ,
+      sight: spec.sight,
+      muzzle: spec.muzzle,
+      muzzleY: spec.muzzleY,
+      kick: spec.kick,
+      isGlbGun: true
+    };
+    guns[id] = entry;
+
+    const p = loadGunGlb(id, spec).then(buckets => {
+      for (const m of buckets.body) body.add(m);
+      for (const m of buckets.mag) mag.add(m);
+      for (const m of buckets.action) action.add(m);
+      for (const m of buckets.boltHandle) boltHandle.add(m);
+      for (const m of buckets.hammer) hammer.add(m);
+      for (const m of buckets.trigger) trigger.add(m);
+      if (id === 'ak47') {
+        akMeshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.trigger];
+        akDefaultMat = akMeshes[0]?.material || null;
+        akGaiaMat = new T.MeshStandardMaterial({
+          map: makeGaiaAkTexture(),
+          roughness: 0.46,
+          metalness: 0.14,
+          side: T.FrontSide
+        });
+        akGaiaMat.envMapIntensity = 0.92;
+        applyAkFinish();
+      }
+    }).catch(err => {
+      console.error(`[gun-models] Failed to load ${id}:`, err);
+    });
+    promises.push(p);
+  }
+
+  return {
+    guns,
+    ready: Promise.all(promises),
+    setAkFinish(value) {
+      akFinish = value === 'default' ? 'default' : 'gaia';
+      applyAkFinish();
+    }
+  };
+}

@@ -1,12 +1,12 @@
-import {names,teams,groups,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=43';
+import {names,teams,groups,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=44';
 import * as T from './three.module.js';
 import {maps} from './maps.js?v=3';
-import {createMatch} from './match.js?v=61';
-import {createViewModel} from './viewmodel.js?v=70';
+import {createMatch} from './match.js?v=63';
+import {createViewModel} from './viewmodel.js?v=81';
 import {isMelee,melees} from './arsenal.js?v=32';
-import {createDeckAudio} from './deck-audio.js?v=37';
+import {createDeckAudio} from './deck-audio.js?v=45';
 import {loadCrosshair,saveCrosshair,applyCrosshair,drawViewportCrosshair,parseValorantCode,exportValorantCode,studioMarkup,CROSSHAIR_PRESETS} from './crosshair.js?v=15';
-import {createDuelClient} from './duel-client.js?v=49';
+import {createDuelClient} from './duel-client.js?v=51';
 import {createDuelRoom,invited} from './duel-room.js?v=24';
 import {matchRules,matchDuration} from './match-rules.js?v=24';
 import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=1';
@@ -96,7 +96,7 @@ function watchCrosshairScale(){
   },{once:true});
 }
 watchCrosshairScale();
-const prefs={map:'ship',mode:'tdm',team:0,size:matchRules.tdm.size,goal:matchRules.tdm.goal,knifeGoal:matchRules.knife.goal,sniperGoal:matchRules.sniper.goal,diff:'normal',botPrimary:'random',primary:'ak47',melee:'nepal',butterflyFinish:'steel',m9Finish:'fade',karambitFinish:'default',wheel:'val',tod:'day',quality:coarse?'low':'high',vol:.8,fov:78};
+const prefs={map:'ship',mode:'tdm',team:0,size:matchRules.tdm.size,goal:matchRules.tdm.goal,knifeGoal:matchRules.knife.goal,sniperGoal:matchRules.sniper.goal,diff:'normal',botPrimary:'random',primary:'ak47',melee:'nepal',akFinish:'gaia',butterflyFinish:'steel',m9Finish:'fade',karambitFinish:'default',wheel:'val',tod:'day',quality:coarse?'low':'high',vol:.8,fov:78};
 try{const saved=JSON.parse(localStorage.getItem('df-lobby')||'{}');
   for(const [key,[,opts]] of Object.entries(groups))if(opts.some(([v])=>v===saved[key]))prefs[key]=saved[key];
   if(['ak47','m4a1','awm','mp5'].includes(saved.primary))prefs.primary=saved.primary;
@@ -145,6 +145,7 @@ function switchMap(mapId){
   world=m.build(scene);
   match=localMatch=createMatch({scene,camera,world,view,emit:hudEvent});
   world.setQuality(prefs.quality);world.setTime(prefs.tod);
+  view?.syncEnv?.(world.id,prefs.tod);
   match.input('fov',prefs.fov);
   renderer.shadowMap.needsUpdate=true;
   drawMap($('chart'),null,true);
@@ -152,11 +153,12 @@ function switchMap(mapId){
 }
 function applyPref(key){
   if(key==='map')switchMap(prefs.map);
-  if(key==='tod')world?.setTime(prefs.tod);
+  if(key==='tod'){world?.setTime(prefs.tod);view?.syncEnv?.(world?.id,prefs.tod);}
   if(key==='quality'){world?.setQuality(prefs.quality);if(renderer&&view)resize();}
   if(renderer&&(key==='tod'||key==='quality'))renderer.shadowMap.needsUpdate=true;
   if(key==='fov'){match?.input('fov',prefs.fov);view?.setBayonetFov(prefs.fov);}
   if(key==='vol')deckAudio.setVolume(prefs.vol);
+  if(key==='akFinish'){view?.setAkFinish(prefs.akFinish);deckAudio.setAkFinish(prefs.akFinish);}
   if(key==='butterflyFinish')view?.setButterflyFinish(prefs.butterflyFinish);
   if(key==='m9Finish')view?.setM9Finish(prefs.m9Finish);
   if(key==='karambitFinish')view?.setKarambitFinish(prefs.karambitFinish);
@@ -191,7 +193,7 @@ function armory(inGame=false){
       ?'<div class="sectionTitle">主武器 PRIMARY · 已锁定</div><div class="weapons"><div class="weaponCard locked" aria-disabled="true"><small>狙击步枪 · 真人与电脑统一</small>'+weaponIcon('awm')+'<b>AWM</b><span>5 发 · 双倍率 · 全场同枪</span></div></div>'
       :'<div class="sectionTitle">主武器 PRIMARY</div>'+choices(prefs.primary))+
     '<div class="sectionTitle">近战武器 MELEE（F / Y 检视 · R 把玩）</div>'+meleeChoices(prefs.melee)+
-    selectors(prefs,['butterflyFinish','karambitFinish','m9Finish'])+
+    selectors(prefs,['akFinish','butterflyFinish','karambitFinish','m9Finish'])+
     '<p class="panelNote">'+(knife?'当前为 3v3 刀战模式，全场仅使用近战武器。出生区内更换近战立即生效，离开出生区后在下次复活时领取。':sniper?'当前为狙击对决：真人与电脑只能使用相同的枪械，主武器统一 AWM，副武器（沙漠之鹰）与手雷随身配备。近战武器可选，出生区内更换立即生效。':'副武器和手雷随身配备。出生区内更换主武器或近战武器立即生效，离开出生区后在下次复活时领取。')+'</p>');
   bindPrefs();
   for(const b of panel.querySelectorAll('[data-weapon]'))b.onclick=()=>{
@@ -1008,7 +1010,7 @@ async function init(){
       toggleSlowMo:()=>{view.karambitConfig.slowMo=!view.karambitConfig.slowMo;return view.karambitConfig.slowMo;},
       toggleTrail:()=>{view.karambitConfig.showTrail=!view.karambitConfig.showTrail;return view.karambitConfig.showTrail;}
     };
-    match=localMatch=createMatch({scene,camera,world,view,emit:hudEvent});for(const key of ['quality','tod','vol','fov','butterflyFinish','m9Finish','karambitFinish'])applyPref(key);setSound();resize();
+    match=localMatch=createMatch({scene,camera,world,view,emit:hudEvent});for(const key of ['quality','tod','vol','fov','akFinish','butterflyFinish','m9Finish','karambitFinish'])applyPref(key);setSound();resize();
     await view.ready;
     await prewarm();
     render(performance.now());drawMap($('chart'),null,true);renderer.setAnimationLoop(render);

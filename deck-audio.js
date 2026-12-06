@@ -6,6 +6,40 @@ const butterflyAssets = {
   latch: new URL('./assets/butterfly/mechanical-latch-light.wav', import.meta.url).href,
   swish: new URL('./assets/butterfly/swish-hard.wav', import.meta.url).href
 };
+const gunAudioAssets = {
+  shot_ak47: new URL('./assets/guns/sfx/shot_ak47.mp3', import.meta.url).href,
+  shot_m4a1: new URL('./assets/guns/sfx/shot_m4a1.wav', import.meta.url).href,
+  shot_awm: new URL('./assets/guns/sfx/shot_awm.wav', import.meta.url).href,
+  shot_mp5: new URL('./assets/guns/sfx/shot_mp5.wav', import.meta.url).href,
+  shot_deagle: new URL('./assets/guns/sfx/shot_deagle.wav', import.meta.url).href,
+  click_heavy: new URL('./assets/guns/sfx/click_heavy.wav', import.meta.url).href,
+  click_latch: new URL('./assets/guns/sfx/click_latch.wav', import.meta.url).href,
+  click_crisp: new URL('./assets/guns/sfx/click_crisp.wav', import.meta.url).href,
+  click_light: new URL('./assets/guns/sfx/click_light.wav', import.meta.url).href
+};
+const gaiaAudioAssets = {
+  gaia_shot: new URL('./assets/guns/sfx/gaia/gaia_shot.wav', import.meta.url).href,
+  gaia_equip: new URL('./assets/guns/sfx/gaia/gaia_equip.wav', import.meta.url).href,
+  gaia_mag_out: new URL('./assets/guns/sfx/gaia/gaia_mag_out.wav', import.meta.url).href,
+  gaia_mag_in: new URL('./assets/guns/sfx/gaia/gaia_mag_in.wav', import.meta.url).href,
+  gaia_rack_pull: new URL('./assets/guns/sfx/gaia/gaia_rack_pull.wav', import.meta.url).href,
+  gaia_rack_rel: new URL('./assets/guns/sfx/gaia/gaia_rack_rel.wav', import.meta.url).href,
+  gaia_kill_1: new URL('./assets/guns/sfx/gaia/gaia_kill_1.mp3', import.meta.url).href,
+  gaia_kill_2: new URL('./assets/guns/sfx/gaia/gaia_kill_2.mp3', import.meta.url).href,
+  gaia_kill_3: new URL('./assets/guns/sfx/gaia/gaia_kill_3.mp3', import.meta.url).href,
+  gaia_kill_4: new URL('./assets/guns/sfx/gaia/gaia_kill_4.mp3', import.meta.url).href,
+  gaia_kill_5: new URL('./assets/guns/sfx/gaia/gaia_kill_5.mp3', import.meta.url).href
+};
+const shotGainByWeapon = {ak47: .96, m4a1: .82, awm: 1.55, mp5: .82, deagle: 1.38};
+const gunFoleyLayers = {
+  gunRackPull: {asset: 'click_light', mix: .72, synth: .28, rate: .98},
+  gunRackRelease: {asset: 'click_crisp', heavyAsset: 'click_heavy', mix: .92, synth: .26, rate: 1.02},
+  gunSlap: {asset: 'click_crisp', mix: .86, synth: .48, rate: 1.18},
+  gunSlideClick: {asset: 'click_light', mix: .88, synth: .22, rate: 1.08},
+  gunMagOut: {asset: 'click_latch', mix: .82, synth: .22, rate: 1.04},
+  gunMagIn: {asset: 'click_heavy', mix: .90, synth: .28, rate: .96},
+  bolt: {asset: 'click_latch', mix: .76, synth: .45, rate: .92}
+};
 // External foley starts just before its catalogued contact or peak, layered with CS2-inspired cold-steel synthesis.
 const bladeMotionSounds = {
   butterflyAir: {asset: 'swish', offset: .040, mix: .30, pitch: 2340, ring: .046, duration: .120},
@@ -25,6 +59,18 @@ const bladeMotionSounds = {
 };
 
 const bladeFeedbackDurations = {bladeGrip: .066, bladeFlesh: .125, bladeWall: .18};
+const gunFoleyDurations = {
+  gunCloth: .14,
+  gunRackPull: .13,
+  gunRackRelease: .12,
+  gunSlap: .14,
+  gunSlideClick: .10,
+  gunMagOut: .12,
+  gunMagIn: .13,
+  gunSpinWhoosh: .18,
+  gaiaShotChime: .14,
+  gaiaEquipChime: .26
+};
 
 // Short, cached Web Audio samples with idle prewarming and classic CF kill cues.
 export function createDeckAudio() {
@@ -32,6 +78,7 @@ export function createDeckAudio() {
   let volume = .8, beat = 0, waterIn = 0, gullIn = 8;
   let enabled = false, prewarmed = false, prewarmIdx = 0;
   let countdown = .10, foot = 0;
+  let akFinish = 'gaia';
   const playing = new Set();
 
   function makeSample(duration, synth, pan = 0) {
@@ -169,7 +216,7 @@ export function createDeckAudio() {
     const freq = {ak47: 94, m4a1: 118, mp5: 155, awm: 61, deagle: 83}[weapon] || 110;
     const isBlade = isMelee(weapon);
     const motion = bladeMotionSounds[kind];
-    const duration = motion?.duration ?? bladeFeedbackDurations[kind] ?? ({sea: 3.2, gull: .62, step: .18, land: .23, jump: .14, death: .22, hurt: .12, scope: .075, timber: .15, clang: .19, dry: .06, shot: weapon === 'awm' ? .52 : .24, explode: .75, bolt: .34, reload: .42, bounce: .11, pulse: .21, hit: .09, equip: isBlade ? .26 : .14, light: isBlade ? .18 : .14, heavy: isBlade ? .28 : .18}[kind] || .14);
+    const duration = motion?.duration ?? bladeFeedbackDurations[kind] ?? gunFoleyDurations[kind] ?? ({sea: 3.2, gull: .62, step: .18, land: .23, jump: .14, death: .22, hurt: .12, scope: .075, timber: .15, clang: .19, dry: .06, shot: weapon === 'awm' ? .52 : .24, explode: .75, bolt: .34, reload: .42, bounce: .11, pulse: .21, hit: .09, equip: isBlade ? .26 : .14, light: isBlade ? .18 : .14, heavy: isBlade ? .28 : .18}[kind] || .14);
     let seed = 3492, lp = 0, mp = 0;
     samples[key] = makeSample(duration, t => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -336,6 +383,83 @@ export function createDeckAudio() {
         const tail = lp * (soft ? .38 : .64) * Math.exp(-t * 23);
         return attack + body + tail;
       }
+      if (kind === 'gunCloth') {
+        // Tactical sling & fabric lift rustle on firearm draw
+        const env = Math.sin(Math.PI * Math.min(1, t / duration)) ** 1.4;
+        const cloth = (.24 * lp + .18 * midBand + .07 * highBand) * env;
+        const sling = .06 * Math.sin(6.28 * (380 + 90 * t) * t) * Math.exp(-36 * t);
+        return Math.max(-.85, Math.min(.85, cloth + sling));
+      }
+      if (kind === 'gunRackPull') {
+        // Metallic charging-handle / bolt draw-back rail scrape + latch click
+        const pitch = weapon === 'awm' ? 760 : weapon === 'ak47' ? 1120 : 1340;
+        const click = Math.exp(-260 * t) * (.32 * highBand + .24 * Math.sin(6.28 * pitch * 1.45 * t));
+        const slide = (.20 * midBand + .18 * highBand) * Math.sin(Math.PI * Math.min(1, t / duration)) * (.72 + .28 * Math.sin(6.28 * 95 * t));
+        const spring = .10 * Math.sin(6.28 * (pitch + 240 * t) * t) * Math.exp(-22 * t);
+        return Math.max(-.9, Math.min(.9, click + slide + spring));
+      }
+      if (kind === 'gunRackRelease') {
+        // Punchy steel-on-steel bolt carrier slam & lock
+        const base = weapon === 'awm' ? 520 : weapon === 'ak47' ? 860 : 1080;
+        const impact = Math.exp(-190 * t) * (.44 * (white - lp) + .30 * Math.sin(6.28 * base * t) + .18 * Math.sin(6.28 * base * 2.15 * t));
+        const thud = .22 * Math.sin(6.28 * (weapon === 'awm' ? 118 : 168) * t) * Math.exp(-44 * t);
+        const dt2 = t - .016;
+        const lock = dt2 > 0 ? Math.exp(-240 * dt2) * (.18 * highBand + .14 * Math.sin(6.28 * base * 1.65 * dt2)) : 0;
+        return Math.max(-.94, Math.min(.94, impact + thud + lock));
+      }
+      if (kind === 'gunSlap') {
+        // Iconic HK MP5 palm-slap + charging handle spring release snap
+        const palm = (.38 * lp + .26 * midBand) * Math.exp(-62 * t) + .24 * Math.sin(6.28 * 145 * t) * Math.exp(-48 * t);
+        const dt2 = t - .012;
+        const snap = dt2 > 0 ? Math.exp(-210 * dt2) * (.36 * highBand + .24 * Math.sin(6.28 * 1480 * dt2) + .14 * Math.sin(6.28 * 2760 * dt2)) : 0;
+        return Math.max(-.94, Math.min(.94, palm + snap));
+      }
+      if (kind === 'gunSlideClick') {
+        // Tight Desert Eagle chrome hammer/slide detent click
+        const c1 = Math.exp(-320 * t) * (.34 * highBand + .28 * Math.sin(6.28 * 2180 * t) + .16 * Math.sin(6.28 * 3840 * t));
+        const dt2 = t - .022;
+        const c2 = dt2 > 0 ? Math.exp(-240 * dt2) * (.26 * (white - lp) + .22 * Math.sin(6.28 * 1360 * dt2)) : 0;
+        const body = .12 * Math.sin(6.28 * 240 * t) * Math.exp(-58 * t);
+        return Math.max(-.92, Math.min(.92, c1 + c2 + body));
+      }
+      if (kind === 'gunMagOut') {
+        // Magazine release button click + mag-well friction slide
+        const latch = Math.exp(-280 * t) * (.28 * highBand + .22 * Math.sin(6.28 * 1640 * t));
+        const rub = (.18 * midBand + .12 * lp) * Math.sin(Math.PI * Math.min(1, t / duration));
+        return Math.max(-.88, Math.min(.88, latch + rub));
+      }
+      if (kind === 'gunMagIn') {
+        // Solid magazine seat thud + steel catch lock click
+        const thud = (.34 * lp + .24 * Math.sin(6.28 * 155 * t)) * Math.exp(-46 * t);
+        const dt2 = t - .014;
+        const click = dt2 > 0 ? Math.exp(-260 * dt2) * (.30 * highBand + .22 * Math.sin(6.28 * 1820 * dt2)) : 0;
+        return Math.max(-.92, Math.min(.92, thud + click));
+      }
+      if (kind === 'gunSpinWhoosh') {
+        // Weighted Desert Eagle index-finger spin air whoosh + faint trigger-guard pivot tick
+        const u = Math.min(1, t / duration);
+        const env = Math.sin(Math.PI * u) ** 1.5;
+        const air = (.26 * lp + .24 * midBand + .10 * highBand) * env;
+        const tick = Math.exp(-320 * Math.abs(t - .035)) * (.12 * highBand + .10 * Math.sin(6.28 * 2840 * t));
+        return Math.max(-.88, Math.min(.88, air + tick));
+      }
+      if (kind === 'gaiaShotChime') {
+        // Closer to Gaia's Vengeance Vandal: dry hollow-wood resonant punch + ultra-tight glassy crystal click (no long bell ring)
+        const tau = 2 * Math.PI;
+        const punch = .42 * Math.sin(tau * (115 + 240 * Math.exp(-38 * t)) * t) * Math.exp(-26 * t);
+        const hollowWood = (.34 * Math.sin(tau * 390 * t) + .22 * Math.sin(tau * 610 * t)) * Math.exp(-44 * t);
+        const snap = (.30 * highBand + .18 * midBand) * Math.exp(-190 * t);
+        const glassTick = (.26 * Math.sin(tau * 2340 * t) + .18 * Math.sin(tau * 3520 * t) + .12 * Math.sin(tau * 5280 * t)) * Math.exp(-78 * t);
+        return Math.max(-.96, Math.min(.96, punch + hollowWood + snap + glassTick));
+      }
+      if (kind === 'gaiaEquipChime') {
+        // Delicate ancient-crystal harmonic shimmer on Gaia's Vengeance draw
+        const tau = 2 * Math.PI;
+        const shimmer = (.22 * Math.sin(tau * 1175 * t) * Math.exp(-12 * t)
+          + .18 * Math.sin(tau * 1760 * t) * Math.exp(-15 * t)
+          + .12 * Math.sin(tau * 2349 * t) * Math.exp(-19 * t));
+        return Math.max(-.85, Math.min(.85, shimmer));
+      }
       if (kind === 'bolt') {
         // Two-stage CS AWP bolt cycle: crisp pull-back clack + push-forward lock.
         const pull = Math.exp(-75 * Math.abs(t - .04)) * (.36 * (white - lp) + .22 * Math.sin(6.28 * 1180 * t));
@@ -401,6 +525,7 @@ export function createDeckAudio() {
     () => { if (!samples.kill_b_2__) samples.kill_b_2__ = cfKillSound(false, 2, '', false); },
     () => sampleFor('shot', 'ak47'), () => sampleFor('shot', 'm4a1'),
     () => sampleFor('shot', 'mp5'), () => sampleFor('shot', 'awm'), () => sampleFor('shot', 'deagle'),
+    ...Object.keys(gunFoleyDurations).map(kind => () => sampleFor(kind, kind === 'gunSlap' ? 'mp5' : kind === 'gunSlideClick' ? 'deagle' : 'ak47')),
     () => sampleFor('hit', '', false), () => sampleFor('hit', '', true),
     () => sampleFor('step'), () => sampleFor('reload', 'ak47'),
     () => sampleFor('clang'), () => sampleFor('timber'),
@@ -438,9 +563,20 @@ export function createDeckAudio() {
       context = new Audio();
       master = context.createGain();
       master.gain.value = volume;
-      master.connect(context.destination);
+      const limiter = context.createDynamicsCompressor?.();
+      if (limiter) {
+        limiter.threshold.value = -4;
+        limiter.knee.value = 6;
+        limiter.ratio.value = 8;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.08;
+        master.connect(limiter);
+        limiter.connect(context.destination);
+      } else {
+        master.connect(context.destination);
+      }
       samples = {};
-      for (const [asset, url] of Object.entries(butterflyAssets)) {
+      for (const [asset, url] of Object.entries({...butterflyAssets, ...gunAudioAssets, ...gaiaAudioAssets})) {
         fetch(url)
           .then(response => response.ok ? response.arrayBuffer() : null)
           .then(data => data && context.decodeAudioData(data))
@@ -467,7 +603,7 @@ export function createDeckAudio() {
     source.buffer = buffer;
     if (rate !== 1) source.playbackRate.value = rate;
     const gain = context.createGain();
-    gain.gain.value = Math.max(0, Math.min(1, level));
+    gain.gain.value = Math.max(0, Math.min(1.85, level));
     const stereo = context.createStereoPanner?.();
     source.connect(gain);
     if (stereo) { stereo.pan.value = pan; gain.connect(stereo); stereo.connect(master); }
@@ -520,11 +656,60 @@ export function createDeckAudio() {
     countdown += sprint ? .287 : .417;
   }
 
+  function gaiaKillSound(head, multi = 1) {
+    // Valorant Gaia's Vengeance ascending crystalline chime + glass-shatter headshot resonance
+    const roots = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66]; // D5 E5 F#5 A5 B5 D6
+    const root = roots[Math.min(roots.length - 1, Math.max(0, multi - 1))];
+    const dur = multi >= 3 ? .95 : .78;
+    const tau = 2 * Math.PI;
+    let seed = 7919 + multi * 131 + (head ? 97 : 0);
+    return makeSample(dur, t => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const white = seed / 2147483648 - 1;
+      let out = 0;
+      // Primary luminous crystal bell + harmonic fifth + octave sparkle
+      const vib = 1 + .003 * Math.sin(tau * 6.5 * t);
+      out += .32 * Math.sin(tau * root * vib * t) * Math.exp(-5.4 * t);
+      out += .24 * Math.sin(tau * root * 1.5 * vib * t) * Math.exp(-6.8 * t);
+      out += .20 * Math.sin(tau * root * 2.0 * t) * Math.exp(-8.5 * t);
+      out += .12 * Math.sin(tau * root * 3.0 * t) * Math.exp(-12.5 * t);
+      // Warm woody sub-body thump
+      out += .18 * Math.sin(tau * (root * 0.25) * t) * Math.exp(-18 * t);
+      // Crisp crystalline shatter + high angelic ping on headshot
+      if (head) {
+        out += .28 * white * Math.exp(-145 * t);
+        out += .26 * Math.sin(tau * (root * 4.0) * t) * Math.exp(-16 * t);
+        out += .16 * Math.sin(tau * (root * 5.0) * t) * Math.exp(-22 * t);
+      }
+      // Ascending second crystal harp note for multi-kills (2K+)
+      if (multi >= 2 && t >= .075) {
+        const dt2 = t - .075;
+        const note2 = roots[Math.min(roots.length - 1, multi)];
+        out += (.26 * Math.sin(tau * note2 * dt2) * Math.exp(-5.2 * dt2)
+          + .18 * Math.sin(tau * note2 * 2.0 * dt2) * Math.exp(-8.2 * dt2));
+      }
+      return Math.max(-.95, Math.min(.95, out));
+    });
+  }
+
   function cue(kind, opts = {}) {
     if (!enabled || !samples) return;
     if (kind === 'kill' || kind === 'headshot') {
       const head = kind === 'headshot' || !!opts.head;
       const multi = Math.max(1, Math.min(8, Number(opts.multi) || 1));
+      if (akFinish === 'gaia' && opts.weapon === 'ak47') {
+        const idx = Math.min(5, Math.max(1, multi));
+        const customKill = samples['gaia_kill_' + idx] || samples.gaia_kill;
+        if (customKill) {
+          play(customKill, .98, 0, 0, samples['gaia_kill_' + idx] ? 1 : 1 + (idx - 1) * .06);
+          if (head && samples.gaia_headshot) play(samples.gaia_headshot, .90, 0);
+          return;
+        }
+        const gKey = 'gaia_kill_' + (head ? 'h_' : 'b_') + multi;
+        if (!samples[gKey]) samples[gKey] = gaiaKillSound(head, multi);
+        play(samples[gKey], .96, 0);
+        return;
+      }
       const weapon = isMelee(opts.weapon) || opts.weapon === 'he' ? opts.weapon : '';
       const first = !!opts.first;
       const key = 'kill_' + (head ? 'h' : 'b') + '_' + multi + '_' + weapon + '_' + (first ? 'f' : '');
@@ -537,11 +722,67 @@ export function createDeckAudio() {
     if (!enabled || !samples) return;
     if (level < .025) return;
     const spread = Math.max(-1, Math.min(1, pan));
+    if (kind === 'shot') {
+      const isGaiaAk = akFinish === 'gaia' && weapon === 'ak47';
+      if (isGaiaAk && samples.gaia_shot) {
+        const rate = .985 + Math.random() * .03;
+        play(samples.gaia_shot, level * 1.05, spread, 0, rate);
+        play(sampleFor('gaiaShotChime', 'ak47'), level * .52, spread, 0, rate);
+        return;
+      }
+      const realShot = samples['shot_' + weapon];
+      if (realShot) {
+        const rate = .975 + Math.random() * .05;
+        if (isGaiaAk) {
+          // Dry woody-crystal Gaia lead + restrained 7.62 body punch
+          play(realShot, level * .42, spread, 0, rate * 1.04);
+          play(sampleFor('gaiaShotChime', 'ak47'), level * .88, spread, 0, .985 + Math.random() * .03);
+        } else {
+          const gain = level * (shotGainByWeapon[weapon] ?? .88);
+          play(realShot, gain, spread, 0, rate);
+          if (level > .55 && samples.click_light) {
+            play(samples.click_light, level * (weapon === 'm4a1' ? .20 : .14), spread, 0, weapon === 'awm' ? .85 : 1.16);
+          }
+        }
+        return;
+      }
+    }
+    const foley = gunFoleyLayers[kind];
+    if (foley) {
+      if (akFinish === 'gaia' && weapon === 'ak47') {
+        const gaiaFoleyMap = {
+          gunMagOut: 'gaia_mag_out',
+          gunMagIn: 'gaia_mag_in',
+          gunRackPull: 'gaia_rack_pull',
+          gunRackRelease: 'gaia_rack_rel'
+        };
+        const gKey = gaiaFoleyMap[kind];
+        if (gKey && samples[gKey]) {
+          play(samples[gKey], level * .92, spread, 0, .98 + Math.random() * .04);
+          if (kind === 'gunRackRelease' && samples.gaia_equip) {
+            play(samples.gaia_equip, level * .62, spread, 0, 1);
+          }
+          return;
+        }
+      }
+      const assetKey = (weapon === 'awm' && foley.heavyAsset) ? foley.heavyAsset : foley.asset;
+      const realClick = samples[assetKey];
+      const rate = foley.rate * (.965 + Math.random() * .07);
+      if (realClick) {
+        play(realClick, level * foley.mix, spread, 0, rate);
+        if (foley.synth > 0) play(sampleFor(kind, weapon, head), level * foley.synth, spread, 0, rate);
+        if (kind === 'gunRackRelease' && akFinish === 'gaia' && weapon === 'ak47') {
+          if (samples.gaia_equip) play(samples.gaia_equip, level * .85, spread, 0, 1);
+          else play(sampleFor('gaiaEquipChime', 'ak47'), level * .42, spread, 0, 1);
+        }
+        return;
+      }
+    }
     const motion = bladeMotionSounds[kind] || bayonetLayers[kind] || classicLayers[kind];
-    const varied = motion || bladeFeedbackDurations[kind] || Object.hasOwn(bayonetSounds,kind) || classicCueNames.includes(kind);
+    const varied = motion || bladeFeedbackDurations[kind] || Object.hasOwn(bayonetSounds,kind) || classicCueNames.includes(kind) || kind === 'gunCloth' || kind === 'gunSpinWhoosh';
     const rate = varied ? .965 + Math.random() * .075 : 1;
     if (motion) play(samples[motion.asset], level * motion.mix, spread, motion.offset, rate);
-    play(sampleFor(kind, weapon, head), level, spread, 0, rate);
+    play(sampleFor(kind, weapon, head), level * (kind === 'gunCloth' ? .55 : 1), spread, 0, rate);
   }
 
   function setVolume(v) {
@@ -549,5 +790,9 @@ export function createDeckAudio() {
     if (master) master.gain.value = volume;
   }
 
-  return {enable, prime, step, cue, reset, sfx, setVolume};
+  function setAkFinish(value) {
+    akFinish = value === 'default' ? 'default' : 'gaia';
+  }
+
+  return {enable, prime, step, cue, reset, sfx, setVolume, setAkFinish};
 }

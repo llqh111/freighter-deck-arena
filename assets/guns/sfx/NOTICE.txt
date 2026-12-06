@@ -1,0 +1,18 @@
+CC0 Firearm & Mechanical Switch Audio Credits
+
+1. The Free Firearm Sound Library (CC0 1.0 Public Domain)
+   Source: https://opengameart.org/content/the-free-firearm-sound-library
+   Used (trimmed, normalized, 24kHz mono WAV):
+   - shot_ak47.wav   (from AK-47/C_28P.wav)
+   - shot_m4a1.wav   (from AR-15/D_32P.wav, suppressed shaping)
+   - shot_awm.wav    (from Tikka/W_29P.wav, .338 pitch shaping)
+   - shot_mp5.wav    (from Carl Gustav M45/G_31P.wav)
+   - shot_deagle.wav (from 1911/A_42P.wav + Marlin 336/I_22P.wav)
+
+2. Equipment Clicks II (CC0 1.0 Public Domain)
+   Source: https://opengameart.org/content/equipment-clicks-ii
+   Used (sliced individual metallic clicks, 24kHz mono WAV):
+   - click_heavy.wav
+   - click_latch.wav
+   - click_crisp.wav
+   - click_light.wav
