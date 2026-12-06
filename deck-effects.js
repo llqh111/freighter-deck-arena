@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
 
 // A single billboard batch carries short-lived dust, sparks, flash and exhaust.
-export function makeEffects(scene) {
+export function makeEffects(scene,{ambientExhaust=true}={}) {
   const MAX=290, particles=[], positions=new Float32Array(MAX*3), colors=new Float32Array(MAX*3), data=new Float32Array(MAX*3);
   const geo=new T.BufferGeometry();
   for(const [name,array] of Object.entries({position:positions,color:colors,appearance:data})){
@@ -74,7 +74,7 @@ export function makeEffects(scene) {
   function update(dt){
     dt=Math.min(.06,Math.max(0,dt||0));
     smokeClock-=dt;
-    if(smokeClock<=0){smokeClock=.32/amount;
+    if(ambientExhaust&&smokeClock<=0){smokeClock=.32/amount;
       for(const sign of [-1,1])puff({x:-sign*2,y:9.05,z:sign*24.4},{x:.55,y:.62,z:.18},.80,3.5,[.27,.3,.30],true);
     }
     let live=0;

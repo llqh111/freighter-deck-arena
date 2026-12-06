@@ -311,12 +311,27 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   const nadeGeo=new T.IcosahedronGeometry(.12,1),nadeMat=new T.MeshStandardMaterial({color:0x536043,metalness:.4,roughness:.6});
   const axis=new T.Vector3(0,1,0);
   const smoke=world.site?createBreachSmoke(scene):null;
-  const bombMarker=world.site?new T.Mesh(
-    new T.BoxGeometry(.34,.17,.26),
-    new T.MeshStandardMaterial({color:0xebad47,emissive:0x765018,roughness:.75})
-  ):null;
-  let breach=null, spectator=null;
-  if(bombMarker){bombMarker.visible=false;scene.add(bombMarker);}
+  let bombMarker=null, bombLedMat=null, bombRingMat=null;
+  if(world.site){
+    bombMarker=new T.Group();
+    const casing=new T.Mesh(new T.BoxGeometry(.36,.15,.25),new T.MeshStandardMaterial({color:0x363e45,roughness:.58,metalness:.38}));
+    const strap=new T.Mesh(new T.BoxGeometry(.37,.05,.09),new T.MeshStandardMaterial({color:0x7d3228,roughness:.75}));
+    strap.position.y=.01;
+    const screen=new T.Mesh(new T.BoxGeometry(.16,.012,.10),new T.MeshStandardMaterial({color:0x102218,emissive:0x2b7a4a,emissiveIntensity:.8,roughness:.3}));
+    screen.position.set(-.05,.078,0);
+    bombLedMat=new T.MeshStandardMaterial({color:0xff4433,emissive:0xff3322,emissiveIntensity:1.5,roughness:.2});
+    const led=new T.Mesh(new T.SphereGeometry(.026,10,8),bombLedMat);
+    led.position.set(.10,.085,-.04);
+    const antenna=new T.Mesh(new T.CylinderGeometry(.008,.010,.20,6),new T.MeshStandardMaterial({color:0x22272c,metalness:.7,roughness:.4}));
+    antenna.position.set(.13,.15,.08);
+    bombRingMat=new T.MeshBasicMaterial({color:0xf2bc59,transparent:true,opacity:.55,side:T.DoubleSide,depthWrite:false});
+    const ring=new T.Mesh(new T.RingGeometry(.24,.32,24),bombRingMat);
+    ring.rotation.x=-Math.PI/2;ring.position.y=-.065;
+    bombMarker.add(casing,strap,screen,led,antenna,ring);
+    bombMarker.visible=false;
+    scene.add(bombMarker);
+  }
+  let breach=null, spectator=null, breachPlan=0, c4BeepIn=0;
   let pitch=0,jumpVel=0,grounded=true,loadTimer=0,loadDuration=1,shotTimer=0,hudTimer=0,clock=0,bob=0;
   let camY=EYE,bobAmp=0,recoilFollow=.43,shake=0,lookSwayX=0,lookSwayY=0;
   let fireTap=false,altTap=false,restoreZoom=0,pendingStrike=null;
@@ -341,9 +356,10 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     emit('sfx',{...extra,kind,weapon,volume:vol,pan,dist,behind});
   }
   function hud(){
-    const w=active(p);
-    const reloadProgress=loadTimer>0&&loadDuration>0?clamp(1-loadTimer/loadDuration,0,1):0;
-    Object.assign(state,{hp:Math.ceil(p.hp),armor:Math.ceil(p.armor),alive:p.alive,respawnIn:Math.max(0,p.respawn),reloading:loadTimer>0,reloadProgress,weapon:w.id,ammo:w.ammo,maxAmmo:w.max,reserve:w.reserve,inventory:p.inventory,slot:p.slot,protect:p.shield,kills:p.kills,deaths:p.deaths,headshots:p.headshots,attempts,hits,accuracy:attempts?Math.round(hits/attempts*100):0,crouching:p.crouch});
+    const focus=(breach&&!p.alive&&spectator?.alive)?spectator:p;
+    const w=active(focus);
+    const reloadProgress=focus===p&&loadTimer>0&&loadDuration>0?clamp(1-loadTimer/loadDuration,0,1):0;
+    Object.assign(state,{hp:Math.ceil(focus.hp),armor:Math.ceil(focus.armor),alive:p.alive,respawnIn:Math.max(0,p.respawn),reloading:focus===p&&loadTimer>0,reloadProgress,weapon:w.id,ammo:w.ammo,maxAmmo:w.max,reserve:w.reserve,inventory:p.inventory,slot:p.slot,protect:p.shield,kills:p.kills,deaths:p.deaths,headshots:p.headshots,attempts,hits,accuracy:attempts?Math.round(hits/attempts*100):0,crouching:focus.crouch});
     state.scoreboard=state.rows=units.map(({name,team,kills,deaths,headshots,alive,id})=>({name,team,kills,deaths,headshots,alive,isPlayer:id===p.id}));
     state.aimName='';state.aimTeam=null;
     if(p.alive){
@@ -353,6 +369,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
     }
     state.smokeInside=!!breach&&smoke.blocks(camera.position,dir,0);
+    state.smokes=breach?smoke.activeClouds():[];
     emit('hud',state);
   }
   function pickSpawn(a,initial){
@@ -622,7 +639,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   function toss(a,direction){
     if(breach)breach.smoke[a.team]=false;
     const m=new T.Mesh(nadeGeo,nadeMat);m.position.set(a.x,a.y+eyeHeight(a)-.13,a.z);scene.add(m);
-    grenades.push({a,m,velocity:direction.clone().multiplyScalar(12).add(new T.Vector3(0,3.5,0)),time:breach?1.65:2.55});sfx('throw','he',a);a.shield=0;
+    grenades.push({a,m,velocity:direction.clone().multiplyScalar(breach?13.2:12).add(new T.Vector3(0,breach?3.2:3.5,0)),time:breach?1.15:2.55});sfx('throw','he',a);a.shield=0;
   }
   const nadeSurface={material:'metal',normal:new T.Vector3()};
   function updateGrenades(dt){
@@ -646,7 +663,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       pos.y=Math.max(.13,pos.y);g.m.rotation.x+=dt*g.velocity.length();
       if(g.time>0)continue;
       scene.remove(g.m);grenades.splice(i,1);
-      if(breach){smoke.add(pos);continue;}
+      if(breach){smoke.add(pos);sfx('smokePop','he',pos,{volume:.95});continue;}
       world.fx.explode(pos);sfx('explode','he',pos);
       const distP=Math.hypot(p.x-pos.x,p.z-pos.z);
       if(p.alive&&distP<16)shake=Math.min(.032,shake+(1-distP/16)*.026);
@@ -732,10 +749,11 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw),tagPenalty=d.speed>1?.28:.45,stride=speed*(1-tagPenalty*Math.min(1,p.tag/.15))/Math.max(1,mag);
     const peeking=grounded&&sideways!==0&&!p.crouch&&!state.aiming&&!keys.walk&&!keys.sprint;
     const lateral=peeking?sideways*1.08:sideways;
-    const goalX=(c*lateral-s*forward)*stride,goalZ=(-s*lateral-c*forward)*stride;
+    const interacting=!!(breach&&breach.phase==='live'&&keys.interact&&grounded&&breach.available(p));
+    const goalX=interacting?0:(c*lateral-s*forward)*stride,goalZ=interacting?0:(-s*lateral-c*forward)*stride;
     if(grounded){
       const dx=goalX-p.vx,dz=goalZ-p.vz,dv=Math.hypot(dx,dz);
-      const acceleration=peeking?45:mag?42:52;
+      const acceleration=interacting?90:peeking?45:mag?42:52;
       const ratio=dv?Math.min(1,acceleration*dt/dv):0;
       p.vx+=dx*ratio;p.vz+=dz*ratio;
     }else if(mag){
@@ -753,10 +771,14 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       p.vz=T.MathUtils.damp(p.vz,0,2.6,dt);
     }
     if(p.vx||p.vz)move(p,p.vx*dt,p.vz*dt);
+    if(breach?.phase==='prep'){
+      if(breach.sideOf(p.team)===0)p.z=Math.max(15.55,p.z);
+      else p.z=Math.min(-15.55,p.z);
+    }
     if(dt>0){p.vx=(p.x-oldX)/dt;p.vz=(p.z-oldZ)/dt;}
     p.quiet=!!keys.walk||p.crouch;const walked=Math.hypot(p.x-oldX,p.z-oldZ);p.walking=walked>dt*.45;
     if(p.walking&&!p.quiet&&grounded&&Math.floor(bob)!==Math.floor(bob+walked*2))for(const b of bots){
-      if(b.team!==p.team&&Math.hypot(b.x-p.x,b.z-p.z)<8)b.lastHeard={x:p.x,z:p.z,t:clock};
+      if(b.team!==p.team&&Math.hypot(b.x-p.x,b.z-p.z)<11)b.lastHeard={x:p.x,z:p.z,t:clock};
     }bob+=walked*2;vertical(dt);state.grounded=grounded;state.verticalSpeed=jumpVel;
     state.sprinting=!!keys.sprint&&p.walking&&!state.aiming;cameraAt(dt);
     if(pendingStrike&&clock+1e-8>=pendingStrike.at){
@@ -770,7 +792,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(w.id==='awm'&&restoreZoom&&shotTimer<=0){state.zoom=restoreZoom;restoreZoom=0;scopeTime=clock;sfx('scope','awm');}
     if(w.id==='he'&&!w.ammo&&shotTimer<=0){useSlot(lastSlot===3?0:lastSlot);return;}
     state.spread=firingCone(d,p.burst,{speed:Math.hypot(p.vx,p.vz),grounded,crouch:p.crouch,ads:state.aiming,scope:d.scopeSettle&&state.zoom?(clock-scopeTime)/d.scopeSettle:0});
-    if(breach&&keys.interact&&breach.available(p)){fireTap=altTap=false;return;}
+    if(breach&&(breach.phase==='prep'||interacting)){fireTap=altTap=false;return;}
     const trigger=keys.fire||fireTap,secondary=keys.aim||altTap;
     if(!trigger&&!(d.melee&&secondary))return;
     if(shotTimer>0||loadTimer){if(shotTimer>.3||loadTimer)fireTap=altTap=false;return;}
@@ -827,7 +849,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   }
   function startBotReload(b){
     const w=active(b),def=arsenal[w.id];
-    if(!def.reload||w.ammo>=w.max||b.reloadUntil>clock)return false;
+    if(!def.reload||w.ammo>=w.max||b.reloadUntil>clock||breach&&!w.reserve)return false;
     b.reloadUntil=clock+def.reload;b.shot=Math.max(b.shot,def.reload);
     b.reloadingSlot=b.slot;sfx('reload',w.id,b);return true;
   }
@@ -839,14 +861,38 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   }
   function pickBotDest(b,enemies){
     if(breach){
-      const {bomb,site,attack}=breach;
-      const hold=world.holds[b.id%3];
-      if(b.team!==attack)return bomb.status==='planted'?bomb.position:hold;
-      if(bomb.status==='planted')return hold;
+      const {bomb,site,attack,action}=breach;
+      const mates=units.filter(u=>u.alive&&u.team===b.team);
+      const hold=world.holds[b.id%world.holds.length];
+      if(b.team!==attack){
+        // Defenders: retake & designate closest defender to defuse while others clear/cover
+        if(bomb.status==='planted'){
+          const sorted=[...mates].sort((u,v)=>Math.hypot(u.x-bomb.position.x,u.z-bomb.position.z)-Math.hypot(v.x-bomb.position.x,v.z-bomb.position.z));
+          if(sorted[0]===b||mates.length===1)return bomb.position;
+          if(b.lastSeen&&clock-b.lastSeen.t<3.5)return {x:b.lastSeen.x,z:b.lastSeen.z};
+          const pp=world.postPlant||world.holds;
+          return pp[b.id%pp.length];
+        }
+        if(b.lastSeen&&clock-b.lastSeen.t<3.2&&Math.hypot(b.lastSeen.x-site.x,b.lastSeen.z-site.z)<14)return {x:b.lastSeen.x,z:b.lastSeen.z};
+        if(b.lastHeard&&clock-(b.lastHeard.t||0)<3.6&&Math.hypot(b.lastHeard.x-site.x,b.lastHeard.z-site.z)<14)return b.lastHeard;
+        return hold;
+      }
+      // Attackers: post-plant crossfire + immediate contest when hearing defuse!
+      if(bomb.status==='planted'){
+        if(action?.kind==='defuse')return bomb.position;
+        if(b.lastSeen&&clock-b.lastSeen.t<2.8)return {x:b.lastSeen.x,z:b.lastSeen.z};
+        const pp=world.postPlant||world.holds;
+        return pp[(b.id+breach.number)%pp.length];
+      }
       if(bomb.status==='dropped')return bomb.position;
-      const lane=world.routes[b.id%2];
-      while(b.routeIndex<lane.length&&Math.hypot(b.x-lane[b.routeIndex].x,b.z-lane[b.routeIndex].z)<1.1)b.routeIndex++;
-      return lane[b.routeIndex]||(bomb.carrier===b?site:hold);
+      // Execute round tactical plan (left push, right push, or split)
+      const routeIdx=breachPlan===0?0:breachPlan===1?1:(b.id%world.routes.length);
+      const lane=world.routes[routeIdx%world.routes.length];
+      while(b.routeIndex<lane.length&&Math.hypot(b.x-lane[b.routeIndex].x,b.z-lane[b.routeIndex].z)<1.5)b.routeIndex++;
+      if(lane[b.routeIndex])return lane[b.routeIndex];
+      if(bomb.carrier===b)return site;
+      if(b.lastSeen&&clock-b.lastSeen.t<3.2)return {x:b.lastSeen.x,z:b.lastSeen.z};
+      return hold;
     }
     const dirZ=b.team===0?-1:1;
     const {minX,maxX,minZ,maxZ}=world.bounds;
@@ -951,7 +997,12 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(b.y>support){b.fall=(b.fall||0)+18*dt;b.y=Math.max(support,b.y-b.fall*dt);}else b.fall=0;
     if(b.reloadUntil>0&&clock>=b.reloadUntil){
       const rw=b.inventory[b.reloadingSlot??b.slot];
-      if(rw){rw.ammo=rw.max;}
+      if(rw){
+        const amount=rw.max-rw.ammo;
+        const refill=breach?Math.min(amount,rw.reserve):amount;
+        rw.ammo+=refill;
+        if(breach)rw.reserve-=refill;
+      }
       b.reloadUntil=0;b.crouch=false;
     }
     const enemies=units.filter(a=>a.alive && a.team!==b.team);
@@ -988,6 +1039,33 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     if(sepX||sepZ){const mag=Math.hypot(sepX,sepZ);move(b,sepX/mag*Math.min(1,mag)*1.4*dt,sepZ/mag*Math.min(1,mag)*1.4*dt);}
     const reloadingNow=b.reloadUntil>clock;
+    if(breach?.phase==='prep'){
+      b.walking=false;b.crouch=false;
+      b.yaw=turnToward(b.yaw,breach.sideOf(b.team)===0?0:Math.PI,5*dt);
+      return;
+    }
+    if(breach?.action?.actor===b){
+      // Bot actively planting or defusing: hold crouch & stay still until finished or interrupted
+      b.walking=false;b.crouch=true;
+      const aimTarget=breach.bomb.position||world.site;
+      b.yaw=turnToward(b.yaw,angleTo(b,aimTarget),turnSpeed*dt);
+      return;
+    }
+    // Tactical breach smoke usage: attackers smoke defender holds when entering A; defenders smoke bomb to defuse
+    if(breach&&breach.phase==='live'&&!reloadingNow&&b.inventory[3]?.ammo>0&&b.shot<=0&&world.smokeTargets){
+      const {bomb,site,attack}=breach;
+      let smokeGoal=null;
+      if(b.team===attack&&bomb.status==='carried'&&Math.hypot(b.x-site.x,b.z-site.z)<14&&Math.hypot(b.x-site.x,b.z-site.z)>4.2){
+        const targets=world.smokeTargets.attack;
+        smokeGoal=targets[(b.id+breach.number)%targets.length];
+      }else if(b.team!==attack&&bomb.status==='planted'&&Math.hypot(b.x-bomb.position.x,b.z-bomb.position.z)<9.5){
+        smokeGoal=bomb.position;
+      }
+      if(smokeGoal){
+        b.inventory[3].ammo=0;b.shot=Math.max(b.shot,.55);
+        toss(b,new T.Vector3(smokeGoal.x-b.x,2.6,smokeGoal.z-b.z).normalize());
+      }
+    }
     const isHell=skill.response<=.15;
     if(b.enemy?.alive&&b.enemy.shield>0)b.think=Math.min(b.think,.06);
     if(b.think<=0){
@@ -1163,7 +1241,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     b.scopeTarget=null;
     // Tactical grenade toward enemy last-known cover when they break line of sight.
-    if(!knifeMode&&!reloading&&b.lastSeen&&clock-b.lastSeen.t>.35&&clock-b.lastSeen.t<2.4&&b.nadeReady<clock&&b.inventory[3]?.ammo){
+    if(!knifeMode&&!breach&&!reloading&&b.lastSeen&&clock-b.lastSeen.t>.35&&clock-b.lastSeen.t<2.4&&b.nadeReady<clock&&b.inventory[3]?.ammo){
       const range=Math.hypot(b.x-b.lastSeen.x,b.z-b.lastSeen.z);
       const mateNear=units.some(u=>u.alive&&u.team===b.team&&Math.hypot(u.x-b.lastSeen.x,u.z-b.lastSeen.z)<5.5);
       if(range>6.5&&range<16.5&&!mateNear){
@@ -1228,22 +1306,32 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     tracerGeo.dispose();tracerMaterial.dispose();
     nadeGeo.dispose();nadeMat.dispose();
     if(bombMarker){
-      bombMarker.removeFromParent();bombMarker.geometry.dispose();bombMarker.material.dispose();
+      bombMarker.traverse(n=>{n.geometry?.dispose();n.material?.dispose();});
+      bombMarker.removeFromParent();
       smoke.dispose();
     }
   }
   function nextBreachRound(){
-    clearKeys();clearRoundEffects();spectator=null;
+    clearKeys();clearRoundEffects();spectator=null;c4BeepIn=0;
     state.spectating='';
-    if(breach.number===breachRules.half)breach.attack=1-breach.attack;
-    const carrier=units.find(a=>a.team===breach.attack);
+    breachPlan=Math.floor(Math.random()*3);
+    if(breach.number===breach.half)breach.attack=1-breach.attack;
+    const attackers=units.filter(a=>a.team===breach.attack);
+    // Rotate C4 carrier fairly, preferring the player on round 1 when attacking
+    const carrier=attackers[(breach.number)%attackers.length]||attackers[0];
     breach.reset(carrier);
     for(const actor of units)respawn(actor,true);
-    for(const team of [0,1])units.find(a=>a.team===team).inventory[3].ammo=1;
+    for(const team of [0,1]){
+      const members=units.filter(a=>a.team===team);
+      const holder=members.find(a=>a===p)||members[0];
+      if(holder)holder.inventory[3].ammo=1;
+    }
     state.score=breach.score;state.remaining=breach.remaining;
     state.grounded=true;state.sprinting=false;firstBlood=true;
+    world.setBreachVisuals?.({planted:false,prep:true,fuseRatio:1});
     view.setTeam(p.team);
     animate?.(clock,true);
+    emit('breachEvent',{type:'prep',number:breach.number,attack:breach.attack,changedSides:breach.changedSides,isAttack:p.team===breach.attack,carrier:carrier?.name||''});
     hud();
   }
   function showBreachSpectator(cycle=false){
@@ -1264,18 +1352,97 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     camera.fov=baseFov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
     state.spectating=mate?.name??'';
   }
+  function botWantsBreach(actor,kind){
+    // Don't blindly plant/defuse mid-gunfight unless time is critical
+    const foe=actor.enemy;
+    const immediateThreat=foe?.alive&&visible(actor,foe)&&Math.hypot(actor.x-foe.x,actor.z-foe.z)<13.5;
+    if(kind==='defuse'){
+      if(breach.remaining<=breachRules.defuse+2.8)return true;
+      return !immediateThreat;
+    }
+    if(kind==='plant'){
+      if(breach.remaining<=breachRules.plant+6.0)return true;
+      return !immediateThreat;
+    }
+    return false;
+  }
   function updateBreach(dt){
     const previousStatus=breach.bomb.status;
-    breach.tick(dt,units,actor=>actor!==p||keys.interact&&grounded&&!p.walking);
+    const events=breach.tick(dt,units,(actor,kind)=>actor===p?(keys.interact&&grounded):botWantsBreach(actor,kind));
     state.remaining=breach.remaining;
     const {bomb}=breach;
     if(bomb.status!==previousStatus)for(const b of bots){b.think=0;b.coverUntil=0;}
-    bombMarker.visible=!!bomb.position;
-    if(bomb.position){
-      const {x,y,z}=bomb.position;
-      bombMarker.position.set(x,y+.13,z);
-      bombMarker.material.emissiveIntensity=bomb.status==='planted'?1.1+.65*Math.sin(clock*11):.9;
+    for(const ev of events){
+      if(ev.type==='prepTick')sfx('prepTick','',p,{volume:.48});
+      else if(ev.type==='live'){
+        sfx('roundStart','',p,{volume:.76});
+        emit('breachEvent',{type:'live',number:breach.number,attack:breach.attack,changedSides:breach.changedSides,isAttack:p.team===breach.attack});
+      }else if(ev.type==='pickup'){
+        if(ev.actor===p)sfx('gunMagIn','',p,{volume:.62});
+        emit('breachEvent',{type:'pickup',actor:ev.actor.name,isPlayer:ev.actor===p});
+      }else if(ev.type==='plantStart'||ev.type==='plantKey'){
+        sfx('c4Key','',ev.position,{volume:.70});
+      }else if(ev.type==='planted'){
+        c4BeepIn=.08;
+        sfx('c4Planted','',ev.position,{volume:1.05});
+        for(const b of bots){b.think=0;b.coverUntil=0;b.lastHeard={x:ev.position.x,z:ev.position.z,t:clock};}
+        emit('breachEvent',{type:'planted',actor:ev.actor.name});
+      }else if(ev.type==='defuseStart'){
+        sfx('c4DefuseStart','',ev.position,{volume:.92});
+        // Nearby attackers hear the defuse click and rush to contest!
+        for(const b of bots){
+          if(b.alive&&b.team===breach.attack&&Math.hypot(b.x-ev.position.x,b.z-ev.position.z)<20){
+            b.lastHeard={x:ev.position.x,z:ev.position.z,t:clock};
+            b.think=0;b.coverUntil=0;
+          }
+        }
+      }else if(ev.type==='defused'){
+        sfx('c4Defused','',ev.position,{volume:1.05});
+      }else if(ev.type==='detonated'){
+        const bp=ev.position;
+        for(const [ox,oy,oz] of [[0,.3,0],[1.4,.9,.8],[-1.3,.8,-.9],[.5,1.6,-1.1]]){
+          world.fx.explode(new T.Vector3(bp.x+ox,bp.y+oy,bp.z+oz));
+        }
+        shake=Math.min(.095,shake+.08);
+        sfx('c4Explode','',bp,{volume:1.55});
+      }else if(ev.type==='settled'){
+        sfx(ev.winner===p.team?'roundWin':'roundLoss','',p,{volume:.85});
+        emit('breachEvent',{type:'settled',winner:ev.winner,reason:ev.reason,isWin:ev.winner===p.team});
+      }
     }
+    if(bombMarker){
+      bombMarker.visible=!!bomb.position&&breach.result?.reason!=='detonated';
+      if(bombMarker.visible){
+        const {x,y,z}=bomb.position;
+        bombMarker.position.set(x,y+.09,z);
+        if(bomb.status==='planted'){
+          const rem=breach.remaining;
+          c4BeepIn-=dt;
+          if(c4BeepIn<=0&&breach.phase==='live'){
+            sfx('c4Beep','',bomb.position,{volume:.95});
+            c4BeepIn=rem>14?.98:rem>8?.58:rem>4?.30:rem>1.8?.17:.10;
+          }
+          const rate=rem>14?6:rem>8?11:rem>4?18:28;
+          const pulse=.5+.5*Math.sin(clock*rate);
+          bombLedMat.color.setHex(0xff3828);
+          bombLedMat.emissive.setHex(0xff2818);
+          bombLedMat.emissiveIntensity=.4+2.6*pulse;
+          bombRingMat.color.setHex(0xff4c3b);
+          bombRingMat.opacity=.30+.50*pulse;
+        }else{
+          bombLedMat.color.setHex(0xf2bc59);
+          bombLedMat.emissive.setHex(0xe8a435);
+          bombLedMat.emissiveIntensity=.6+.6*Math.sin(clock*5);
+          bombRingMat.color.setHex(0xf2bc59);
+          bombRingMat.opacity=.45+.25*Math.sin(clock*4);
+        }
+      }
+    }
+    world.setBreachVisuals?.({
+      planted:bomb.status==='planted'&&breach.phase==='live',
+      prep:breach.phase==='prep',
+      fuseRatio:bomb.status==='planted'?clamp(breach.remaining/breachRules.fuse,0,1):1
+    });
     for(const team of [0,1]){
       if(breach.smoke[team]&&!units.some(a=>a.team===team&&a.alive&&a.inventory[3].ammo)){
         const next=units.find(a=>a.team===team&&a.alive);
@@ -1284,7 +1451,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     if(breach.phase==='between'){
       clearKeys();state.aiming=false;
-      if(breach.score[breach.result.winner]===state.target)finish();
+      if(breach.score[breach.result.winner]>=state.target)finish();
       else hud();
     }
   }
@@ -1300,25 +1467,25 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     p.team=opts.team===1?1:0;state.team=p.team;
     state.mode=Object.hasOwn(matchRules,opts.mode)?opts.mode:'tdm';
     if(state.mode==='breach'&&(network||!world.site))state.mode='tdm';
-    breach=state.mode==='breach'?createBreachRound(world.site):null;
+    const rules=matchRules[state.mode];
+    state.target=network&&Number.isInteger(opts.goal)&&opts.goal>0?opts.goal:(rules.goals.includes(opts.goal)?opts.goal:rules.goal);
+    breach=state.mode==='breach'?createBreachRound(world.site,state.target):null;
     state.breach=breach;state.spectating='';
     if(breach)breach.attack=1;
     knifeMode=state.mode==='knife';sniperMode=state.mode==='sniper';
-    // 狙击对决把主武器钉在 AWM 上，菜单里选过的枪不会带进来。
-    primary=breach?breachRules.primary:sniperMode?sniperPrimary:primaries.includes(opts.primary)?opts.primary:'ak47';
-    melee=breach?breachRules.melee:melees.includes(opts.melee)?opts.melee:'nepal';
-    const rules=matchRules[state.mode];
+    // 狙击对决把主武器钉在 AWM 上；爆破模式尊重玩家所选主武器与近战刀！
+    primary=sniperMode?sniperPrimary:primaries.includes(opts.primary)?opts.primary:'ak47';
+    melee=melees.includes(opts.melee)?opts.melee:'nepal';
     const size=(state.mode==='tdm'||sniperMode)&&[3,4,6,8].includes(opts.size)?opts.size:rules.size;
     skill=skills[opts.diff]||skills.normal;
-    state.target=network&&Number.isInteger(opts.goal)&&opts.goal>0?opts.goal:(rules.goals.includes(opts.goal)?opts.goal:rules.goal);
     const names=['北辰','回声','夜航','长风','白鲸','赤隼','远山','银翼','苍鹭','天狼','灰狐','海燕','青锋','岩雀','信标'];
     const duelBot=size===1?duelBotPrimary(opts.botPrimary):null;
-    const squadOrder=['ak47','m4a1','mp5','ak47','awm','m4a1','mp5','awm'];
+    const squadOrder=breach?['ak47','m4a1','awm','m4a1','ak47','mp5']:['ak47','m4a1','mp5','ak47','awm','m4a1','mp5','awm'];
     if(!network){
       for(let i=1;i<size*2;i++){
         const team=i<size?p.team:1-p.team;
         const slot=i<size?i-1:i-size;
-        const b={id:i,isBot:true,name:names[i-1],team,primary:breach?primary:sniperMode?sniperPrimary:(duelBot||squadOrder[slot%squadOrder.length]),melee:breach?melee:melees[(i+1)%melees.length]};
+        const b={id:i,isBot:true,name:names[i-1],team,primary:sniperMode?sniperPrimary:(duelBot||squadOrder[slot%squadOrder.length]),melee:melees[(i+1)%melees.length]};
         bots.push(b);units.push(b);
       }
     }else if(network.host&&Array.isArray(opts.bots)){
@@ -1342,13 +1509,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   function pause(){if(state.phase==='playing'){state.phase='paused';clearKeys();state.aiming=false;hud();}}
   function resume(){if(state.phase==='paused'){state.phase='playing';hud();}}
   const inSpawnZone=a=>{
+    if(breach)return breach.phase==='prep';
     const [z0=20,z1=-20]=world.ai?.spawnZoneZ||[];
     return a.team===0?a.z>z0:a.z<z1;
   };
   function input(action,value){
     if(action==='sound'){sound=!!value;return;}
     if(action==='fov'){baseFov=clamp(Number(value)||78,65,100);return;}
-    if(breach&&(action==='primary'||action==='melee'))return null;
     if(action==='primary'&&primaries.includes(value)){
       if(sniperMode&&value!==sniperPrimary)return null;
       primary=value;
@@ -1377,8 +1544,8 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     if(state.phase!=='playing')return;
     if(breach){
-      if(action==='interact'&&!p.alive&&value){showBreachSpectator(true);breachCamera();hud();}
-      if(breach.phase!=='live')return;
+      if(!p.alive&&(action==='interact'||action==='fire')&&value){showBreachSpectator(true);breachCamera();hud();return;}
+      if(breach.phase==='between')return;
     }
     if(action==='slot'){useSlot(value);return;}
     if(action==='last'){useSlot(lastSlot);return;}
@@ -1432,8 +1599,12 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(breach?.phase==='between'){
       breach.remaining=Math.max(0,breach.remaining-dt);
       state.remaining=breach.remaining;
+      smoke.update(dt);
+      if(shake>0)shake*=Math.exp(-dt*10);
+      if(p.alive)cameraAt(dt);else breachCamera();
+      animate?.(clock,true,p.alive?null:spectator);
       if(!breach.remaining)nextBreachRound();
-      else hud();
+      else if((hudTimer-=dt)<=0){hudTimer=.1;hud();}
       return;
     }
     if(!breach)state.remaining=Math.max(0,state.remaining-dt);

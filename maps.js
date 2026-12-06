@@ -18,7 +18,7 @@ export const maps={
     id:'breach',
     name:'中转站',
     eng:'TRANSFER YARD',
-    intro:'两侧通往 A 点，中路连接两翼。单命 3v3，先赢 4 回合，打满 3 回合换边。',
+    intro:'工业港务三线竞技场：蓝/红双翼通道直插 A 点，中路横廊串联回防。单命 3v3 爆破，半场攻防互换，支持全武器与战术烟雾。',
     mapTitle:'中转站平面图',
     radarLabel:'中转站雷达',
     legend:['防守出生区','进攻出生区','A 包点'],

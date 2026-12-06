@@ -143,8 +143,37 @@ button[data-pref=butterflyFinish][data-value=violet-tide]::before{background:lin
 #modePick .choice{flex-wrap:wrap}
 #modePick button{flex:1 0 auto}
 #scoreBoard{white-space:nowrap}
-#breachHud{position:absolute;top:73px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 36px);padding:7px 12px;text-align:center;background:#101b24e8;color:#fae2aa;font-size:13px;border-bottom:2px solid #e9b65e}
-#breachProgress{display:block;width:min(220px,100%);height:7px;margin:5px auto 1px;accent-color:var(--gold)}
-#smokeOverlay{position:absolute;inset:0;background:radial-gradient(ellipse at 47% 43%,#a0a9ad,#828e93 82%)}
-.breachHistory{margin:8px 0;padding-inline-start:2em;color:#d1dcd9;font-size:13px;line-height:1.65}
-@media(max-width:600px){#breachHud{top:65px;max-width:70%;font-size:11px}#scoreBoard{gap:9px}#scoreBoard:has(+ #breachHud:not([hidden])) label{font-size:10px}}
+#scoreBoard.planted #clock{color:#ff6a5b;text-shadow:0 0 12px rgba(255,82,66,.75);animation:c4Pulse .65s infinite alternate}
+@keyframes c4Pulse{from{opacity:.78;transform:scale(1)}to{opacity:1;transform:scale(1.06)}}
+#breachHud{position:absolute;top:73px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 36px);padding:6px 14px;text-align:center;background:linear-gradient(180deg,#12202ae8,#0c151de8);color:#fae2aa;font-size:13px;letter-spacing:.02em;border:1px solid #ffffff16;border-bottom:2px solid #e9b65e;border-radius:3px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#breachHud.planted{border-bottom-color:#ff5b4d;color:#ffd2ca}
+#breachHud[hidden],#breachAction[hidden],#breachBanner[hidden]{display:none}
+.aliveDots{display:inline-flex;gap:5px;align-items:center}
+.aliveDots i{width:8px;height:8px;border-radius:50%;display:inline-block;background:#ffffff24;border:1px solid #ffffff30;transition:opacity .2s}
+.aliveDots.blue i.on{background:#66c6eb;border-color:#b2e8ff;box-shadow:0 0 6px rgba(102,198,235,.65)}
+.aliveDots.red i.on{background:#f0745d;border-color:#ffb7a8;box-shadow:0 0 6px rgba(240,116,93,.65)}
+#breachAction{position:absolute;top:calc(50% + 48px);left:50%;transform:translateX(-50%);width:min(280px,78vw);padding:10px 14px 11px;background:linear-gradient(180deg,#0f1a22ea,#0a1218f2);border:1px solid #f0c26b55;border-radius:4px;box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:none}
+#breachAction.defuse{border-color:#68d0f266}
+.baHead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px;font-size:13px;color:#fff0cb}
+#breachAction.defuse .baHead{color:#c9f0ff}
+.baHead span{font-family:Consolas,monospace;font-size:12px;opacity:.9}
+.baTrack{height:7px;background:#ffffff1a;border-radius:2px;overflow:hidden}
+#breachActionFill{display:block;height:100%;width:0;background:linear-gradient(90deg,#e8a63c,#ffe08a);box-shadow:0 0 10px rgba(246,195,94,.65)}
+#breachAction.defuse #breachActionFill{background:linear-gradient(90deg,#3da8d8,#92e6ff);box-shadow:0 0 10px rgba(102,208,245,.65)}
+#breachBanner{position:absolute;top:128px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;min-width:260px;max-width:86vw;padding:12px 26px 13px;text-align:center;background:linear-gradient(90deg,rgba(14,24,32,0),rgba(14,24,32,.92) 16%,rgba(14,24,32,.92) 84%,rgba(14,24,32,0));border-top:1px solid #f0be6455;border-bottom:1px solid #f0be6477;pointer-events:none}
+#breachBanner small{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#f3c86f}
+#breachBanner strong{font-size:24px;letter-spacing:.08em;color:#ffffff;text-shadow:0 2px 14px rgba(0,0,0,.6)}
+#breachBanner span{font-size:12px;color:#c9d6d8}
+#breachBanner.alert{border-top-color:#ff5b4d66;border-bottom-color:#ff5b4d99}
+#breachBanner.alert small{color:#ff8478}
+#breachBanner.win{border-top-color:#68d0f266;border-bottom-color:#68d0f299}
+#breachBanner.win small{color:#7ee0ff}
+#breachBanner.loss{border-top-color:#ef6c5b66;border-bottom-color:#ef6c5b99}
+#breachBanner.loss small{color:#ff8c7a}
+#smokeOverlay{position:absolute;inset:0;background:radial-gradient(ellipse at 48% 44%,rgba(176,188,194,.94),rgba(130,144,152,.97) 58%,rgba(98,110,118,.99) 100%);backdrop-filter:blur(6px)}
+.breachHistory{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px;padding:0;list-style:none}
+.breachHistory li{display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:3px;font-size:12px;background:#ffffff0d;border:1px solid #ffffff1a;color:#dce6e6}
+.breachHistory li.bWin{border-color:#66c6eb55;background:#66c6eb14}
+.breachHistory li.rWin{border-color:#f0745d55;background:#f0745d14}
+.breachHistory b{font-family:Consolas,monospace;color:#f4ca74}
+@media(max-width:600px){#breachHud{top:65px;gap:8px;padding:5px 10px;max-width:86%;font-size:11px}#breachBanner{top:106px;padding:9px 18px}#breachBanner strong{font-size:19px}#scoreBoard{gap:9px}#scoreBoard:has(+ #breachHud:not([hidden])) label{font-size:10px}}

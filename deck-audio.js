@@ -568,7 +568,13 @@ export function createDeckAudio() {
     const freq = {ak47: 94, m4a1: 118, mp5: 155, awm: 61, deagle: 83}[weapon] || 110;
     const isBlade = isMelee(weapon);
     const motion = bladeMotionSounds[kind];
-    const duration = motion?.duration ?? bladeFeedbackDurations[kind] ?? gunFoleyDurations[kind] ?? ({sea: 3.2, gull: .62, step: .18, land: .23, jump: .14, death: .22, hurt: .12, scope: .075, timber: .15, clang: .19, dry: .06, shot: weapon === 'awm' ? .52 : .24, explode: .75, bolt: .34, reload: .42, bounce: .11, pulse: .21, hit: .09, equip: isBlade ? .26 : .14, light: isBlade ? .18 : .14, heavy: isBlade ? .28 : .18}[kind] || .14);
+    const duration = motion?.duration ?? bladeFeedbackDurations[kind] ?? gunFoleyDurations[kind] ?? ({
+      sea: 3.2, gull: .62, step: .18, land: .23, jump: .14, death: .22, hurt: .12, scope: .075, timber: .15, clang: .19, dry: .06,
+      shot: weapon === 'awm' ? .52 : .24, explode: .75, bolt: .34, reload: .42, bounce: .11, pulse: .21, hit: .09,
+      equip: isBlade ? .26 : .14, light: isBlade ? .18 : .14, heavy: isBlade ? .28 : .18,
+      c4Key: .075, c4Planted: .44, c4Beep: .11, c4DefuseStart: .25, c4Defused: .46, c4Explode: 1.65,
+      smokePop: .95, prepTick: .065, roundStart: .32, roundWin: .56, roundLoss: .54
+    }[kind] || .14);
     let seed = 3492, lp = 0, mp = 0;
     samples[key] = makeSample(duration, t => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -817,6 +823,86 @@ export function createDeckAudio() {
         const pull = Math.exp(-75 * Math.abs(t - .04)) * (.36 * (white - lp) + .22 * Math.sin(6.28 * 1180 * t));
         const push = Math.exp(-65 * Math.abs(t - .20)) * (.32 * (white - lp) + .26 * Math.sin(6.28 * 860 * t));
         return Math.max(-.9, Math.min(.9, pull + push));
+      }
+      if (kind === 'c4Key') {
+        // Crisp CS2/CF C4 keypad beep + tactile switch click
+        const tau = 2 * Math.PI;
+        const beep = (.38 * Math.sin(tau * 2380 * t) + .18 * Math.sin(tau * 3570 * t)) * Math.exp(-52 * t);
+        const click = .24 * highBand * Math.exp(-260 * t);
+        return Math.max(-.9, Math.min(.9, beep + click));
+      }
+      if (kind === 'c4Planted') {
+        // Ascending confirmation triple-chirp + solid mechanical lock thud
+        const tau = 2 * Math.PI;
+        const lock = .38 * Math.sin(tau * 118 * t) * Math.exp(-36 * t) + .22 * midBand * Math.exp(-95 * t);
+        const c1 = t < .09 ? .32 * Math.sin(tau * 1760 * t) * Math.exp(-24 * t) : 0;
+        const c2 = t >= .095 && t < .19 ? .34 * Math.sin(tau * 2217 * (t - .095)) * Math.exp(-24 * (t - .095)) : 0;
+        const c3 = t >= .19 ? .38 * Math.sin(tau * 2637 * (t - .19)) * Math.exp(-12 * (t - .19)) : 0;
+        return Math.max(-.94, Math.min(.94, lock + c1 + c2 + c3));
+      }
+      if (kind === 'c4Beep') {
+        // Iconic piercing C4 countdown pulse (clean 3180Hz square-tinted tone)
+        const tau = 2 * Math.PI;
+        const env = Math.min(1, t / .002) * Math.exp(-28 * t);
+        const tone = .56 * Math.sin(tau * 3180 * t) + .16 * Math.sin(tau * 6360 * t);
+        return Math.max(-.92, Math.min(.92, tone * env));
+      }
+      if (kind === 'c4DefuseStart') {
+        // Recognizable wire-clamp snap + brief electronic buzz (lets attackers hear fake/real defuses!)
+        const tau = 2 * Math.PI;
+        const clamp = .34 * highBand * Math.exp(-210 * t) + .24 * Math.sin(tau * 1480 * t) * Math.exp(-95 * t);
+        const dt2 = t - .038;
+        const wire = dt2 > 0 ? (.28 * Math.sin(tau * 1920 * dt2) + .16 * Math.sin(tau * 960 * dt2)) * Math.exp(-16 * dt2) : 0;
+        return Math.max(-.92, Math.min(.92, clamp + wire));
+      }
+      if (kind === 'c4Defused') {
+        // Bright disarm confirmation arpeggio
+        const tau = 2 * Math.PI;
+        const n1 = .30 * Math.sin(tau * 659.25 * t) * Math.exp(-14 * t);
+        const n2 = t >= .08 ? .32 * Math.sin(tau * 880 * (t - .08)) * Math.exp(-12 * (t - .08)) : 0;
+        const n3 = t >= .17 ? .36 * (Math.sin(tau * 1318.5 * (t - .17)) + .35 * Math.sin(tau * 2637 * (t - .17))) * Math.exp(-8 * (t - .17)) : 0;
+        return Math.max(-.94, Math.min(.94, n1 + n2 + n3));
+      }
+      if (kind === 'c4Explode') {
+        // Massive multi-stage C4 detonation: supersonic flash crack + tectonic sub drop + debris thunder
+        const tau = 2 * Math.PI;
+        const crack = .68 * white * Math.exp(-75 * t);
+        const sub = .78 * Math.sin(tau * (38 * t + 1.8 * (1 - Math.exp(-18 * t)))) * Math.exp(-2.8 * t);
+        const blast = (.72 * lp + .38 * midBand * Math.exp(-4.5 * t)) * Math.exp(-2.2 * t);
+        const debris = .24 * highBand * Math.exp(-3.4 * t) * (.55 + .45 * Math.sin(tau * 24 * t));
+        return Math.tanh((crack + sub + blast + debris) * 1.18) * .96;
+      }
+      if (kind === 'smokePop') {
+        // Tactical smoke canister pop + pressurized gas hiss
+        const tau = 2 * Math.PI;
+        const pop = (.42 * Math.sin(tau * (180 * t * Math.exp(-8 * t))) + .36 * midBand) * Math.exp(-46 * t);
+        const hissEnv = Math.min(1, t / .035) * Math.exp(-2.6 * Math.max(0, t - .03));
+        const hiss = (.42 * highBand + .32 * midBand + .12 * lp) * hissEnv;
+        return Math.max(-.92, Math.min(.92, pop + hiss));
+      }
+      if (kind === 'prepTick') {
+        const tau = 2 * Math.PI;
+        return Math.max(-.85, Math.min(.85, (.36 * Math.sin(tau * 1240 * t) + .16 * highBand * Math.exp(-240 * t)) * Math.exp(-48 * t)));
+      }
+      if (kind === 'roundStart') {
+        const tau = 2 * Math.PI;
+        const a = .34 * Math.sin(tau * 523.25 * t) * Math.exp(-15 * t);
+        const b = t >= .07 ? .38 * (Math.sin(tau * 783.99 * (t - .07)) + .3 * Math.sin(tau * 1568 * (t - .07))) * Math.exp(-10 * (t - .07)) : 0;
+        const sub = .24 * Math.sin(tau * 130 * t) * Math.exp(-16 * t);
+        return Math.max(-.92, Math.min(.92, a + b + sub));
+      }
+      if (kind === 'roundWin') {
+        const tau = 2 * Math.PI;
+        const n1 = .30 * Math.sin(tau * 523.25 * t) * Math.exp(-9 * t);
+        const n2 = t >= .09 ? .32 * Math.sin(tau * 659.25 * (t - .09)) * Math.exp(-8 * (t - .09)) : 0;
+        const n3 = t >= .18 ? .38 * (Math.sin(tau * 783.99 * (t - .18)) + .4 * Math.sin(tau * 1046.5 * (t - .18))) * Math.exp(-5.5 * (t - .18)) : 0;
+        return Math.max(-.94, Math.min(.94, n1 + n2 + n3));
+      }
+      if (kind === 'roundLoss') {
+        const tau = 2 * Math.PI;
+        const n1 = .32 * Math.sin(tau * 392 * t) * Math.exp(-8 * t);
+        const n2 = t >= .13 ? .34 * (Math.sin(tau * 311.13 * (t - .13)) + .35 * Math.sin(tau * 155.56 * (t - .13))) * Math.exp(-5.2 * (t - .13)) : 0;
+        return Math.max(-.92, Math.min(.92, n1 + n2));
       }
       if (kind === 'explode') return (.64 * lp + .28 * Math.sin(6.28 * 49 * t * Math.exp(-1.9 * t)) + .12 * white * Math.exp(-40 * t)) * Math.exp(-6 * t);
       if (kind === 'sea') return .22 * lp * (Math.sin(Math.PI * t / duration) ** 2);
@@ -1212,7 +1298,7 @@ export function createDeckAudio() {
   }
 
   function setSurface(mapId) {
-    surface = mapId === 'pyramid' ? 'stone' : 'deck';
+    surface = (mapId === 'pyramid' || mapId === 'breach') ? 'stone' : 'deck';
   }
 
   return {enable, prime, step, cue, reset, sfx, setVolume, setAkFinish, setSurface};
