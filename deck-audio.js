@@ -30,7 +30,7 @@ const gaiaAudioAssets = {
   gaia_kill_4: new URL('./assets/guns/sfx/gaia/gaia_kill_4.mp3', import.meta.url).href,
   gaia_kill_5: new URL('./assets/guns/sfx/gaia/gaia_kill_5.mp3', import.meta.url).href
 };
-const shotGainByWeapon = {ak47: .96, m4a1: .82, awm: 1.55, mp5: .82, deagle: 1.38};
+const shotGainByWeapon = {ak47: .96, m4a1: .94, awm: 1.55, mp5: .82, deagle: 1.38};
 const gunFoleyLayers = {
   gunRackPull: {asset: 'click_light', mix: .72, synth: .28, rate: .98},
   gunRackRelease: {asset: 'click_crisp', heavyAsset: 'click_heavy', mix: .92, synth: .26, rate: 1.02},
