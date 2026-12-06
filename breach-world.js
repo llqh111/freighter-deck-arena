@@ -215,17 +215,18 @@ function signTex(text, accent, list) {
 
 export function buildBreachWorld(scene) {
   const bounds = {minX: -15, maxX: 15, minZ: -20, maxZ: 20};
-  const makeSpawns = z => [0, -2.65, 2.65].map(x => ({x, z, yaw: z > 0 ? 0 : Math.PI}));
+  const makeSpawns = z => [0, -2.6, 2.6, -5.2, 5.2].map(x => ({x, z, yaw: z > 0 ? 0 : Math.PI}));
   const spawns = [makeSpawns(17), makeSpawns(-17)];
   const site = {x: 0, z: 9, radius: 2.85};
-  // Three tactical attack lanes: Left (Blue), Right (Red), and Mid split
+  // Four tactical attack lanes for 5v5 splits: Left (Blue), Right (Red), Mid-to-Left, Mid-to-Right
   const routes = [
     [{x: -9.5, z: -5.5}, {x: -8.6, z: 5.5}],
     [{x: 9.5, z: -5.5}, {x: 8.6, z: 5.5}],
-    [{x: -4.8, z: -5.0}, {x: 0, z: -3.2}, {x: -7.5, z: 5.5}]
+    [{x: -4.8, z: -4.5}, {x: 0, z: -3.2}, {x: -7.8, z: 5.5}],
+    [{x: 4.8, z: -4.5}, {x: 0, z: -3.2}, {x: 7.8, z: 5.5}]
   ];
-  // Defense / post-plant hold positions around Site A
-  const holds = [{x: -7.4, z: 9.2}, {x: 7.4, z: 9.2}, {x: 0, z: 12.2}];
+  // Five distinct defense hold positions around Site A so 5v5 defenders never overlap
+  const holds = [{x: -7.4, z: 9.2}, {x: 7.4, z: 9.2}, {x: 0, z: 12.2}, {x: -11.2, z: 8.4}, {x: 11.2, z: 8.4}];
   const postPlant = [{x: -7.8, z: 6.2}, {x: 7.8, z: 6.2}, {x: 0, z: 4.8}, {x: -3.5, z: 12.6}, {x: 3.5, z: 12.6}];
   const smokeTargets = {
     attack: [{x: -5.4, z: 9.4}, {x: 5.4, z: 9.4}, {x: 0, z: 11.4}],

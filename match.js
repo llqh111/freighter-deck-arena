@@ -637,7 +637,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     for(const b of bots)if(b.team!==a.team&&Math.hypot(b.x-a.x,b.z-a.z)<28)b.lastHeard={x:a.x,z:a.z,t:clock};
   }
   function toss(a,direction){
-    if(breach)breach.smoke[a.team]=false;
+    if(breach)breach.smoke[a.team]=Math.max(0,breach.smoke[a.team]-1);
     const m=new T.Mesh(nadeGeo,nadeMat);m.position.set(a.x,a.y+eyeHeight(a)-.13,a.z);scene.add(m);
     grenades.push({a,m,velocity:direction.clone().multiplyScalar(breach?13.2:12).add(new T.Vector3(0,breach?3.2:3.5,0)),time:breach?1.15:2.55});sfx('throw','he',a);a.shield=0;
   }
@@ -885,8 +885,8 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         return pp[(b.id+breach.number)%pp.length];
       }
       if(bomb.status==='dropped')return bomb.position;
-      // Execute round tactical plan (left push, right push, or split)
-      const routeIdx=breachPlan===0?0:breachPlan===1?1:(b.id%world.routes.length);
+      // Execute 5v5 round tactical plan (3-2 left heavy, 3-2 right heavy, or 2-1-2 full split)
+      const routeIdx=breachPlan===0?(b.id%3===0?2:0):breachPlan===1?(b.id%3===0?3:1):(b.id%world.routes.length);
       const lane=world.routes[routeIdx%world.routes.length];
       while(b.routeIndex<lane.length&&Math.hypot(b.x-lane[b.routeIndex].x,b.z-lane[b.routeIndex].z)<1.5)b.routeIndex++;
       if(lane[b.routeIndex])return lane[b.routeIndex];
@@ -1323,8 +1323,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     for(const actor of units)respawn(actor,true);
     for(const team of [0,1]){
       const members=units.filter(a=>a.team===team);
-      const holder=members.find(a=>a===p)||members[0];
-      if(holder)holder.inventory[3].ammo=1;
+      let quota=breach.smoke[team];
+      if(quota>0&&members.includes(p)){p.inventory[3].ammo=1;quota--;}
+      for(const a of members){if(quota<=0)break;if(a!==p&&!a.inventory[3].ammo){a.inventory[3].ammo=1;quota--;}}
     }
     state.score=breach.score;state.remaining=breach.remaining;
     state.grounded=true;state.sprinting=false;firstBlood=true;
@@ -1355,13 +1356,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   function botWantsBreach(actor,kind){
     // Don't blindly plant/defuse mid-gunfight unless time is critical
     const foe=actor.enemy;
-    const immediateThreat=foe?.alive&&visible(actor,foe)&&Math.hypot(actor.x-foe.x,actor.z-foe.z)<13.5;
+    const immediateThreat=foe?.alive&&visible(actor,foe)&&Math.hypot(actor.x-foe.x,actor.z-foe.z)<(kind==='plant'?9.2:12.0);
     if(kind==='defuse'){
       if(breach.remaining<=breachRules.defuse+2.8)return true;
       return !immediateThreat;
     }
     if(kind==='plant'){
-      if(breach.remaining<=breachRules.plant+6.0)return true;
+      if(breach.remaining<=breachRules.plant+7.0)return true;
       return !immediateThreat;
     }
     return false;
@@ -1444,9 +1445,12 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       fuseRatio:bomb.status==='planted'?clamp(breach.remaining/breachRules.fuse,0,1):1
     });
     for(const team of [0,1]){
-      if(breach.smoke[team]&&!units.some(a=>a.team===team&&a.alive&&a.inventory[3].ammo)){
-        const next=units.find(a=>a.team===team&&a.alive);
-        if(next)next.inventory[3].ammo=1;
+      const aliveMates=units.filter(a=>a.team===team&&a.alive);
+      let held=aliveMates.reduce((n,a)=>n+(a.inventory[3].ammo?1:0),0);
+      while(held<breach.smoke[team]){
+        const next=aliveMates.find(a=>!a.inventory[3].ammo);
+        if(!next)break;
+        next.inventory[3].ammo=1;held++;
       }
     }
     if(breach.phase==='between'){
@@ -1468,19 +1472,19 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     state.mode=Object.hasOwn(matchRules,opts.mode)?opts.mode:'tdm';
     if(state.mode==='breach'&&(network||!world.site))state.mode='tdm';
     const rules=matchRules[state.mode];
+    const size=state.mode==='breach'?(breachRules.sizes.includes(opts.size)?opts.size:rules.size):(state.mode==='tdm'||sniperMode)&&[3,4,6,8].includes(opts.size)?opts.size:rules.size;
     state.target=network&&Number.isInteger(opts.goal)&&opts.goal>0?opts.goal:(rules.goals.includes(opts.goal)?opts.goal:rules.goal);
-    breach=state.mode==='breach'?createBreachRound(world.site,state.target):null;
+    breach=state.mode==='breach'?createBreachRound(world.site,state.target,size):null;
     state.breach=breach;state.spectating='';
     if(breach)breach.attack=1;
     knifeMode=state.mode==='knife';sniperMode=state.mode==='sniper';
     // 狙击对决把主武器钉在 AWM 上；爆破模式尊重玩家所选主武器与近战刀！
     primary=sniperMode?sniperPrimary:primaries.includes(opts.primary)?opts.primary:'ak47';
     melee=melees.includes(opts.melee)?opts.melee:'nepal';
-    const size=(state.mode==='tdm'||sniperMode)&&[3,4,6,8].includes(opts.size)?opts.size:rules.size;
     skill=skills[opts.diff]||skills.normal;
     const names=['北辰','回声','夜航','长风','白鲸','赤隼','远山','银翼','苍鹭','天狼','灰狐','海燕','青锋','岩雀','信标'];
     const duelBot=size===1?duelBotPrimary(opts.botPrimary):null;
-    const squadOrder=breach?['ak47','m4a1','awm','m4a1','ak47','mp5']:['ak47','m4a1','mp5','ak47','awm','m4a1','mp5','awm'];
+    const squadOrder=breach?['ak47','m4a1','awm','mp5','ak47']:['ak47','m4a1','mp5','ak47','awm','m4a1','mp5','awm'];
     if(!network){
       for(let i=1;i<size*2;i++){
         const team=i<size?p.team:1-p.team;

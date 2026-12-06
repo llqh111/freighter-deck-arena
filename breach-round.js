@@ -1,16 +1,18 @@
 export const breachRules = {
-  size: 3, goals: [4, 6], goal: 4, half: 3,
+  size: 5, sizes: [3, 5], goals: [4, 6], goal: 4, half: 3,
   prep: 2.6, halfPrep: 3.4, duration: 65, fuse: 28,
   plant: 2.5, defuse: 4.2, intermission: 3.4
 };
 
 export const sideName = ['防守', '进攻'];
 
-export function createBreachRound(site, targetGoal = breachRules.goal) {
+export function createBreachRound(site, targetGoal = breachRules.goal, teamSize = breachRules.size) {
   const within = (a, point, radius) => Math.hypot(a.x - point.x, a.z - point.z) <= radius && Math.abs(a.y - (point.y ?? 0)) < .85;
+  const size = breachRules.sizes.includes(teamSize) ? teamSize : breachRules.size;
+  const smokeQuota = size >= 5 ? 2 : 1;
   const half = Math.max(1, targetGoal - 1);
   const round = {
-    number: 0, site, goal: targetGoal, half,
+    number: 0, site, size, smokeQuota, goal: targetGoal, half,
     score: [0, 0], alive: [0, 0], history: [],
     phase: 'prep', remaining: breachRules.prep
   };
@@ -26,7 +28,7 @@ export function createBreachRound(site, targetGoal = breachRules.goal) {
       bomb: {status: 'carried', carrier, position: null},
       action: null,
       progress: 0,
-      smoke: [true, true],
+      smoke: [smokeQuota, smokeQuota],
       result: null,
       changedSides: changed
     });

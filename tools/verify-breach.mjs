@@ -120,9 +120,32 @@ Math.random = () => {
   return seed / 2 ** 32;
 };
 {
+  // Verify 3v3 mode option (6 players, 1 smoke per team, non-overlapping spawns)
+  {
+    const {match: m3, state: s3} = make();
+    m3.start({mode: 'breach', team: 0, size: 3, primary: 'm4a1', melee: 'knife'});
+    const all3 = [s3.player, ...s3.actors];
+    assert.equal(all3.length, 6);
+    assert.equal(s3.breach.size, 3);
+    assert.equal(s3.breach.smokeQuota, 1);
+    for (const team of [0, 1]) {
+      assert.equal(all3.filter(a => a.team === team).reduce((sum, a) => sum + a.inventory[3].ammo, 0), 1);
+    }
+  }
+  seed = 29651;
   const {match, state} = make();
   const all = [state.player, ...state.actors];
-  assert.equal(all.length, 6);
+  assert.equal(all.length, 10);
+  // Verify all 5 teammates spawn without overlapping
+  for (const team of [0, 1]) {
+    const members = all.filter(a => a.team === team);
+    assert.equal(members.length, 5);
+    for (let i = 0; i < members.length; i++) {
+      for (let j = i + 1; j < members.length; j++) {
+        assert.ok(Math.hypot(members[i].x - members[j].x, members[i].z - members[j].z) >= 2.0, '5v5 出生点不应重叠');
+      }
+    }
+  }
   // Loadout is unlocked in release breach mode & swaps live during prep phase
   assert.equal(state.player.inventory[0].id, 'awm');
   assert.equal(state.player.inventory[2].id, 'nepal');
@@ -130,7 +153,7 @@ Math.random = () => {
   assert.equal(match.input('melee', 'm9'), 'now');
   assert.equal(state.player.inventory[0].id, 'ak47');
   assert.equal(state.player.inventory[2].id, 'm9');
-  for (const team of [0, 1]) assert.equal(all.filter(a => a.team === team).reduce((sum, a) => sum + a.inventory[3].ammo, 0), 1);
+  for (const team of [0, 1]) assert.equal(all.filter(a => a.team === team).reduce((sum, a) => sum + a.inventory[3].ammo, 0), state.breach.smokeQuota);
   const sides = [];
   let plantedByBot = false, prevRound = 0, deadThisRound = false;
   for (let i = 0; i < 7 * 110 * 60 && state.phase !== 'ended'; i++) {
@@ -154,7 +177,7 @@ Math.random = () => {
   assert.deepEqual(sides.slice(0, 4), [1, 1, 1, 0]);
   assert.ok(sides.slice(3).every(team => team === 0));
   assert.ok(plantedByBot, '完整实战中 Bot 下包');
-  console.log('3v3 完整对局', state.score.join(':'), state.breach.history.map(r => r.reason).join(', '));
+  console.log('5v5 完整对局', state.score.join(':'), state.breach.history.map(r => r.reason).join(', '));
   match.start({mode: 'breach', team: 1});
   assert.equal(state.breach.bomb.carrier, state.player);
   assert.equal(state.breach.number, 1);
@@ -180,13 +203,14 @@ Math.random = () => {
   Object.assign(mates[0], breach.bomb.position);
   match.update(dt);
   assert.equal(breach.bomb.carrier, mates[0]);
+  const defenders = actors.filter(a => a.team !== player.team);
+  for (const d of defenders) Object.assign(d, {x: 13, z: 18, think: 999, shot: 999, enemy: null, path: []});
   Object.assign(mates[0], {x: 0, z: breach.site.z});
-  run(match, breachRules.plant + .2);
+  run(match, breachRules.plant + .25);
   assert.equal(player.alive, false);
   assert.equal(breach.bomb.status, 'planted');
   for (const mate of mates) mate.alive = false;
-  const defenders = actors.filter(a => a.team !== player.team);
-  Object.assign(defenders[0], breach.bomb.position);
+  Object.assign(defenders[0], breach.bomb.position, {path: [], enemy: null});
   run(match, breachRules.defuse + .25);
   assert.equal(breach.result.reason, 'defused');
   assert.deepEqual(state.score, [1, 0]);
@@ -261,7 +285,7 @@ console.log('玩家沿两侧进 A，走通中路横转并长按交互下包');
   run(match, .1);
   match.input('fire', false);
   assert.equal(match.grenadePositions().length, 1);
-  assert.equal(state.breach.smoke[player.team], false);
+  assert.equal(state.breach.smoke[player.team], state.breach.smokeQuota - 1);
   assert.equal(player.inventory[3].ammo, 0);
   run(match, 1.8);
   assert.equal(match.grenadePositions().length, 0);
