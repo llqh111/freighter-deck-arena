@@ -117,7 +117,49 @@ const BRIDGE_Y = world.ai.bridgeY;
     assert(!shots.length && peekingPlayer.hp === 100, 'The stone corner should block the shot');
     peekingPlayer.x = 0;
     const peekTime = elapsed;
+    assert(bot.fireShots === 0, 'Breaking sight must reset the bot opening-shot ramp');
     assert(firstShot().elapsed - peekTime >= .05, 'Re-peeking after breaking sight must restore a reaction delay');
+    assert(bot.fireShots === 1, 'Firing should advance the bot engagement shot counter');
+
+    // Hit-flinch & opening-shot headshot fairness on Hell
+    {
+      let seed = 1337;
+      Math.random = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 2 ** 32;
+      };
+      let firstHits = 0, firstHeads = 0;
+      const trials = 80;
+      for (let i = 0; i < trials; i++) {
+        const strafer = arrange('hell');
+        Object.assign(bot, {yaw: Math.PI + .22, walking: true});
+        Object.assign(strafer, {x: .3, z: 7.2, vx: -4.8, vz: 0});
+        match.input('left', true);
+        firstShot();
+        match.input('left', false);
+        const taken = strafer.damageTaken?.get(bot);
+        if (taken?.hits > 0) firstHits++;
+        if (taken?.parts?.head?.hits > 0) firstHeads++;
+      }
+      assert(firstHits >= Math.floor(trials * .45),
+        `Hell AI opening shots should still apply strong pressure (got ${firstHits}/${trials} hits)`);
+      assert(firstHeads <= Math.floor(trials * .18),
+        `Hell AI should not instant-headshot peeking strafers on bullet #1 (got ${firstHeads}/${trials} HS)`);
+
+      const duelist = arrange('hell');
+      Object.assign(bot, {x: 0, z: -6.2, yaw: Math.PI, think: 99, shot: 99});
+      Object.assign(duelist, {x: 0, z: 6.5, yaw: 0});
+      for (let t = 0; t < 10; t++) tick(); // finish weapon draw cooldown
+      match.look(0, 18);
+      match.input('fire', true);
+      tick();
+      match.input('fire', false);
+      assert(bot.hp < 100 && bot.flinch > 0, 'Damaging a bot must apply temporary aim flinch');
+      const peakFlinch = bot.flinch;
+      for (let t = 0; t < 25; t++) tick();
+      assert(bot.flinch < peakFlinch, 'Bot aim flinch must decay over time');
+      Math.random = () => .05;
+    }
 
     const oldSpot = world.ai.snipers[1][0];
     for (const alternatives of [world.ai.snipers[1], [oldSpot]]) {

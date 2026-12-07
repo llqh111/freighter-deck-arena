@@ -46,6 +46,6 @@ export function meleeSlotFor(mode){return mode==='knife'?0:2;}
 export const skills={
   easy:{response:.65,miss:.88,sight:31,fov:1.60,head:.07,strafe:.13},
   normal:{response:.42,miss:.61,sight:43,fov:1.85,head:.12,strafe:.30},
-  hard:{response:.24,miss:.38,sight:55,fov:2.05,head:.30,strafe:.60},
-  hell:{response:.10,miss:.13,sight:75,fov:2.35,head:.55,strafe:.92}
+  hard:{response:.24,miss:.38,sight:55,fov:2.05,head:.26,strafe:.60},
+  hell:{response:.15,miss:.20,sight:70,fov:2.20,head:.38,strafe:.86}
 };
