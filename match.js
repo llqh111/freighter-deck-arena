@@ -11,6 +11,7 @@ import {createBreachSmoke} from './breach-smoke.js';
 
 const clamp = T.MathUtils.clamp;
 const EYE=1.60,RADIUS=.32,ROUND=600,GOAL=50;
+const BOT_FIRE_ALIGNMENT=.075,BOT_AIM_SETTLE=.075;
 const timedMeleeContacts={butterfly:butterflyContactTime,karambit:karambitContactTime,m9:bayonetContactTime,...classicBladeContact};
 const bayonetSurfaceCue={wood:'m9Wood',concrete:'m9Stone',metal:'m9Metal'};
 const classicSurfaceCue={wood:'classicWood',concrete:'classicStone',metal:'classicMetal'};
@@ -422,7 +423,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const role=a===p?'player':knifeMode?'duelist':a.primary==='awm'?'sniper':a.primary==='mp5'?'flanker':(a.team===p.team&&a.id===1)?'wingman':'rifle';
     const lane=a.id%3-1;
     Object.assign(a,{x:spot.x,y:spot.y??0,z:spot.z,yaw:spot.yaw??(a.team?Math.PI:0),hp:100,armor:100,alive:true,deathT:9,respawn:0,shield:initial?.75:2.4,path:[],think:Math.random()*.25,shot:.28+Math.random()*.45,walking:false,enemy:null,crouch:false,burst:newBurst(),vx:0,vz:0,tag:0,slot:0,inventory:loadout(a===p?primary:a.primary,a===p?melee:(a.melee||'knife'),state.mode),radarT:0,fall:0,streak:0,multi:0,lastKill:-99,lastHeard:null,lastSeen:null,nadeReady:clock+12+Math.random()*16,role,lane,strafeDir:Math.random()<.5?-1:1,strafeAt:clock+.7+Math.random()*.9,reloadUntil:0,coverUntil:0,alertYaw:null,alertUntil:0,hurtAt:-99,burstLeft:3+Math.floor(Math.random()*3),stuckPos:{x:spot.x,z:spot.z},stuckAt:clock+.7,holdPos:null,holdUntil:0,swingT:0,ventUsed:false,ventDone:false});
-    a.strike=null;a.scopeTarget=null;
+    a.strike=null;a.scopeTarget=null;a.fireTarget=null;a.lastSniperSpot=null;
     if(breach){
       a.inventory[3].ammo=0;
       a.routeIndex=0;
@@ -975,15 +976,25 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(b.role==='sniper'){
       const spots=world.ai?.snipers?.[b.team]??(b.team===0?[{x:0,z:18.7},{x:-7.8,z:13.5},{x:7.8,z:12.5}]:[{x:0,z:-18.7},{x:7.8,z:-13.5},{x:-7.8,z:-12.5}]);
       if(spots?.length){
+        const rotate=world.id==='alley';
         const holdingSpot=b.holdPos&&b.holdPos.isSniper&&clock<=b.holdUntil;
         if(holdingSpot)return b.holdPos;
+        if(rotate&&b.holdPos?.isSniper)b.holdPos=null;
         const teamBots=bots.filter(m=>m.alive&&m.team===b.team);
         const maxAnchors=sniperMode?Math.min(spots.length,Math.max(1,Math.floor(teamBots.length/2))):spots.length;
         const currentAnchors=teamBots.filter(m=>m!==b&&m.holdPos?.isSniper).length;
         if(currentAnchors<maxAnchors){
-          const open=spots.filter(sp=>!teamBots.some(m=>m!==b&&m.holdPos&&Math.hypot(m.holdPos.x-sp.x,m.holdPos.z-sp.z)<2.5));
+          const open=spots.filter(sp=>{
+            if(teamBots.some(m=>m!==b&&m.holdPos&&Math.hypot(m.holdPos.x-sp.x,m.holdPos.z-sp.z)<2.5))return false;
+            if(!rotate||!b.lastSniperSpot)return true;
+            if(sp===b.lastSniperSpot)return false;
+            const end=navigator.route(b.x,b.z,sp.x,sp.z,b.y,sp.y??null).at(-1)??b;
+            return Math.hypot(end.x-sp.x,end.z-sp.z)<1.6&&Math.abs(end.y-(sp.y??0))<=STEP;
+          });
           if(open.length){
-            b.holdPos={...open[Math.floor(Math.random()*open.length)],isSniper:true};
+            const spot=open[Math.floor(Math.random()*open.length)];
+            b.lastSniperSpot=spot;
+            b.holdPos={...spot,isSniper:true};
             b.holdUntil=clock+(sniperMode?5+Math.random()*4:8+Math.random()*7);
             return b.holdPos;
           }
@@ -1046,11 +1057,12 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       b.stepIn-=dt;
       if(b.stepIn<=0){sfx('step','',b);b.stepIn=.41+Math.random()*.05;}
     }
+    const wasWalking=b.walking;
     b.think-=dt;b.shot-=dt;b.swingT=Math.max(0,(b.swingT||0)-dt);b.walking=false;
     if(breach?.available(b)){
       const {action,bomb}=breach;
       if(!action||action.actor===b){
-        b.enemy=null;b.path=[];
+        b.enemy=null;b.fireTarget=null;b.path=[];
         b.yaw=turnToward(b.yaw,angleTo(b,bomb.position||breach.site),dt*4);
         return;
       }
@@ -1081,7 +1093,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     if(breach?.action?.actor===b){
       // Bot actively planting or defusing: hold crouch & stay still until finished or interrupted
-      b.walking=false;b.crouch=true;
+      b.walking=false;b.crouch=true;b.fireTarget=null;
       const aimTarget=breach.bomb.position||world.site;
       b.yaw=turnToward(b.yaw,angleTo(b,aimTarget),turnSpeed*dt);
       return;
@@ -1160,8 +1172,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       b.lastSeen={x:foe.x,y:foe.y,z:foe.z,t:clock};
       const range=Math.hypot(b.x-foe.x,b.z-foe.z);
       const aimYaw=angleTo(b,foe);
+      const previousAimError=Math.abs(wrapAngle(b.yaw-aimYaw));
       b.yaw=turnToward(b.yaw,aimYaw,turnSpeed*(knifeMode?1.35:1)*dt);
-      const aligned=Math.abs(wrapAngle(b.yaw-aimYaw))<(knifeMode?.48:.34);
+      const aligned=Math.abs(wrapAngle(b.yaw-aimYaw))<(knifeMode?.48:BOT_FIRE_ALIGNMENT);
       const w=active(b),def=arsenal[w.id];
       if(knifeMode){
         b.crouch=false;
@@ -1193,6 +1206,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         }
         return;
       }
+      if(b.fireTarget!==foe){
+        const preAimed=!wasWalking&&previousAimError<BOT_FIRE_ALIGNMENT;
+        b.fireTarget=foe;
+        b.fireAt=clock+(.075+skill.response*.31)*(preAimed?.5:1);
+      }
+      // A fast detection should still leave time to settle after a large turn.
+      if(!aligned)b.fireAt=Math.max(b.fireAt,clock+BOT_AIM_SETTLE);
       // The sniper reacquires its scope after a bolt cycle or after losing sight.
       const foeAirborne=foe===p?!grounded:foe.fall>0;
       const foeSpeed=Math.hypot(foe.vx||0,foe.vz||0);
@@ -1239,13 +1259,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         return;
       }
       // Only hold fire if a teammate is literally point-blank in front of the barrel (bullets pass through teammates; prevents 8v8 lane deadlock).
-      if(!reloading&&aligned&&scopeReady&&b.shot<=0&&foe.shield<=0&&!friendlyInLine(b,foe.x,foe.z,range,1.35,.28)){
+      if(!reloading&&aligned&&clock>=b.fireAt&&scopeReady&&b.shot<=0&&foe.shield<=0&&!friendlyInLine(b,foe.x,foe.z,range,1.35,.28)){
         if(w.ammo>0){
           const airPenalty=foeAirborne?(sniper?.32:.20):0;
           const movePenalty=foeSpeed*(sniper?.022:.018);
           const airLagY=foeAirborne&&foe===p?-jumpVel*.06:0;
           const targetY=foe.y+airLagY+(foe.crouch?(Math.random()<skill.head?1.06:.72):(Math.random()<skill.head?1.63:1.18));
-          dir.set(foe.x-b.x,targetY-b.y-eyeHeight(b),foe.z-b.z).normalize();
+          const aimPitch=Math.atan2(targetY-b.y-eyeHeight(b),Math.hypot(foe.x-b.x,foe.z-b.z));
           const sniperScale=sniper?.56:1;
           const distScale=isHell?(.66+Math.min(range,36)/56):(.72+Math.min(range,36)/42);
           const errRad=(skill.miss*(b.crouch?.78:1)*.052*sniperScale+airPenalty*.045+movePenalty*(isHell?.026:.032))*distScale;
@@ -1253,7 +1273,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           const botMoveSpeed=b.walking?Math.min(moveSpd,skill.strafe*1.6):0;
           const spread=firingCone(def,b.burst,{speed:botMoveSpeed,grounded:!b.fall,crouch:b.crouch,scoped:!!def.scopeSettle,ads:w.id!=='mp5'});
           const offset=spreadOffset(spread);
-          rot.set(Math.asin(clamp(dir.y,-1,1))+b.burst.pitch+offset.y+aimErrY,Math.atan2(-dir.x,-dir.z)+b.burst.yaw+offset.x+aimErrX,0,'YXZ');
+          rot.set(aimPitch+b.burst.pitch+offset.y+aimErrY,b.yaw+b.burst.yaw+offset.x+aimErrX,0,'YXZ');
           dir.set(0,0,-1).applyEuler(rot);w.ammo--;shot(b,dir,w.id);recordShot(b.burst,def,clock,w.id!=='mp5',b.crouch);
           b.burstLeft=(b.burstLeft||3)-1;
           const autoGun=['ak47','m4a1','mp5'].includes(w.id);
@@ -1274,7 +1294,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
       return;
     }
-    b.scopeTarget=null;
+    b.scopeTarget=null;b.fireTarget=null;
     // Tactical grenade toward enemy last-known cover when they break line of sight.
     if(!knifeMode&&!breach&&!reloading&&b.lastSeen&&clock-b.lastSeen.t>.35&&clock-b.lastSeen.t<2.4&&b.nadeReady<clock&&b.inventory[3]?.ammo){
       const range=Math.hypot(b.x-b.lastSeen.x,b.z-b.lastSeen.z);

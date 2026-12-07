@@ -47,6 +47,100 @@ const world = buildAlleyWorld();
 const hasLOS = makeRayChecker(world);
 const BRIDGE_Y = world.ai.bridgeY;
 
+// Exercise the same bot update and bullet ray used by a real match, at 60 Hz.
+{
+  const originalRandom = Math.random;
+  const frame = 1 / 60;
+  const {scene, camera, fx, view} = makeStubs();
+  const shots = [];
+  let bot, elapsed;
+  fx.muzzle = (_, direction) => shots.push({elapsed, yaw: bot.yaw, direction: direction.clone()});
+  const botWorld = {...world, fx, ai: {...world.ai, snipers: [...world.ai.snipers]}};
+  const match = createMatch({scene, camera, world: botWorld, view});
+  function arrange(diff, size = 3, weapon = 'ak47') {
+    match.start({mode: 'tdm', size, diff, team: 0});
+    const {player, actors} = match.state;
+    bot = actors.find(a => a.team === 1 && a.primary === weapon);
+    for (const actor of actors) if (actor !== bot) Object.assign(actor, {alive: false, respawn: 99});
+    Object.assign(bot, {x: 0, y: 0, z: -6.2, yaw: Math.PI, shield: 0, think: 0, shot: 0});
+    Object.assign(player, {x: 0, y: 0, z: 6.5, shield: 0});
+    shots.length = 0;
+    elapsed = 0;
+    return player;
+  }
+  function tick() {
+    elapsed += frame;
+    match.update(frame);
+  }
+  function firstShot() {
+    while (!shots.length && elapsed < 1) tick();
+    assert(shots.length > 0, 'A bot with a clear target must still fire');
+    return shots[0];
+  }
+  try {
+    Math.random = () => .05;
+    arrange('normal');
+    const held = firstShot();
+    assert(held.elapsed >= .08 && held.elapsed <= .15, 'A bot already holding the angle should fire quickly, with a short reaction');
+
+    for (const [diff, minimum] of [['normal', .18], ['hell', .10]]) {
+      arrange(diff);
+      bot.yaw += .20;
+      const shot = firstShot();
+      assert(shot.elapsed >= minimum && shot.elapsed <= minimum + .10, `${diff}: a fresh contact off the held angle should have a first-shot reaction`);
+    }
+
+    const flankingPlayer = arrange('hell');
+    flankingPlayer.z = -11.5;
+    let steadySince = null;
+    while (!shots.length && elapsed < 1) {
+      tick();
+      const targetYaw = Math.atan2(bot.x - flankingPlayer.x, bot.z - flankingPlayer.z);
+      const error = bot.yaw - targetYaw;
+      if (Math.abs(Math.atan2(Math.sin(error), Math.cos(error))) > .08) steadySince = null;
+      else steadySince ??= elapsed;
+    }
+    assert(shots.length && steadySince !== null && elapsed - steadySince >= .048,
+      'Bot must finish turning and hold aim briefly before firing at a target behind it');
+    const {direction, yaw} = shots[0];
+    const rayYaw = Math.atan2(-direction.x, -direction.z);
+    assert(Math.abs(Math.atan2(Math.sin(rayYaw - yaw), Math.cos(rayYaw - yaw))) < .02,
+      'The first bullet should leave in the direction the bot is aiming, with normal weapon spread');
+
+    const peekingPlayer = arrange('hell');
+    firstShot();
+    peekingPlayer.x = 4.5;
+    Object.assign(peekingPlayer, {alive: true, hp: 100, armor: 100});
+    Object.assign(bot, {shot: 0, think: .75, enemy: peekingPlayer});
+    shots.length = 0;
+    tick();
+    assert(!shots.length && peekingPlayer.hp === 100, 'The stone corner should block the shot');
+    peekingPlayer.x = 0;
+    const peekTime = elapsed;
+    assert(firstShot().elapsed - peekTime >= .05, 'Re-peeking after breaking sight must restore a reaction delay');
+
+    const oldSpot = world.ai.snipers[1][0];
+    for (const alternatives of [world.ai.snipers[1], [oldSpot]]) {
+      botWorld.ai.snipers[1] = alternatives;
+      const hiddenPlayer = arrange('normal', 6, 'awm');
+      Object.assign(hiddenPlayer, {alive: false, respawn: 99});
+      Object.assign(bot, oldSpot);
+      tick();
+      assert(bot.holdPos?.z === oldSpot.z, 'Sniper should first use the configured underpass hold');
+      const expires = bot.holdUntil;
+      while (elapsed < expires + 2) tick();
+      assert(Math.hypot(bot.x - oldSpot.x, bot.z - oldSpot.z) > 2,
+        'An idle sniper should leave its old hold after the timer expires, even without another hold');
+      assert(Boolean(bot.holdPos?.isSniper) === (alternatives.length > 1),
+        'An idle sniper should choose a reachable hold or fall back to lane movement');
+    }
+  } finally {
+    Math.random = originalRandom;
+    match.dispose();
+  }
+  console.log('[PASS] Bot first-shot reaction, turn alignment, re-peek and timed sniper rotation');
+}
+
 // 1. Spawn Sightline Safety Audit
 const threatPoints = [
   {name: 'bridge-center', x: 0, y: BRIDGE_Y + 1.60, z: 0},
