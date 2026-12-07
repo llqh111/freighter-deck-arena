@@ -1,4 +1,4 @@
-import {isMelee} from './arsenal.js?v=34';
+import {isMelee} from './arsenal.js?v=35';
 import {bayonetSounds,bayonetLayers,bayonetSample} from './bayonet-audio.js?v=4';
 import {classicCueNames,classicLayers,classicSound} from './classic-blade-audio.js?v=1';
 

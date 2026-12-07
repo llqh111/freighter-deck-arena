@@ -3,7 +3,7 @@ export const invited=/^[a-f0-9]{16}$/.test(inviteCode??'');
 const teamNames=['保卫者','潜伏者'];
 const mapNames={ship:'运输船',pyramid:'新金字塔',alley:'巷战'};
 const modeNames={tdm:'团队竞技',sniper:'狙击对决',knife:'刀战',duel:'单挑'};
-const diffNames={easy:'简单',normal:'普通',hard:'困难',hell:'地狱'};
+const diffNames={easy:'简单',normal:'普通',hard:'困难',hell:'地狱',pro:'魔王'};
 
 function choiceButtons(legend,attr,options,current){
   return '<fieldset class="choice"><legend>'+legend+'</legend>'+
@@ -43,7 +43,7 @@ export function createDuelRoom({show,panel,notify,prefs,onPacket,onDisconnect}){
         choiceButtons('目标击杀','cfg-goal',[[10,'10'],[20,'20'],[30,'30'],[50,'50']],cfg.goal)+
         choiceButtons('保卫者 AI 数量','cfg-bot0',[0,1,2,3,4,5].map(n=>[n,n+' AI']),cfg.bots[0])+
         choiceButtons('潜伏者 AI 数量','cfg-bot1',[0,1,2,3,4,5].map(n=>[n,n+' AI']),cfg.bots[1])+
-        choiceButtons('AI 难度','cfg-diff',[['easy','简单'],['normal','普通'],['hard','困难'],['hell','地狱']],cfg.diff)
+        choiceButtons('AI 难度','cfg-diff',[['easy','简单'],['normal','普通'],['hard','困难'],['hell','地狱'],...((cfg.diff==='pro'||(()=>{try{return localStorage.getItem('df-pro-unlocked')==='1';}catch{return false;}})())?[['pro','魔王']]:[])],cfg.diff)
       : '<p class="panelNote">对局配置：'+(mapNames[cfg.map]||cfg.map)+' · '+(modeNames[cfg.mode]||cfg.mode)+' · 目标 '+cfg.goal+' 杀 · AI 难度 '+(diffNames[cfg.diff]||cfg.diff)+'</p>';
     show('duelRoom','MULTIPLAYER','联机好友房（支持 2v2 / 自定义 AI）',
       '<p class="panelNote" id="duelStatus" role="status"></p>'+

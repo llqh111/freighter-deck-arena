@@ -1,13 +1,13 @@
-import {names,teams,groups,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=48';
+import {names,teams,groups,hiddenDiff,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=49';
 import * as T from './three.module.js';
 import {maps} from './maps.js?v=7';
-import {createMatch} from './match.js?v=72';
-import {createViewModel} from './viewmodel.js?v=83';
-import {isMelee,melees} from './arsenal.js?v=34';
-import {createDeckAudio} from './deck-audio.js?v=54';
+import {createMatch} from './match.js?v=73';
+import {createViewModel} from './viewmodel.js?v=84';
+import {isMelee,melees} from './arsenal.js?v=35';
+import {createDeckAudio} from './deck-audio.js?v=55';
 import {loadCrosshair,saveCrosshair,applyCrosshair,drawViewportCrosshair,parseValorantCode,exportValorantCode,studioMarkup,CROSSHAIR_PRESETS} from './crosshair.js?v=15';
-import {createDuelClient} from './duel-client.js?v=53';
-import {createDuelRoom,invited} from './duel-room.js?v=25';
+import {createDuelClient} from './duel-client.js?v=54';
+import {createDuelRoom,invited} from './duel-room.js?v=26';
 import {matchRules,matchDuration} from './match-rules.js?v=25';
 import {breachRules,sideName} from './breach-round.js';
 import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=2';
@@ -98,9 +98,13 @@ function watchCrosshairScale(){
   },{once:true});
 }
 watchCrosshairScale();
+let proUnlocked=false;
+try{proUnlocked=localStorage.getItem('df-pro-unlocked')==='1';}catch{}
+function unlockPro(){if(proUnlocked)return false;proUnlocked=true;try{localStorage.setItem('df-pro-unlocked','1');}catch{}return true;}
 const prefs={map:'ship',mode:'tdm',team:0,size:matchRules.tdm.size,breachSize:matchRules.breach.size,goal:matchRules.tdm.goal,knifeGoal:matchRules.knife.goal,sniperGoal:matchRules.sniper.goal,breachGoal:matchRules.breach.goal,diff:'normal',botPrimary:'random',primary:'ak47',melee:'nepal',akFinish:'gaia',butterflyFinish:'steel',m9Finish:'fade',karambitFinish:'default',wheel:'val',tod:'day',quality:coarse?'low':'high',vol:.8,fov:78};
 try{const saved=JSON.parse(localStorage.getItem('df-lobby')||'{}');
   for(const [key,[,opts]] of Object.entries(groups))if(opts.some(([v])=>v===saved[key]))prefs[key]=saved[key];
+  if(saved.diff===hiddenDiff[0]&&proUnlocked)prefs.diff=hiddenDiff[0];
   if(['ak47','m4a1','awm','mp5'].includes(saved.primary))prefs.primary=saved.primary;
   if(melees.includes(saved.melee))prefs.melee=saved.melee;
   if(Number.isFinite(saved.vol))prefs.vol=T.MathUtils.clamp(saved.vol,0,1);if(Number.isFinite(saved.fov))prefs.fov=T.MathUtils.clamp(saved.fov,65,100);
@@ -108,7 +112,9 @@ try{const saved=JSON.parse(localStorage.getItem('df-lobby')||'{}');
 const params=new URLSearchParams(location.search);
 
 const localMapInspect=params.get('inspect')==='1'&&['localhost','127.0.0.1','[::1]'].includes(location.hostname);
-const openMode=params.get('mode'),openMap=params.get('map');
+const openMode=params.get('mode'),openMap=params.get('map'),openDiff=params.get('diff');
+if(openDiff===hiddenDiff[0]){unlockPro();prefs.diff=hiddenDiff[0];}
+else if(groups.diff[1].some(([v])=>v===openDiff))prefs.diff=openDiff;
 if(Object.hasOwn(maps,openMap)&&openMap!=='breach')prefs.map=openMap;
 if(invited)prefs.mode='duel';
 else if(Object.hasOwn(matchRules,openMode))prefs.mode=openMode;
@@ -128,7 +134,8 @@ function summary(){
   const mapName=document.querySelector('.map-name');if(mapName)mapName.textContent=m.mapTitle;
   const radarLabel=document.querySelector('#radarBox span');if(radarLabel)radarLabel.textContent=m.radarLabel;
   $('statSize').innerHTML=sz+' <em>VS</em> '+sz;
-  $('statSize').nextElementSibling.textContent=duel?'单挑人数':'人机对抗';
+  const diffTag=prefs.diff===hiddenDiff[0]?' · 魔王':prefs.diff==='hell'?' · 地狱':'';
+  $('statSize').nextElementSibling.textContent=(duel?'单挑人数':'人机对抗')+diffTag;
   $('statGoal').textContent=roundGoal();
   $('statGoal').nextElementSibling.textContent=breach?'胜局目标':'目标击杀';
   $('statTime').textContent=clockText(matchDuration(prefs.mode,sz));
@@ -268,7 +275,48 @@ function crosshairStudio(){
     navigator.clipboard?.writeText(code).then(()=>notify('已复制无畏契约准星代码')).catch(()=>notify('代码：'+code));
   };
 }
-function setup(){showDialog('setup','MATCH SETUP','对局配置',selectors(prefs,['map','mode','team','size','breachSize','goal','sniperGoal','knifeGoal','breachGoal','diff','botPrimary','tod','quality'])+'<div class="actions"><button id="setupDone" class="primary">完成</button></div>');bindPrefs();$('setupDone').onclick=closePanel;}
+function mountHiddenDiff(group){
+  if(!group||group.querySelector('[data-value='+hiddenDiff[0]+']'))return;
+  const btn=document.createElement('button');
+  btn.dataset.pref='diff';btn.dataset.value=hiddenDiff[0];
+  btn.title='隐藏难度 · 职业哥级 AI';
+  btn.textContent=hiddenDiff[1];
+  btn.setAttribute('aria-pressed',String(prefs.diff===hiddenDiff[0]));
+  group.append(btn);
+  btn.onclick=()=>{
+    prefs.diff=hiddenDiff[0];
+    for(const peer of group.querySelectorAll('button'))peer.setAttribute('aria-pressed',String(peer===btn));
+    applyPref('diff');syncSetupLocks();
+  };
+}
+function setup(){
+  showDialog('setup','MATCH SETUP','对局配置',selectors(prefs,['map','mode','team','size','breachSize','goal','sniperGoal','knifeGoal','breachGoal','diff','botPrimary','tod','quality'])+'<div class="actions"><button id="setupDone" class="primary">完成</button></div>');
+  bindPrefs();
+  const diffGroup=panel.querySelector('[data-pref=diff]')?.closest('fieldset');
+  if(proUnlocked){
+    mountHiddenDiff(diffGroup);
+  }else{
+    const hellBtn=diffGroup?.querySelector('[data-value=hell]');
+    if(hellBtn){
+      let hellTaps=0,lastTap=0;
+      const baseClick=hellBtn.onclick;
+      hellBtn.onclick=()=>{
+        baseClick?.();
+        const now=performance.now();
+        hellTaps=(now-lastTap<2600)?hellTaps+1:1;
+        lastTap=now;
+        if(hellTaps===3)notify('地狱之上似乎还有东西在蠢动…');
+        else if(hellTaps>=5){
+          unlockPro();
+          mountHiddenDiff(diffGroup);
+          diffGroup.querySelector('[data-value='+hiddenDiff[0]+']')?.click();
+          notify('已唤醒隐藏难度：魔王（职业哥）');
+        }
+      };
+    }
+  }
+  $('setupDone').onclick=closePanel;
+}
 function controlRows(){
   if(coarse)return '<p class="panelNote">左侧摇杆移动，右侧拖动转向。暂停菜单可换装或查看战绩。</p>';
   return keybindRowsMarkup(binds)+'<p class="panelNote">点击右侧按钮后按下键盘按键或鼠标侧键（侧键 4 / 侧键 5）即可改键，按 Esc 取消。数字键 1–4 切换武器槽，滚轮快速切枪。</p>';
@@ -794,8 +842,11 @@ function hudEvent(type,data){
     const knife=data.mode==='knife';
     const accuracy=knife?'挥刀命中 '+data.hits+' / '+data.attempts+'（'+data.accuracy+'%）':data.headshots+' 爆头 · 命中率 '+data.accuracy+'%';
     const rounds=data.breach?'<ol class="breachHistory">'+data.breach.history.map(({number,attack,winner,reason})=>'<li class="'+(winner===0?'bWin':'rWin')+'"><b>R'+number+'</b><span>'+(winner===0?'蓝队':'红队')+'（'+sideName[+(attack===winner)]+'）</span><span>'+breachResults[reason]+'</span></li>').join('')+'</ol>':'';
-    showDialog('end',data.breach?(data.breach.size+'v'+data.breach.size+' 单点爆破 · 对局结算'):knife?'3v3 刀战 · 对局结算':data.mode==='duel'?'单挑 1v1 · 对局结算':data.mode==='sniper'?'狙击对决 · 对局结算':'MATCH RESULT',b===r?'双方平局':win?'我方胜利':'对方胜利','<div class="result"><span>'+b+'</span> · <b>'+r+'</b></div><div class="row">MVP <b>'+mvp.name+' · '+mvp.kills+' 击杀</b></div>'+rounds+'<p class="panelNote">你的战绩　'+data.kills+' 击杀 · '+data.deaths+' 阵亡 · '+accuracy+'</p>'+board(data)+'<div id="finalDeathReport"></div><div class="actions"><button id="again" class="primary">再来一局</button><button id="home" class="secondary">返回首页</button></div>');const finalReport=$('finalDeathReport');
+    const justUnlocked=!onlineMatch&&win&&prefs.diff==='hell'&&unlockPro();
+    const unlockBanner=justUnlocked?'<div class="proUnlock"><strong>隐藏难度已解锁：魔王（职业哥）</strong><span>你征服了地狱难度，现可在对局配置或下方直接挑战魔王 AI</span></div>':'';
+    showDialog('end',data.breach?(data.breach.size+'v'+data.breach.size+' 单点爆破 · 对局结算'):knife?'3v3 刀战 · 对局结算':data.mode==='duel'?'单挑 1v1 · 对局结算':data.mode==='sniper'?'狙击对决 · 对局结算':'MATCH RESULT',b===r?'双方平局':win?'我方胜利':'对方胜利','<div class="result"><span>'+b+'</span> · <b>'+r+'</b></div><div class="row">MVP <b>'+mvp.name+' · '+mvp.kills+' 击杀</b></div>'+unlockBanner+rounds+'<p class="panelNote">你的战绩　'+data.kills+' 击杀 · '+data.deaths+' 阵亡 · '+accuracy+'</p>'+board(data)+'<div id="finalDeathReport"></div><div class="actions"><button id="again" class="primary">再来一局</button>'+(justUnlocked?'<button id="tryPro" class="secondary proBtn">挑战魔王</button>':'')+'<button id="home" class="secondary">返回首页</button></div>');const finalReport=$('finalDeathReport');
     if(finalReport&&!data.alive)renderDeathReport(finalReport,data.deathReport);
+    if(justUnlocked)$('tryPro').onclick=()=>{prefs.diff=hiddenDiff[0];save();summary();start();};
     if(onlineMatch){$('again').textContent='返回好友房';$('again').onclick=duelRoom.lobby;}else $('again').onclick=start;$('home').onclick=toMenu;
   }
 }

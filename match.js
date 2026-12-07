@@ -1,6 +1,6 @@
 import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=9';
 import * as T from './three.module.js';
-import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=34';
+import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=35';
 import {karambitContactTime} from './karambit-motion.js?v=25';
 import {butterflyContactTime} from './butterfly-motion.js?v=25';
 import {bayonetContactTime} from './bayonet-timing.js?v=3';
@@ -1075,7 +1075,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       resolveBotStrike(b);
       if(state.phase!=='playing')return;
     }
-    const turnSpeed=5.2+(1-skill.response)*5.8;
+    const isPro=skill===skills.pro;
+    const isHell=skill===skills.hell||isPro;
+    const turnSpeed=(5.2+(1-skill.response)*5.8)*(isPro?1.15:1);
     // Soft separation so teammates do not clump or body-block the player.
     let sepX=0,sepZ=0;
     for(const u of units){
@@ -1117,10 +1119,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         toss(b,new T.Vector3(smokeGoal.x-b.x,2.6,smokeGoal.z-b.z).normalize());
       }
     }
-    const isHell=skill===skills.hell;
     if(b.enemy?.alive&&b.enemy.shield>0)b.think=Math.min(b.think,.06);
     if(b.think<=0){
-      b.think=skill.response*(isHell?.72:.75)+Math.random()*(isHell?.11:.18);
+      b.think=skill.response*(isPro?.64:isHell?.72:.75)+Math.random()*(isPro?.08:isHell?.11:.18);
       let bestFoe=null,bestScore=-Infinity;
       for(const e of enemies){
         const dx=e.x-b.x,dz=e.z-b.z,r=Math.hypot(dx,dz);
@@ -1226,7 +1227,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       if(settling){
         if(b.scopeTarget!==foe){b.scopeTarget=foe;b.scopeSince=clock;}
       }else b.scopeTarget=null;
-      const scopeWait=def.scopeSettle?(def.scopeSettle+skill.response*(sniperMode?.48:isHell?.78:.65)+(foeAirborne?.09:0)+(foeSpeed>2.5?.04:0)):0;
+      const scopeWait=def.scopeSettle?(def.scopeSettle+skill.response*(sniperMode?(isPro?.36:.48):isPro?.52:isHell?.78:.65)+(foeAirborne?(isPro?.06:.09):0)+(foeSpeed>2.5?(isPro?.02:.04):0)):0;
       const scopeReady=!settling||clock-b.scopeSince+1e-8>=scopeWait;
       const pref=botWeaponRange(w.id);
       const wantCrouch=(sniper&&range>13)||(range>16&&b.burst.count>=2&&skill.strafe<.65);
@@ -1240,9 +1241,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }else{
         // Counter-strafe to steady aim before AWM shots and (on high skill) rifle/Deagle bursts so strafing does not blow up moving spread.
         const steadySniper=sniper&&!reloading&&aligned&&(settling||b.shot<=.22)&&w.ammo>0;
-        const steadyRifle=!sniper&&w.id!=='mp5'&&!reloading&&aligned&&foe.shield<=0&&b.shot<=(isHell?.12:.06)&&w.ammo>0&&skill.strafe>=.60;
+        const steadyRifle=!sniper&&w.id!=='mp5'&&!reloading&&aligned&&foe.shield<=0&&b.shot<=(isPro?.15:isHell?.12:.06)&&w.ammo>0&&skill.strafe>=.60;
         const steadyAim=steadySniper||steadyRifle;
-        if(clock>=b.strafeAt){b.strafeDir*=-1;b.strafeAt=clock+(isHell?.45:.55)+Math.random()*(isHell?.68:.95);}
+        if(clock>=b.strafeAt){b.strafeDir*=-1;b.strafeAt=clock+(isPro?.36:isHell?.45:.55)+Math.random()*(isPro?.52:isHell?.68:.95);}
         const strafeSpd=steadyAim?0:skill.strafe*1.75*(b.crouch?.45:1)*(b.tag>0?.55:1);
         let mx=Math.cos(b.yaw)*b.strafeDir*strafeSpd,mz=-Math.sin(b.yaw)*b.strafeDir*strafeSpd;
         const fwdX=-Math.sin(b.yaw),fwdZ=-Math.cos(b.yaw);
@@ -1267,26 +1268,26 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       if(!reloading&&aligned&&clock>=b.fireAt&&scopeReady&&b.shot<=0&&foe.shield<=0&&!friendlyInLine(b,foe.x,foe.z,range,1.35,.28)){
         if(w.ammo>0){
           const shotIdx=b.fireShots||0;
-          const airPenalty=foeAirborne?(sniper?.36:.24):0;
-          const moveErr=foeSpeed*(sniper?.0026:.0016);
-          const flinchErr=(b.flinch||0)*.038;
+          const airPenalty=foeAirborne?(sniper?(isPro?.26:.36):(isPro?.18:.24)):0;
+          const moveErr=foeSpeed*(sniper?(isPro?.0018:.0026):(isPro?.0011:.0016));
+          const flinchErr=(b.flinch||0)*(isPro?.022:.038);
           const airLagY=foeAirborne&&foe===p?-jumpVel*.06:0;
           // Opening shots dial in onto torso before escalating headshot pressure; strafing and hit-flinch disrupt head lock.
-          const shotRamp=shotIdx===0?.34:shotIdx===1?.72:1;
-          const moveHeadScale=(foeAirborne?.45:1)/(1+foeSpeed*.09);
-          const flinchHeadScale=b.flinch>0?Math.max(.28,1-b.flinch*2.0):1;
+          const shotRamp=isPro?(shotIdx===0?.62:shotIdx===1?.90:1):(shotIdx===0?.34:shotIdx===1?.72:1);
+          const moveHeadScale=(foeAirborne?(isPro?.55:.45):1)/(1+foeSpeed*(isPro?.06:.09));
+          const flinchHeadScale=b.flinch>0?Math.max(isPro?.45:.28,1-b.flinch*(isPro?1.4:2.0)):1;
           const aimHead=Math.random()<skill.head*shotRamp*moveHeadScale*flinchHeadScale;
           const targetY=foe.y+airLagY+(foe.crouch?(aimHead?1.06:.72):(aimHead?1.63:(sniper?1.24:1.15)));
           const aimPitch=Math.atan2(targetY-b.y-eyeHeight(b),Math.hypot(foe.x-b.x,foe.z-b.z));
-          const sniperScale=sniper?.64:1;
-          const firstShotScale=shotIdx===0?1.16:1;
-          const distScale=isHell?(.68+Math.min(range,36)/52):(.72+Math.min(range,36)/44);
+          const sniperScale=sniper?(isPro?.56:.64):1;
+          const firstShotScale=shotIdx===0?(isPro?1.05:1.16):1;
+          const distScale=isPro?(.64+Math.min(range,36)/58):isHell?(.68+Math.min(range,36)/52):(.72+Math.min(range,36)/44);
           const errRad=(skill.miss*(b.crouch?.78:1)*.052*sniperScale*firstShotScale+airPenalty*.045+moveErr+flinchErr)*distScale;
           const aimErrX=(Math.random()-.5)*2*errRad,aimErrY=(Math.random()-.5)*1.7*errRad;
           const botMoveSpeed=b.walking?Math.min(moveSpd,skill.strafe*1.6):0;
           const spread=firingCone(def,b.burst,{speed:botMoveSpeed,grounded:!b.fall,crouch:b.crouch,scoped:!!def.scopeSettle,ads:w.id!=='mp5'});
           const offset=spreadOffset(spread);
-          const recoilPitch=b.burst.pitch*(aimHead?1:.72);
+          const recoilPitch=b.burst.pitch*(aimHead?1:(isPro?.80:.72));
           rot.set(aimPitch+recoilPitch+offset.y+aimErrY,b.yaw+b.burst.yaw+offset.x+aimErrX,0,'YXZ');
           dir.set(0,0,-1).applyEuler(rot);w.ammo--;shot(b,dir,w.id);recordShot(b.burst,def,clock,w.id!=='mp5',b.crouch);
           b.fireShots=shotIdx+1;
@@ -1294,9 +1295,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           const autoGun=['ak47','m4a1','mp5'].includes(w.id);
           if(autoGun&&b.burstLeft<=0){
             b.burstLeft=isHell?(3+Math.floor(Math.random()*2)):(3+Math.floor(Math.random()*3));
-            b.shot=def.interval+(isHell?.13:.16)+skill.response*(isHell?.30:.38);
+            b.shot=def.interval+(isPro?.09:isHell?.13:.16)+skill.response*(isPro?.24:isHell?.30:.38);
           }else{
-            b.shot=def.interval+skill.response*(autoGun?(isHell?.09:.14):(isHell?.20:.26))*(.5+Math.random()*(isHell?.65:.7));
+            b.shot=def.interval+skill.response*(autoGun?(isPro?.06:isHell?.09:.14):(isPro?.14:isHell?.20:.26))*(.5+Math.random()*(isHell?.65:.7));
           }
         }else if(b.slot===0&&range<13.5&&b.inventory[1].ammo>0){
           // Quick switch to Desert Eagle in close-quarters when primary runs dry!

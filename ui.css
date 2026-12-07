@@ -181,4 +181,10 @@ button[data-pref=butterflyFinish][data-value=violet-tide]::before{background:lin
 .breachHistory li.bWin{border-color:#66c6eb55;background:#66c6eb14}
 .breachHistory li.rWin{border-color:#f0745d55;background:#f0745d14}
 .breachHistory b{font-family:Consolas,monospace;color:#f4ca74}
+button[data-pref=diff][data-value=pro],button[data-cfg-diff=pro]{color:#ff9384;border-color:#c94d3c88;background:linear-gradient(180deg,#2c1619,#1c1013)}
+button[data-pref=diff][data-value=pro][aria-pressed=true],button[data-cfg-diff=pro][aria-pressed=true]{color:#ffe19c;border-color:#ff5b46;background:linear-gradient(180deg,#521b18,#2d1110);box-shadow:0 0 12px rgba(255,86,64,.35)}
+.proUnlock{margin:10px 0;padding:10px 12px;border-radius:3px;border:1px solid #ff634f77;border-left:3px solid #ff5b46;background:linear-gradient(90deg,rgba(92,24,20,.62),rgba(24,16,18,.82));display:flex;flex-direction:column;gap:3px}
+.proUnlock strong{color:#ffd882;font-size:14px;letter-spacing:.03em}
+.proUnlock span{color:#f0c2ba;font-size:12px}
+.proBtn{color:#ffd882!important;border-color:#ff5b46!important;background:linear-gradient(180deg,#521b18,#2d1110)!important}
 @media(max-width:600px){#breachHud{top:65px;gap:8px;padding:5px 10px;max-width:86%;font-size:11px}#breachBanner{top:106px;padding:9px 18px}#breachBanner strong{font-size:19px}#scoreBoard{gap:9px}#scoreBoard:has(+ #breachHud:not([hidden])) label{font-size:10px}}

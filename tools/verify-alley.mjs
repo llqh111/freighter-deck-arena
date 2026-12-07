@@ -158,6 +158,24 @@ const BRIDGE_Y = world.ai.bridgeY;
       const peakFlinch = bot.flinch;
       for (let t = 0; t < 25; t++) tick();
       assert(bot.flinch < peakFlinch, 'Bot aim flinch must decay over time');
+
+      // Hidden pro (Demon Lord) difficulty: sharper opening pressure than hell while still obeying first-shot reaction
+      seed = 2026;
+      let proHeads = 0, proHits = 0;
+      for (let i = 0; i < trials; i++) {
+        const strafer = arrange('pro');
+        Object.assign(bot, {yaw: Math.PI + .22, walking: true});
+        Object.assign(strafer, {x: .3, z: 7.2, vx: -4.8, vz: 0});
+        match.input('left', true);
+        const s = firstShot();
+        match.input('left', false);
+        assert(s.elapsed >= .08, `pro: fresh contact must still respect reaction window (got ${s.elapsed})`);
+        const taken = strafer.damageTaken?.get(bot);
+        if (taken?.hits > 0) proHits++;
+        if (taken?.parts?.head?.hits > 0) proHeads++;
+      }
+      assert(proHits >= firstHits && proHeads > firstHeads,
+        `Hidden pro tier should apply stronger opening pressure than hell (pro=${proHits}/${proHeads} vs hell=${firstHits}/${firstHeads})`);
       Math.random = () => .05;
     }
 
