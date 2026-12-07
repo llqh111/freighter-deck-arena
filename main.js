@@ -1063,8 +1063,7 @@ function render(time){
 }
 async function prewarm(){
   const warmup=match.warmup();
-  const savedVis=[];
-  view.scene.traverse(o=>{savedVis.push([o,o.visible]);o.visible=true;});
+  // The renderer also compiles hidden meshes. Leave async skin visibility to the view model.
   let deferredCleanup=false;
   try{
     if(renderer.compileAsync&&renderer.extensions.has('KHR_parallel_shader_compile')){
@@ -1083,7 +1082,6 @@ async function prewarm(){
     }
   }catch{}
   finally{
-    for(const [o,v] of savedVis)o.visible=v;
     if(!deferredCleanup)warmup.dispose();
   }
 }
