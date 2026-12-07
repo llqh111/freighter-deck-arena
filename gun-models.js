@@ -1,4 +1,5 @@
 import * as T from './three.module.js';
+import {AK_PRISM_FINISH, createRifleFinish, M4_CHAMPIONS_FINISH, M4_GHOST_FINISH} from './rifle-finishes.js';
 
 const GUN_URLS = {
   ak47: new URL('./assets/guns/ak47.glb', import.meta.url).href,
@@ -245,6 +246,343 @@ function buildGaiaAkCrystals(bodyGroup, magGroup) {
   bodyGroup.add(bodyCrystals);
   magGroup.add(magCrystals);
   return {bodyCrystals, magCrystals};
+}
+
+// Forsaken Gold (弃王遗恨 · 鎏金) ivory-pearl & obsidian-slate armor with royal gold filigree texture
+function makeForsakenAwmTexture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  // Clean ivory-pearl & warm obsidian gradient base
+  const bg = ctx.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, '#f4efe6');
+  bg.addColorStop(0.45, '#e8e0d2');
+  bg.addColorStop(0.55, '#2b2a2e');
+  bg.addColorStop(1, '#1e1d22');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Crisp royal gold filigree & geometric trim bands
+  ctx.strokeStyle = 'rgba(218, 174, 72, 0.85)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 6; i++) {
+    const y = 22 + i * 40;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size * 0.38, y);
+    ctx.lineTo(size * 0.5, y + 10);
+    ctx.lineTo(size, y + 10);
+    ctx.stroke();
+  }
+  // Radiant amber-gold energy veins
+  ctx.strokeStyle = 'rgba(255, 206, 86, 0.55)';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 10; i++) {
+    const y0 = 10 + i * 24;
+    ctx.beginPath();
+    ctx.moveTo(0, y0);
+    ctx.bezierCurveTo(64, y0 + 10, 160, y0 - 12, size, y0 + 4);
+    ctx.stroke();
+  }
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Sculpted glowing golden-amber faceted crystal accents for Forsaken Gold AWM
+function buildForsakenAwmCrystals(bodyGroup, magGroup) {
+  const goldMat = new T.MeshStandardMaterial({
+    color: 0xffc43d,
+    emissive: 0xd98a12,
+    emissiveIntensity: 0.72,
+    roughness: 0.14,
+    metalness: 0.45
+  });
+  goldMat.envMapIntensity = 1.65;
+  const goldCoreMat = new T.MeshBasicMaterial({color: 0xffe48a, toneMapped: false});
+
+  const bodyCrystals = new T.Group();
+  const magCrystals = new T.Group();
+  const shardGeo = new T.OctahedronGeometry(1, 0);
+
+  function addShard(parent, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, bright = false) {
+    const m = new T.Mesh(shardGeo, bright ? goldCoreMat : goldMat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.set(rx, ry, rz);
+    parent.add(m);
+  }
+
+  // Receiver side golden-amber crystal cores & barrel shroud ridges (kept cleanly below scope sightline)
+  for (const side of [-1, 1]) {
+    addShard(bodyCrystals, side * 0.025, 0.012, -0.02, 0.007, 0.014, 0.052, 0.10, 0, side * 0.20);
+    addShard(bodyCrystals, side * 0.026, 0.016, -0.11, 0.006, 0.011, 0.038, -0.14, 0, side * 0.16, true);
+    addShard(bodyCrystals, side * 0.022, 0.018, -0.26, 0.006, 0.011, 0.044, 0.12, 0, side * 0.22);
+    addShard(bodyCrystals, side * 0.018, 0.020, -0.42, 0.005, 0.009, 0.036, -0.08, 0, side * 0.15);
+  }
+  // Golden crystal core embedded in the sniper magazine
+  for (const side of [-1, 1]) {
+    addShard(magCrystals, side * 0.014, -0.068, -0.055, 0.005, 0.028, 0.016, 0.18, 0, side * 0.12);
+    addShard(magCrystals, side * 0.015, -0.098, -0.060, 0.004, 0.018, 0.012, 0.24, 0, side * 0.10, true);
+  }
+
+  bodyGroup.add(bodyCrystals);
+  magGroup.add(magCrystals);
+  return {bodyCrystals, magCrystals};
+}
+
+// Reaver (掠夺印象) gothic obsidian-slate + spectral soul-violet runic veins texture
+function makeReaverAwmTexture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, '#2a2438');
+  bg.addColorStop(0.5, '#191624');
+  bg.addColorStop(1, '#100e18');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Gothic silver-gunmetal edge bevels
+  ctx.strokeStyle = 'rgba(168, 158, 194, 0.45)';
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 6; i++) {
+    const y = 24 + i * 40;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size * 0.4, y - 6);
+    ctx.lineTo(size * 0.55, y + 8);
+    ctx.lineTo(size, y + 4);
+    ctx.stroke();
+  }
+  // Soul-violet runic energy veins
+  ctx.strokeStyle = 'rgba(176, 82, 255, 0.78)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 10; i++) {
+    const y0 = 12 + i * 24;
+    ctx.beginPath();
+    ctx.moveTo(0, y0);
+    ctx.bezierCurveTo(72, y0 - 12, 168, y0 + 14, size, y0 - 2);
+    ctx.stroke();
+  }
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Sculpted glowing soul-violet crystal shards for Reaver AWM
+function buildReaverAwmCrystals(bodyGroup, magGroup) {
+  const violetMat = new T.MeshStandardMaterial({
+    color: 0xa64dff,
+    emissive: 0x7b1fa2,
+    emissiveIntensity: 0.85,
+    roughness: 0.14,
+    metalness: 0.30
+  });
+  violetMat.envMapIntensity = 1.55;
+  const violetCoreMat = new T.MeshBasicMaterial({color: 0xe2b3ff, toneMapped: false});
+
+  const bodyCrystals = new T.Group();
+  const magCrystals = new T.Group();
+  const shardGeo = new T.OctahedronGeometry(1, 0);
+
+  function addShard(parent, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, bright = false) {
+    const m = new T.Mesh(shardGeo, bright ? violetCoreMat : violetMat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.set(rx, ry, rz);
+    parent.add(m);
+  }
+
+  for (const side of [-1, 1]) {
+    addShard(bodyCrystals, side * 0.025, 0.012, -0.02, 0.007, 0.014, 0.052, 0.10, 0, side * 0.20);
+    addShard(bodyCrystals, side * 0.026, 0.016, -0.11, 0.006, 0.011, 0.038, -0.14, 0, side * 0.16, true);
+    addShard(bodyCrystals, side * 0.022, 0.018, -0.26, 0.006, 0.011, 0.044, 0.12, 0, side * 0.22);
+    addShard(bodyCrystals, side * 0.018, 0.020, -0.42, 0.005, 0.009, 0.036, -0.08, 0, side * 0.15);
+  }
+  for (const side of [-1, 1]) {
+    addShard(magCrystals, side * 0.014, -0.068, -0.055, 0.005, 0.028, 0.016, 0.18, 0, side * 0.12);
+    addShard(magCrystals, side * 0.015, -0.098, -0.060, 0.004, 0.018, 0.012, 0.24, 0, side * 0.10, true);
+  }
+
+  bodyGroup.add(bodyCrystals);
+  magGroup.add(magCrystals);
+  return {bodyCrystals, magCrystals};
+}
+
+// Ion (离子武器) futuristic matte ceramic white + dark titanium + cyan energy strip texture
+function makeIonDeagleTexture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  // Sleek ceramic pearl-white & dark titanium split
+  const bg = ctx.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, '#f7f9fc');
+  bg.addColorStop(0.55, '#e8eef5');
+  bg.addColorStop(0.58, '#282d36');
+  bg.addColorStop(1, '#1b1f26');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Clean futuristic panel seams
+  ctx.strokeStyle = 'rgba(130, 148, 172, 0.45)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 6; i++) {
+    const y = 26 + i * 38;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size * 0.42, y);
+    ctx.lineTo(size * 0.52, y + 8);
+    ctx.lineTo(size, y + 8);
+    ctx.stroke();
+  }
+  // Crisp cyan-blue plasma conduit lines
+  ctx.strokeStyle = 'rgba(0, 224, 255, 0.85)';
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 4; i++) {
+    const y = 44 + i * 52;
+    ctx.beginPath();
+    ctx.moveTo(12, y);
+    ctx.lineTo(size - 12, y);
+    ctx.stroke();
+  }
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Glowing cyan plasma core & slide energy vents for Ion Deagle
+function buildIonDeagleCore(bodyGroup, actionGroup) {
+  const shellMat = new T.MeshStandardMaterial({
+    color: 0x00d8ff,
+    emissive: 0x00a8e8,
+    emissiveIntensity: 0.95,
+    roughness: 0.12,
+    metalness: 0.25
+  });
+  const coreMat = new T.MeshBasicMaterial({color: 0x8cf6ff, toneMapped: false});
+
+  const bodyCore = new T.Group();
+  const slideCore = new T.Group();
+  const stripGeo = new T.BoxGeometry(1, 1, 1);
+  const orbGeo = new T.OctahedronGeometry(1, 1);
+
+  // Exposed glowing Ion energy core orb inside the frame cutout
+  const orb = new T.Mesh(orbGeo, coreMat);
+  orb.position.set(0, 0.030, -0.055);
+  orb.scale.set(0.013, 0.013, 0.013);
+  bodyCore.add(orb);
+
+  // Sleek cyan plasma side rails on the slide
+  for (const side of [-1, 1]) {
+    const rail = new T.Mesh(stripGeo, shellMat);
+    rail.position.set(side * 0.017, 0.050, -0.075);
+    rail.scale.set(0.0028, 0.0045, 0.145);
+    slideCore.add(rail);
+
+    const glow = new T.Mesh(stripGeo, coreMat);
+    glow.position.set(side * 0.0175, 0.050, -0.075);
+    glow.scale.set(0.0014, 0.0022, 0.125);
+    slideCore.add(glow);
+  }
+
+  bodyGroup.add(bodyCore);
+  actionGroup.add(slideCore);
+  return {bodyCore, slideCore};
+}
+
+// Singularity (奇点) void-obsidian geometric armor + magenta-violet plasma seams texture
+function makeSingularityDeagleTexture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, '#221b30');
+  bg.addColorStop(0.5, '#13101c');
+  bg.addColorStop(1, '#09070f');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Angular void-plate facet seams
+  ctx.strokeStyle = 'rgba(138, 114, 178, 0.42)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 6; i++) {
+    const y = 24 + i * 38;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size * 0.38, y + 10);
+    ctx.lineTo(size * 0.56, y - 6);
+    ctx.lineTo(size, y + 6);
+    ctx.stroke();
+  }
+  // Sharp magenta-violet singularity plasma fissures
+  ctx.strokeStyle = 'rgba(242, 72, 255, 0.85)';
+  ctx.lineWidth = 2.0;
+  for (let i = 0; i < 4; i++) {
+    const y = 42 + i * 52;
+    ctx.beginPath();
+    ctx.moveTo(10, y);
+    ctx.lineTo(size * 0.5, y - 8);
+    ctx.lineTo(size - 10, y + 4);
+    ctx.stroke();
+  }
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Suspended dark-matter singularity orb & magenta-violet slide vents for Singularity Deagle
+function buildSingularityDeagleCore(bodyGroup, actionGroup) {
+  const voidMat = new T.MeshStandardMaterial({
+    color: 0xc83dff,
+    emissive: 0x9414e8,
+    emissiveIntensity: 0.95,
+    roughness: 0.14,
+    metalness: 0.35
+  });
+  const coreMat = new T.MeshBasicMaterial({color: 0xffa6ff, toneMapped: false});
+
+  const bodyCore = new T.Group();
+  const slideCore = new T.Group();
+  const stripGeo = new T.BoxGeometry(1, 1, 1);
+  const orbGeo = new T.OctahedronGeometry(1, 0);
+
+  const orb = new T.Mesh(orbGeo, coreMat);
+  orb.position.set(0, 0.030, -0.055);
+  orb.scale.set(0.012, 0.012, 0.012);
+  bodyCore.add(orb);
+
+  for (const side of [-1, 1]) {
+    const rail = new T.Mesh(stripGeo, voidMat);
+    rail.position.set(side * 0.017, 0.050, -0.075);
+    rail.scale.set(0.0028, 0.0042, 0.145);
+    slideCore.add(rail);
+
+    const glow = new T.Mesh(stripGeo, coreMat);
+    glow.position.set(side * 0.0175, 0.050, -0.075);
+    glow.scale.set(0.0014, 0.0020, 0.120);
+    slideCore.add(glow);
+  }
+
+  bodyGroup.add(bodyCore);
+  actionGroup.add(slideCore);
+  return {bodyCore, slideCore};
 }
 
 function makeMountMatrix(spec) {
@@ -499,7 +837,21 @@ export function buildGlbGuns(parts) {
   const guns = {};
   const promises = [];
   let akFinish = 'gaia';
+  let m4Finish = M4_CHAMPIONS_FINISH;
+  let awmFinish = 'reaver';
+  let deagleFinish = 'singularity';
   let akDefaultMat = null, akGaiaMat = null, akMeshes = [], akCrystals = null;
+  let awmDefaultMat = null, awmForsakenMat = null, awmReaverMat = null, awmMeshes = [], awmCrystals = null, awmReaverCrystals = null;
+  let deagleDefaultMat = null, deagleIonMat = null, deagleSingularityMat = null, deagleMeshes = [], deagleCore = null, deagleSingularityCore = null;
+  let applyPrism, applyGhost, applyChampions;
+
+  function applyM4Finish() {
+    if (m4Finish === M4_CHAMPIONS_FINISH) {
+      applyChampions?.(m4Finish);
+      return;
+    }
+    applyGhost?.(m4Finish);
+  }
 
   function applyAkFinish() {
     const isGaia = akFinish === 'gaia';
@@ -507,9 +859,47 @@ export function buildGlbGuns(parts) {
       akCrystals.bodyCrystals.visible = isGaia;
       akCrystals.magCrystals.visible = isGaia;
     }
+    if (akFinish === AK_PRISM_FINISH) {
+      applyPrism?.(akFinish);
+      return;
+    }
     const mat = isGaia ? akGaiaMat : akDefaultMat;
     if (mat) {
       for (const m of akMeshes) m.material = mat;
+    }
+  }
+
+  function applyAwmFinish() {
+    const isForsaken = awmFinish === 'forsaken';
+    const isReaver = awmFinish === 'reaver';
+    if (awmCrystals) {
+      awmCrystals.bodyCrystals.visible = isForsaken;
+      awmCrystals.magCrystals.visible = isForsaken;
+    }
+    if (awmReaverCrystals) {
+      awmReaverCrystals.bodyCrystals.visible = isReaver;
+      awmReaverCrystals.magCrystals.visible = isReaver;
+    }
+    const mat = isReaver ? awmReaverMat : isForsaken ? awmForsakenMat : awmDefaultMat;
+    if (mat) {
+      for (const m of awmMeshes) m.material = mat;
+    }
+  }
+
+  function applyDeagleFinish() {
+    const isIon = deagleFinish === 'ion';
+    const isSingularity = deagleFinish === 'singularity';
+    if (deagleCore) {
+      deagleCore.bodyCore.visible = isIon;
+      deagleCore.slideCore.visible = isIon;
+    }
+    if (deagleSingularityCore) {
+      deagleSingularityCore.bodyCore.visible = isSingularity;
+      deagleSingularityCore.slideCore.visible = isSingularity;
+    }
+    const mat = isSingularity ? deagleSingularityMat : isIon ? deagleIonMat : deagleDefaultMat;
+    if (mat) {
+      for (const m of deagleMeshes) m.material = mat;
     }
   }
 
@@ -556,6 +946,14 @@ export function buildGlbGuns(parts) {
     if (id === 'ak47') {
       akCrystals = buildGaiaAkCrystals(body, mag);
     }
+    if (id === 'awm') {
+      awmCrystals = buildForsakenAwmCrystals(body, mag);
+      awmReaverCrystals = buildReaverAwmCrystals(body, mag);
+    }
+    if (id === 'deagle') {
+      deagleCore = buildIonDeagleCore(body, action);
+      deagleSingularityCore = buildSingularityDeagleCore(body, action);
+    }
 
     const entry = {
       id, root, body, mag, action,
@@ -593,7 +991,51 @@ export function buildGlbGuns(parts) {
           side: T.FrontSide
         });
         akGaiaMat.envMapIntensity = 0.92;
+        applyPrism = createRifleFinish(buckets, AK_PRISM_FINISH);
         applyAkFinish();
+      }
+      if (id === 'm4a1') {
+        applyGhost = createRifleFinish(buckets, M4_GHOST_FINISH);
+        applyChampions = createRifleFinish(buckets, M4_CHAMPIONS_FINISH);
+        applyM4Finish();
+      }
+      if (id === 'awm') {
+        awmMeshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.boltHandle, ...buckets.trigger];
+        awmDefaultMat = awmMeshes[0]?.material || null;
+        awmForsakenMat = new T.MeshStandardMaterial({
+          map: makeForsakenAwmTexture(),
+          roughness: 0.34,
+          metalness: 0.38,
+          side: T.FrontSide
+        });
+        awmForsakenMat.envMapIntensity = 1.18;
+        awmReaverMat = new T.MeshStandardMaterial({
+          map: makeReaverAwmTexture(),
+          roughness: 0.36,
+          metalness: 0.44,
+          side: T.FrontSide
+        });
+        awmReaverMat.envMapIntensity = 1.15;
+        applyAwmFinish();
+      }
+      if (id === 'deagle') {
+        deagleMeshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.hammer, ...buckets.trigger];
+        deagleDefaultMat = deagleMeshes[0]?.material || null;
+        deagleIonMat = new T.MeshStandardMaterial({
+          map: makeIonDeagleTexture(),
+          roughness: 0.24,
+          metalness: 0.42,
+          side: T.FrontSide
+        });
+        deagleIonMat.envMapIntensity = 1.25;
+        deagleSingularityMat = new T.MeshStandardMaterial({
+          map: makeSingularityDeagleTexture(),
+          roughness: 0.28,
+          metalness: 0.48,
+          side: T.FrontSide
+        });
+        deagleSingularityMat.envMapIntensity = 1.22;
+        applyDeagleFinish();
       }
     }).catch(err => {
       console.error(`[gun-models] Failed to load ${id}:`, err);
@@ -605,8 +1047,20 @@ export function buildGlbGuns(parts) {
     guns,
     ready: Promise.all(promises),
     setAkFinish(value) {
-      akFinish = value === 'default' ? 'default' : 'gaia';
+      akFinish = value;
       applyAkFinish();
+    },
+    setM4Finish(value) {
+      m4Finish = value;
+      applyM4Finish();
+    },
+    setAwmFinish(value) {
+      awmFinish = value;
+      applyAwmFinish();
+    },
+    setDeagleFinish(value) {
+      deagleFinish = value;
+      applyDeagleFinish();
     }
   };
 }

@@ -53,6 +53,15 @@ const inlineTypes = {
   './assets/guns/sfx/gaia/gaia_kill_3.mp3': 'audio/mpeg',
   './assets/guns/sfx/gaia/gaia_kill_4.mp3': 'audio/mpeg',
   './assets/guns/sfx/gaia/gaia_kill_5.mp3': 'audio/mpeg',
+  ...Object.fromEntries(['prime', 'oni', 'forsaken', 'ion', 'champions2024', 'reaver', 'singularity'].flatMap(skin => [
+    [`./assets/guns/sfx/${skin}/${skin}_shot.wav`, 'audio/wav'],
+    [`./assets/guns/sfx/${skin}/${skin}_equip.wav`, 'audio/wav'],
+    [`./assets/guns/sfx/${skin}/${skin}_mag_out.wav`, 'audio/wav'],
+    [`./assets/guns/sfx/${skin}/${skin}_mag_in.wav`, 'audio/wav'],
+    [`./assets/guns/sfx/${skin}/${skin}_rack_pull.wav`, 'audio/wav'],
+    [`./assets/guns/sfx/${skin}/${skin}_rack_rel.wav`, 'audio/wav'],
+    ...[1, 2, 3, 4, 5].map(i => [`./assets/guns/sfx/${skin}/${skin}_kill_${i}.mp3`, 'audio/mpeg'])
+  ])),
   './assets/footsteps/deck_1.wav': 'audio/wav',
   './assets/footsteps/deck_2.wav': 'audio/wav',
   './assets/footsteps/deck_3.wav': 'audio/wav',

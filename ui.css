@@ -57,6 +57,9 @@
 .meleeGrid+.choice{margin-top:12px}
 button[data-pref=butterflyFinish]::before{content:"";display:inline-block;width:16px;height:9px;margin-right:7px;vertical-align:1px;border:1px solid #ffffff44;background:linear-gradient(125deg,#29323b 20%,#aab9c2 72%,#424955)}
 button[data-pref=butterflyFinish][data-value=violet-tide]::before{background:linear-gradient(125deg,#23192e 18%,#8d5bb6 69%,#3a294d)}
+button[data-pref=kunaiFinish]::before{content:"";display:inline-block;width:16px;height:9px;margin-right:7px;vertical-align:1px;border:1px solid #ffffff44;background:linear-gradient(125deg,#4b247a 16%,#eae7f2 54%,#e5b954 88%)}
+button[data-pref=kunaiFinish][data-value=jade]::before{background:linear-gradient(125deg,#10423b 18%,#5ef5cb 66%,#d9b563)}
+button[data-pref=kunaiFinish][data-value=crimson]::before{background:linear-gradient(125deg,#1d1418 18%,#ff495c 66%,#c94246)}
 @media(max-width:600px){.meleeGrid{grid-template-columns:1fr}}
 /* Crosshair Studio */
 .xhStudio{display:grid;gap:10px}
@@ -88,6 +91,12 @@ button[data-pref=butterflyFinish][data-value=violet-tide]::before{background:lin
 #callout.multi #killBadge{filter:drop-shadow(0 0 16px rgba(255,78,48,.88)) drop-shadow(0 4px 10px rgba(0,0,0,.8))}
 #callout.first #killBadge{filter:drop-shadow(0 0 14px rgba(102,224,255,.85)) drop-shadow(0 4px 10px rgba(0,0,0,.8))}
 #callout.knife #killBadge{filter:drop-shadow(0 0 14px rgba(136,255,220,.82)) drop-shadow(0 4px 10px rgba(0,0,0,.8))}
+#killBadge canvas{width:96px;height:66px}
+#callout[data-finish="night-warden"]{--finish-light:#ffc184;--finish-panel:#24233c}
+#callout[data-finish="daybreak-prism"]{--finish-light:#86f5dd;--finish-panel:#12323a}
+#callout[data-finish]{border-top-color:var(--finish-light);background:linear-gradient(180deg,var(--finish-panel),#101820ec);box-shadow:0 8px 26px #0009}
+#callout[data-finish] #killTitle{color:var(--finish-light);text-shadow:0 0 12px var(--finish-panel)}
+#callout[data-finish] #killBadge{filter:drop-shadow(0 3px 8px var(--finish-light)) drop-shadow(0 4px 10px #000a)}
 
 .weaponCard.locked{opacity:.72;border-style:dashed;cursor:default;grid-template-columns:1fr}
 .weaponCard.locked svg{grid-column:auto;width:64px;height:34px;color:var(--gold)}

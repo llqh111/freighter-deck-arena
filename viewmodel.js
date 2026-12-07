@@ -1,11 +1,14 @@
 import {buildArmory} from './armory-models.js?v=49';
-import {buildGlbGuns} from './gun-models.js?v=9';
-import {createGunMotion} from './gun-motion.js?v=3';
-import {isMelee} from './arsenal.js?v=35';
+import {buildGlbGuns} from './gun-models.js?v=14';
+import {createGunMotion} from './gun-motion.js?v=4';
+import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
+import {isMelee} from './arsenal.js?v=36';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=25';
 import {createButterflyMotion} from './butterfly-motion.js?v=25';
 import {buildBayonet} from './bayonet-model.js?v=8';
-import {createBayonetMotion} from './bayonet-motion.js?v=11';
+import {createBayonetMotion} from './bayonet-motion.js?v=12';
+import {buildKunai} from './kunai-model.js?v=2';
+import {kunaiMotionProfile} from './kunai-motion.js?v=2';
 import {buildClassicBlades} from './classic-blades.js?v=2';
 import {classicMotionProfiles} from './classic-blade-motion.js?v=2';
 import * as T from './three.module.js';
@@ -277,11 +280,12 @@ export function createViewModel(playMotionSound = () => {}) {
   const glbGuns=buildGlbGuns(parts);
   Object.assign(arsenal,glbGuns.guns);
   for (const entry of Object.values(arsenal)){rig.add(entry.root);entry.root.visible=false;}
-  const fixedBlades=Object.entries({m9:buildBayonet(parts),...buildClassicBlades(parts)}).map(([weapon,model])=>{
+  const fixedBlades=Object.entries({m9:buildBayonet(parts),kunai:buildKunai(parts),...buildClassicBlades(parts)}).map(([weapon,model])=>{
     model.root.visible=false;
     scene.add(model.root);
     const classic=classicMotionProfiles[weapon];
-    const motion=createBayonetMotion((cue,volume)=>playMotionSound({kind:cue,weapon,volume,pan:.12}),classic);
+    const profile=weapon==='kunai'?kunaiMotionProfile:classic;
+    const motion=createBayonetMotion((cue,volume)=>playMotionSound({kind:cue,weapon,volume,pan:.12}),profile);
     const entry={root:model.root,mag:new T.Group(),hand:new T.Group(),hipX:.22,hipY:-.20,hipZ:-.60,sight:.11,
       model,motion,classic,crouch:0,guard:0};
     arsenal[weapon]=entry;
@@ -296,6 +300,7 @@ export function createViewModel(playMotionSound = () => {}) {
     deagle:{z:1.38,p:3.35,r:1.05,kZ:190,cZ:15.5,kP:152,cP:14.0,kR:168,cR:14.5,cam:1.12}
   };
   let id='m4a1', current=arsenal[id];current.root.visible=true;
+  let akFinish='gaia',m4Finish=M4_CHAMPIONS_FINISH,awmFinish='reaver',deagleFinish='singularity';
   let phase=0,recoil=0,spark=0,aim=0,walk=0,sprintBlend=0,gunCrouch=0,loading=-1,reloadSignal=false;
   let reloadMagOutFired=false,reloadSeatFired=false,reloadRackPullFired=false,reloadRackRelFired=false;
   let kickZ=0,kickVZ=0,kickP=0,kickVP=0,kickR=0,kickVR=0;
@@ -383,6 +388,10 @@ export function createViewModel(playMotionSound = () => {}) {
     camKickPitch+=sp.cam*.0055*adsDamp;
     camKickRoll+=(Math.random()-.5)*sp.cam*.0075*adsDamp;
     spark=.045;flash.visible=true;
+    const ghost=id==='m4a1'&&m4Finish===M4_GHOST_FINISH;
+    const prism=id==='ak47'&&akFinish===AK_PRISM_FINISH;
+    flare.color.setHex(prism?0x65f5e3:ghost?0xff9e50:0xffd27a);
+    core.color.setHex(prism?0xd5fff6:ghost?0xffe2ad:0xfff2c6);
     flash.rotation.z=Math.random()*Math.PI;flash.scale.setScalar(id==='mp5'?.70:id==='awm'?1.4:1);
   }
   function updateFixedBlade(entry,dt,values){
@@ -411,7 +420,11 @@ export function createViewModel(playMotionSound = () => {}) {
       (classic?-.629:-.618)+offset.z*handScale-depth-zoom+(motion.impact*.013+sec.reboundZ)*handScale);
     bayonetEuler.set(swayY*1.25-landing*.7,swayX*-.72,-tilt*.65+motion.impact*.033+sec.reboundRoll,'YXZ');
     right.quaternion.copy(bayonetAdditive.setFromEuler(bayonetEuler)).multiply(motion.rotation);
-    spinPivot.position.set(0,motion.knifeLift,.045);
+    spinPivot.position.set(
+      model.pivotOffset?model.pivotOffset.x:0,
+      (model.pivotOffset?model.pivotOffset.y:0)+motion.knifeLift,
+      model.pivotOffset?model.pivotOffset.z:.045
+    );
     spinPivot.quaternion.copy(motion.spin);
     sleeve.position.set(classic?Math.min(.38,aspect*.27):Math.min(.34,aspect*.24),classic?-.397:-.368,(classic?-.245:-.235)-narrow*.09-zoom);
     sleeveDirection.copy(wristSocket).multiplyScalar(handScale).applyQuaternion(right.quaternion).add(right.position).sub(sleeve.position);
@@ -428,16 +441,24 @@ export function createViewModel(playMotionSound = () => {}) {
       tOpen>=0?-tOpen*.34:0
     );
     if(tOpen<0)model.thumb.rotation.x=tOpen*.65;
-    left.visible=!!classic;
+    left.visible=!!(classic||model.isKunai);
     if(left.visible){
       const brace=motion.support;
-      entry.guard=ease(entry.guard,motion.activeGuard,dt,10);
+      entry.guard=ease(entry.guard,model.isKunai?1:motion.activeGuard,dt,10);
       left.scale.setScalar(handScale);
-      // Tuck left tactical guard hand cleanly below HP HUD in Idle; raise smoothly to balance draw/inspect/fidget/heavy!
-      left.position.set(-Math.min(.272,aspect*.178)+entry.guard*.038+Math.sin(phase+.7)*stride*.7-brace*.54,
-        -.328+entry.guard*.102-Math.cos(phase*2)*stride*.55+landing*.64-brace*.45-entry.crouch,
-        (classic?-.586:-.610)+brace*.30-depth-zoom);
-      left.rotation.set(.12+brace*2.8,-.47-brace*2.5,.27+tilt*.47,'YXZ');
+      if(model.isKunai){
+        // Visible Valorant two-handed shinobi left guard hand in lower-left!
+        left.position.set(-Math.min(.255,aspect*.170)+Math.sin(phase+.7)*stride*.7+brace*.24,
+          -.224-Math.cos(phase*2)*stride*.55+landing*.64+brace*.18-entry.crouch,
+          -.540-brace*.26-depth-zoom);
+        left.rotation.set(.26+brace*.95,-.56-brace*.65,.18+tilt*.45,'YXZ');
+      }else{
+        // Tuck left tactical guard hand cleanly below HP HUD in Idle; raise smoothly to balance draw/inspect/fidget/heavy!
+        left.position.set(-Math.min(.272,aspect*.178)+entry.guard*.038+Math.sin(phase+.7)*stride*.7-brace*.54,
+          -.328+entry.guard*.102-Math.cos(phase*2)*stride*.55+landing*.64-brace*.45-entry.crouch,
+          (classic?-.586:-.610)+brace*.30-depth-zoom);
+        left.rotation.set(.12+brace*2.8,-.47-brace*2.5,.27+tilt*.47,'YXZ');
+      }
     }
     if(current===entry){
       const kickTarget=motion.camKick * scale;
@@ -754,9 +775,13 @@ export function createViewModel(playMotionSound = () => {}) {
   }
   update(0);
   return {scene,camera,ready:Promise.all([arsenal.karambit.karambit.ready,arsenal.m9.model.ready,glbGuns.ready]),update,equip,flourish,fidget,reload,shoot,
-    setAkFinish(finish){glbGuns.setAkFinish(finish);},
+    setAkFinish(finish){akFinish=finish;glbGuns.setAkFinish(finish);},
+    setM4Finish(finish){m4Finish=finish;glbGuns.setM4Finish(finish);},
+    setAwmFinish(finish){awmFinish=finish;glbGuns.setAwmFinish(finish);},
+    setDeagleFinish(finish){deagleFinish=finish;glbGuns.setDeagleFinish(finish);},
     setButterflyFinish(finish){arsenal.butterfly.setFinish(finish);},
     setM9Finish(finish){arsenal.m9.model.setFinish(finish);},
+    setKunaiFinish(finish){arsenal.kunai.model.setFinish(finish);},
     setKarambitFinish(finish){arsenal.karambit.karambit.setFinish(finish);},
     meleeContact(hitKind){
       if(current.motion)current.motion.contact(hitKind);

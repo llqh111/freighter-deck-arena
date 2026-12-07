@@ -1,7 +1,8 @@
 // Distances are scene units, times in seconds. Each inventory owns its ammunition.
 export const primaries=['ak47','m4a1','awm','mp5'];
 import {bayonetDrawTime} from './bayonet-timing.js?v=3';
-export const melees=['knife','nepal','malay','butterfly','karambit','m9'];
+import {kunaiDrawTime} from './kunai-timing.js?v=1';
+export const melees=['knife','nepal','malay','butterfly','karambit','m9','kunai'];
 export const isMelee=id=>melees.includes(id);
 const gun=(mag,reserve,reload,rpm,damage,head,armor,power,base,moving,bloom,recoil,speed=1)=>({
   mag,reserve,reload,interval:60/rpm,damage,head,armor,power,base,moving,bloom,recoil,speed
@@ -27,6 +28,7 @@ export const arsenal={
   butterfly:blade(1.12,.86,59,118,.38,.82,2.10,2.14,.20),
   karambit:blade(1.12,.87,58,117,.39,.86,2.08,2.12,.16),
   m9:blade(1.11,.85,60,122,.39,.86,2.08,2.16,bayonetDrawTime),
+  kunai:blade(1.13,.87,58,120,.35,.80,2.04,2.12,kunaiDrawTime),
   he:{mag:1,reserve:0,speed:1,armor:.75}
 };
 // 远距离伤害衰减：只给 MP5 与沙鹰，步枪与 AWM 不衰减

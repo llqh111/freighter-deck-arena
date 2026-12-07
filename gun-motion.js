@@ -293,6 +293,10 @@ export function createGunMotion(onSound = () => {}) {
         pose.handY += -leftDrop * 0.21;
         pose.handZ += leftDrop * 0.07;
       } else {
+        if ((weapon === 'ak47' || weapon === 'm4a1') && inspectTime >= .36 && !firedInspectCues.has(0)) {
+          firedInspectCues.add(0);
+          onSound({kind: 'rifleInspect', weapon, volume: .7, pan: .08});
+        }
         const enter = smooth(0.0, 0.22, u);
         const exit = 1 - smooth(0.80, 1.0, u);
         const env = enter * exit;

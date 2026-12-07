@@ -463,9 +463,11 @@ export function createBayonetMotion(play = () => {}, profile) {
     const spinMag = Math.hypot(vel[6], vel[7], vel[8] * 0.65);
     secondary.spinSpeed = secondary.spinSpeed * Math.exp(-dt * 14) + spinMag * (1 - Math.exp(-dt * 14));
     const slashActive = clipName === 'light' || clipName === 'backhand' || clipName === 'heavy';
+    const spinCap = profile?.spinTrailMax ?? 0.28;
+    const spinFloor = profile?.spinTrailMax ? 4.2 : 9.0;
     const wantTrail = slashActive
       ? Math.min(0.88, Math.hypot(vel[0], vel[1], vel[2]) * 0.42 + spinMag * 0.05)
-      : Math.max(0, Math.min(0.28, (spinMag - 9.0) * 0.025));
+      : Math.max(0, Math.min(spinCap, (spinMag - spinFloor) * (profile?.spinTrailMax ? 0.075 : 0.025)));
     secondary.trailIntensity += (wantTrail * (profile?.trailStrength??1) - secondary.trailIntensity) * (1 - Math.exp(-dt * 28));
 
     syncOutputs();

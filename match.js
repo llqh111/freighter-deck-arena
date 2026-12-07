@@ -1,9 +1,10 @@
 import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=9';
 import * as T from './three.module.js';
-import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=35';
+import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=36';
 import {karambitContactTime} from './karambit-motion.js?v=25';
 import {butterflyContactTime} from './butterfly-motion.js?v=25';
 import {bayonetContactTime} from './bayonet-timing.js?v=3';
+import {kunaiContactTime} from './kunai-timing.js?v=1';
 import {classicBladeContact} from './classic-blade-timing.js?v=1';
 import {matchRules,matchDuration} from './match-rules.js?v=25';
 import {breachRules,createBreachRound} from './breach-round.js';
@@ -12,12 +13,13 @@ import {createBreachSmoke} from './breach-smoke.js';
 const clamp = T.MathUtils.clamp;
 const EYE=1.60,RADIUS=.32,ROUND=600,GOAL=50;
 const BOT_FIRE_ALIGNMENT=.075,BOT_AIM_SETTLE=.075;
-const timedMeleeContacts={butterfly:butterflyContactTime,karambit:karambitContactTime,m9:bayonetContactTime,...classicBladeContact};
+const timedMeleeContacts={butterfly:butterflyContactTime,karambit:karambitContactTime,m9:bayonetContactTime,kunai:kunaiContactTime,...classicBladeContact};
 const bayonetSurfaceCue={wood:'m9Wood',concrete:'m9Stone',metal:'m9Metal'};
+const kunaiSurfaceCue={wood:'kunaiWood',concrete:'kunaiStone',metal:'kunaiMetal'};
 const classicSurfaceCue={wood:'classicWood',concrete:'classicStone',metal:'classicMetal'};
 const lightSweepAngles=[-12,-8,-4,4,8,12].map(degrees=>T.MathUtils.degToRad(degrees));
 const heavySweepAngles=[-6,-3,3,6].map(degrees=>T.MathUtils.degToRad(degrees));
-const spatialSounds=new Set(['shot','step','land','jump','light','heavy','reload','clang','bladeWall','timber','throw','bounce','explode','death',...Object.values(bayonetSurfaceCue),...Object.values(classicSurfaceCue)]);
+const spatialSounds=new Set(['shot','step','land','jump','light','heavy','reload','clang','bladeWall','timber','throw','bounce','explode','death',...Object.values(bayonetSurfaceCue),...Object.values(kunaiSurfaceCue),...Object.values(classicSurfaceCue)]);
 const sq = n => n*n;
 const rangeScale = (id,dist)=>{
   const f=falloff[id];if(!f||dist<=f.from)return 1;
@@ -381,7 +383,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const pan=clamp((x*Math.cos(p.yaw)-z*Math.sin(p.yaw))/Math.max(1,dist),-1,1);
     const forward=dist>.1?(-x*Math.sin(p.yaw)-z*Math.cos(p.yaw))/dist:1;
     const behind=clamp(-forward,0,1);
-    emit('sfx',{...extra,kind,weapon,volume:vol,pan,dist,behind});
+    emit('sfx',{...extra,kind,weapon,volume:vol,pan,dist,behind,local:a===p});
   }
   function hud(){
     const focus=(breach&&!p.alive&&spectator?.alive)?spectator:p;
@@ -437,7 +439,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       pendingStrike=null;
       fireTap=altTap=false;keys.fire=keys.aim=false;
       pitch=jumpVel=bob=loadTimer=0;grounded=true;
-      shotTimer=active(p).id==='m9'?arsenal.m9.drawCd:.12;
+      shotTimer=active(p).id==='m9'?arsenal.m9.drawCd:active(p).id==='kunai'?arsenal.kunai.drawCd:.12;
       lastSlot=0;semiLatch=false;
       restoreZoom=0;state.zoom=0;state.aiming=false;state.killedBy='';camY=EYE;bobAmp=0;recoilFollow=.43;shake=0;lookSwayX=lookSwayY=0;
       view.equip?.(active(p).id);cameraAt(0);
@@ -629,7 +631,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(kill)emit('feed',{killer:a.name,victim:b.name,weapon:id,team:a.team,head,wall,first});
     if(a===p&&a!==b){
       if(knifeMode&&isMelee(id))hits++;
-      sfx(classicBladeContact[id]?'classicFlesh':id==='m9'?'m9Flesh':timedMeleeContacts[id]?'bladeFlesh':'hit',id,p,{head});
+      sfx(classicBladeContact[id]?'classicFlesh':id==='m9'?'m9Flesh':id==='kunai'?'kunaiFlesh':timedMeleeContacts[id]?'bladeFlesh':'hit',id,p,{head});
       emit('hit',{kill,head,wall,first,weapon:id,victim:b.name,multi:kill?a.multi:0});
     }
     if(!network&&!breach&&state.score[a.team]>=state.target)finish();
@@ -712,7 +714,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(!p.alive||!p.inventory[slot]||(!reequip&&p.slot===slot)||(!p.inventory[slot].ammo&&slot===3))return;
     // Buffered attack taps belong to the blade being drawn.
     const oldId=active(p).id,newId=p.inventory[slot].id;
-    if(oldId==='karambit'||newId==='karambit'||oldId==='m9'||newId==='m9'||
+    if(oldId==='karambit'||newId==='karambit'||oldId==='m9'||newId==='m9'||oldId==='kunai'||newId==='kunai'||
       classicBladeContact[oldId]||classicBladeContact[newId])fireTap=altTap=false;
     pendingStrike=null;
     if(p.slot!==slot)lastSlot=p.slot;
@@ -730,7 +732,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   function playerMelee(id,heavy){
     const def=arsenal[id],reach=heavy?def.heavyReach:def.reach;
     const classic=!!classicBladeContact[id];
-    const surfaceCues=classic?classicSurfaceCue:id==='m9'?bayonetSurfaceCue:null;
+    const surfaceCues=classic?classicSurfaceCue:id==='m9'?bayonetSurfaceCue:id==='kunai'?kunaiSurfaceCue:null;
     camera.getWorldDirection(dir);
     const wallDist=wallDistance(camera.position,dir,reach,surfaceCues?bayonetSurface:null);
     let hit=actorHit(p,camera.position,dir,wallDist);
@@ -839,7 +841,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       const contactTime=timedMeleeContacts[w.id]?.[action];
       if(contactTime){
         pendingStrike={id:w.id,heavy,at:clock+contactTime};
-        if(w.id==='m9'||classicBladeContact[w.id])view.shoot(action,network?0:dt);
+        if(w.id==='m9'||w.id==='kunai'||classicBladeContact[w.id])view.shoot(action,network?0:dt);
         else view.shoot(action);
       }else{
         playerMelee(w.id,heavy);
