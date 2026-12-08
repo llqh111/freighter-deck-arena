@@ -27,7 +27,7 @@ for(const file of await readdir(new URL('./assets/guns/sfx/',import.meta.url))){
   if(file.endsWith('.wav')||file.endsWith('.mp3')||file.endsWith('.ogg'))publicFiles.add('assets/guns/sfx/'+file);
 }
 try{
-  for(const sub of ['gaia','prime','oni','forsaken','ion','champions2024','reaver','singularity','overdrive','bubblegum','rgx']){
+  for(const sub of ['gaia','prime','oni','forsaken','ion','champions2024','reaver','singularity','overdrive','bubblegum','rgx','nocturnum','ion_awm']){
     try{
       for(const file of await readdir(new URL('./assets/guns/sfx/'+sub+'/',import.meta.url))){
         if(file.endsWith('.wav')||file.endsWith('.mp3')||file.endsWith('.ogg'))publicFiles.add('assets/guns/sfx/'+sub+'/'+file);

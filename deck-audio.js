@@ -159,6 +159,32 @@ const rgxAudioAssets = {
   rgx_kill_4: new URL('./assets/guns/sfx/rgx/rgx_kill_4.mp3', import.meta.url).href,
   rgx_kill_5: new URL('./assets/guns/sfx/rgx/rgx_kill_5.mp3', import.meta.url).href
 };
+const nocturnumAudioAssets = {
+  nocturnum_shot: new URL('./assets/guns/sfx/nocturnum/nocturnum_shot.wav', import.meta.url).href,
+  nocturnum_equip: new URL('./assets/guns/sfx/nocturnum/nocturnum_equip.wav', import.meta.url).href,
+  nocturnum_mag_out: new URL('./assets/guns/sfx/nocturnum/nocturnum_mag_out.wav', import.meta.url).href,
+  nocturnum_mag_in: new URL('./assets/guns/sfx/nocturnum/nocturnum_mag_in.wav', import.meta.url).href,
+  nocturnum_rack_pull: new URL('./assets/guns/sfx/nocturnum/nocturnum_rack_pull.wav', import.meta.url).href,
+  nocturnum_rack_rel: new URL('./assets/guns/sfx/nocturnum/nocturnum_rack_rel.wav', import.meta.url).href,
+  nocturnum_kill_1: new URL('./assets/guns/sfx/nocturnum/nocturnum_kill_1.mp3', import.meta.url).href,
+  nocturnum_kill_2: new URL('./assets/guns/sfx/nocturnum/nocturnum_kill_2.mp3', import.meta.url).href,
+  nocturnum_kill_3: new URL('./assets/guns/sfx/nocturnum/nocturnum_kill_3.mp3', import.meta.url).href,
+  nocturnum_kill_4: new URL('./assets/guns/sfx/nocturnum/nocturnum_kill_4.mp3', import.meta.url).href,
+  nocturnum_kill_5: new URL('./assets/guns/sfx/nocturnum/nocturnum_kill_5.mp3', import.meta.url).href
+};
+const ionAwmAudioAssets = {
+  ion_awm_shot: new URL('./assets/guns/sfx/ion_awm/ion_awm_shot.wav', import.meta.url).href,
+  ion_awm_equip: new URL('./assets/guns/sfx/ion_awm/ion_awm_equip.wav', import.meta.url).href,
+  ion_awm_mag_out: new URL('./assets/guns/sfx/ion_awm/ion_awm_mag_out.wav', import.meta.url).href,
+  ion_awm_mag_in: new URL('./assets/guns/sfx/ion_awm/ion_awm_mag_in.wav', import.meta.url).href,
+  ion_awm_rack_pull: new URL('./assets/guns/sfx/ion_awm/ion_awm_rack_pull.wav', import.meta.url).href,
+  ion_awm_rack_rel: new URL('./assets/guns/sfx/ion_awm/ion_awm_rack_rel.wav', import.meta.url).href,
+  ion_awm_kill_1: new URL('./assets/guns/sfx/ion_awm/ion_awm_kill_1.mp3', import.meta.url).href,
+  ion_awm_kill_2: new URL('./assets/guns/sfx/ion_awm/ion_awm_kill_2.mp3', import.meta.url).href,
+  ion_awm_kill_3: new URL('./assets/guns/sfx/ion_awm/ion_awm_kill_3.mp3', import.meta.url).href,
+  ion_awm_kill_4: new URL('./assets/guns/sfx/ion_awm/ion_awm_kill_4.mp3', import.meta.url).href,
+  ion_awm_kill_5: new URL('./assets/guns/sfx/ion_awm/ion_awm_kill_5.mp3', import.meta.url).href
+};
 const footstepAssets = {
   deck_1: new URL('./assets/footsteps/deck_1.wav', import.meta.url).href,
   deck_2: new URL('./assets/footsteps/deck_2.wav', import.meta.url).href,
@@ -1171,7 +1197,7 @@ export function createDeckAudio() {
         master.connect(context.destination);
       }
       samples = {};
-      for (const [asset, url] of Object.entries({...butterflyAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...footstepAssets})) {
+      for (const [asset, url] of Object.entries({...butterflyAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...nocturnumAudioAssets, ...ionAwmAudioAssets, ...footstepAssets})) {
         fetch(url)
           .then(response => response.ok ? response.arrayBuffer() : null)
           .then(data => data && context.decodeAudioData(data))
@@ -1336,6 +1362,22 @@ export function createDeckAudio() {
         play(rifleCue(finish, 'kill', idx, head), .94, 0);
         return;
       }
+      if (m4Finish === 'nocturnum' && opts.weapon === 'm4a1') {
+        const idx = Math.min(5, Math.max(1, multi));
+        const customKill = samples['nocturnum_kill_' + idx];
+        if (customKill) {
+          play(customKill, .98, 0);
+          return;
+        }
+      }
+      if (awmFinish === 'ion' && opts.weapon === 'awm') {
+        const idx = Math.min(5, Math.max(1, multi));
+        const customKill = samples['ion_awm_kill_' + idx];
+        if (customKill) {
+          play(customKill, .98, 0);
+          return;
+        }
+      }
       if ((mp5Finish === 'overdrive' || mp5Finish === 'bubblegum') && opts.weapon === 'mp5') {
         const idx = Math.min(5, Math.max(1, multi));
         const customKill = samples[`${mp5Finish}_kill_${idx}`];
@@ -1454,6 +1496,10 @@ export function createDeckAudio() {
     if (kind === 'shot') {
       if (weapon === 'awm') {
         const lpHz = awpLowpass(dist, behind);
+        if (awmFinish === 'ion' && samples.ion_awm_shot) {
+          play(samples.ion_awm_shot, level * 1.05, spread, 0, .985 + Math.random() * .03, lpHz);
+          return;
+        }
         if (awmFinish === 'reaver' && samples.reaver_shot) {
           play(samples.reaver_shot, level * 1.05, spread, 0, .985 + Math.random() * .03, lpHz);
           return;
@@ -1481,6 +1527,10 @@ export function createDeckAudio() {
       const isIonDeagle = deagleFinish === 'ion' && weapon === 'deagle';
       if (isIonDeagle && samples.ion_shot) {
         play(samples.ion_shot, level * 1.06, spread, 0, .98 + Math.random() * .04);
+        return;
+      }
+      if (m4Finish === 'nocturnum' && weapon === 'm4a1' && samples.nocturnum_shot) {
+        play(samples.nocturnum_shot, level * 1.04, spread, 0, .985 + Math.random() * .03);
         return;
       }
       if (akFinish === 'rgx' && weapon === 'ak47' && samples.rgx_shot) {
@@ -1517,6 +1567,14 @@ export function createDeckAudio() {
     }
     if (kind === 'gunCloth' && awmFinish === 'forsaken' && weapon === 'awm' && samples.forsaken_equip) {
       play(samples.forsaken_equip, level * .82, spread, 0, .98 + Math.random() * .04);
+      return;
+    }
+    if (kind === 'gunCloth' && m4Finish === 'nocturnum' && weapon === 'm4a1' && samples.nocturnum_equip) {
+      play(samples.nocturnum_equip, level * .82, spread, 0, .98 + Math.random() * .04);
+      return;
+    }
+    if (kind === 'gunCloth' && awmFinish === 'ion' && weapon === 'awm' && samples.ion_awm_equip) {
+      play(samples.ion_awm_equip, level * .82, spread, 0, .98 + Math.random() * .04);
       return;
     }
     if (kind === 'gunCloth' && akFinish === 'rgx' && weapon === 'ak47' && samples.rgx_equip) {
@@ -1602,6 +1660,32 @@ export function createDeckAudio() {
         const fKey = forsakenFoleyMap[kind];
         if (fKey && samples[fKey]) {
           play(samples[fKey], level * .92, spread, 0, .98 + Math.random() * .04);
+          return;
+        }
+      }
+      if (m4Finish === 'nocturnum' && weapon === 'm4a1') {
+        const nFoleyMap = {
+          gunMagOut: 'nocturnum_mag_out',
+          gunMagIn: 'nocturnum_mag_in',
+          gunRackPull: 'nocturnum_rack_pull',
+          gunRackRelease: 'nocturnum_rack_rel'
+        };
+        const nKey = nFoleyMap[kind];
+        if (nKey && samples[nKey]) {
+          play(samples[nKey], level * .92, spread, 0, .98 + Math.random() * .04);
+          return;
+        }
+      }
+      if (awmFinish === 'ion' && weapon === 'awm') {
+        const iaFoleyMap = {
+          gunMagOut: 'ion_awm_mag_out',
+          gunMagIn: 'ion_awm_mag_in',
+          gunRackPull: 'ion_awm_rack_pull',
+          gunRackRelease: 'ion_awm_rack_rel'
+        };
+        const iaKey = iaFoleyMap[kind];
+        if (iaKey && samples[iaKey]) {
+          play(samples[iaKey], level * .92, spread, 0, .98 + Math.random() * .04);
           return;
         }
       }

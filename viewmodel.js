@@ -1,5 +1,5 @@
 import {buildArmory} from './armory-models.js?v=49';
-import {buildGlbGuns} from './gun-models.js?v=16';
+import {buildGlbGuns} from './gun-models.js?v=17';
 import {createGunMotion} from './gun-motion.js?v=4';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {isMelee} from './arsenal.js?v=36';
