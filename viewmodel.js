@@ -1,5 +1,5 @@
 import {buildArmory} from './armory-models.js?v=49';
-import {buildGlbGuns} from './gun-models.js?v=14';
+import {buildGlbGuns} from './gun-models.js?v=16';
 import {createGunMotion} from './gun-motion.js?v=4';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {isMelee} from './arsenal.js?v=36';
@@ -300,7 +300,7 @@ export function createViewModel(playMotionSound = () => {}) {
     deagle:{z:1.38,p:3.35,r:1.05,kZ:190,cZ:15.5,kP:152,cP:14.0,kR:168,cR:14.5,cam:1.12}
   };
   let id='m4a1', current=arsenal[id];current.root.visible=true;
-  let akFinish='gaia',m4Finish=M4_CHAMPIONS_FINISH,awmFinish='reaver',deagleFinish='singularity';
+  let akFinish='gaia',m4Finish=M4_CHAMPIONS_FINISH,awmFinish='reaver',mp5Finish='overdrive',deagleFinish='singularity';
   let phase=0,recoil=0,spark=0,aim=0,walk=0,sprintBlend=0,gunCrouch=0,loading=-1,reloadSignal=false;
   let reloadMagOutFired=false,reloadSeatFired=false,reloadRackPullFired=false,reloadRackRelFired=false;
   let kickZ=0,kickVZ=0,kickP=0,kickVP=0,kickR=0,kickVR=0;
@@ -778,6 +778,7 @@ export function createViewModel(playMotionSound = () => {}) {
     setAkFinish(finish){akFinish=finish;glbGuns.setAkFinish(finish);},
     setM4Finish(finish){m4Finish=finish;glbGuns.setM4Finish(finish);},
     setAwmFinish(finish){awmFinish=finish;glbGuns.setAwmFinish(finish);},
+    setMp5Finish(finish){mp5Finish=finish;glbGuns.setMp5Finish(finish);},
     setDeagleFinish(finish){deagleFinish=finish;glbGuns.setDeagleFinish(finish);},
     setButterflyFinish(finish){arsenal.butterfly.setFinish(finish);},
     setM9Finish(finish){arsenal.m9.model.setFinish(finish);},

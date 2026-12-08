@@ -120,6 +120,45 @@ const singularityAudioAssets = {
   singularity_kill_4: new URL('./assets/guns/sfx/singularity/singularity_kill_4.mp3', import.meta.url).href,
   singularity_kill_5: new URL('./assets/guns/sfx/singularity/singularity_kill_5.mp3', import.meta.url).href
 };
+const overdriveAudioAssets = {
+  overdrive_shot: new URL('./assets/guns/sfx/overdrive/overdrive_shot.wav', import.meta.url).href,
+  overdrive_equip: new URL('./assets/guns/sfx/overdrive/overdrive_equip.wav', import.meta.url).href,
+  overdrive_mag_out: new URL('./assets/guns/sfx/overdrive/overdrive_mag_out.wav', import.meta.url).href,
+  overdrive_mag_in: new URL('./assets/guns/sfx/overdrive/overdrive_mag_in.wav', import.meta.url).href,
+  overdrive_rack_pull: new URL('./assets/guns/sfx/overdrive/overdrive_rack_pull.wav', import.meta.url).href,
+  overdrive_rack_rel: new URL('./assets/guns/sfx/overdrive/overdrive_rack_rel.wav', import.meta.url).href,
+  overdrive_kill_1: new URL('./assets/guns/sfx/overdrive/overdrive_kill_1.mp3', import.meta.url).href,
+  overdrive_kill_2: new URL('./assets/guns/sfx/overdrive/overdrive_kill_2.mp3', import.meta.url).href,
+  overdrive_kill_3: new URL('./assets/guns/sfx/overdrive/overdrive_kill_3.mp3', import.meta.url).href,
+  overdrive_kill_4: new URL('./assets/guns/sfx/overdrive/overdrive_kill_4.mp3', import.meta.url).href,
+  overdrive_kill_5: new URL('./assets/guns/sfx/overdrive/overdrive_kill_5.mp3', import.meta.url).href
+};
+const bubblegumAudioAssets = {
+  bubblegum_shot: new URL('./assets/guns/sfx/bubblegum/bubblegum_shot.wav', import.meta.url).href,
+  bubblegum_equip: new URL('./assets/guns/sfx/bubblegum/bubblegum_equip.wav', import.meta.url).href,
+  bubblegum_mag_out: new URL('./assets/guns/sfx/bubblegum/bubblegum_mag_out.wav', import.meta.url).href,
+  bubblegum_mag_in: new URL('./assets/guns/sfx/bubblegum/bubblegum_mag_in.wav', import.meta.url).href,
+  bubblegum_rack_pull: new URL('./assets/guns/sfx/bubblegum/bubblegum_rack_pull.wav', import.meta.url).href,
+  bubblegum_rack_rel: new URL('./assets/guns/sfx/bubblegum/bubblegum_rack_rel.wav', import.meta.url).href,
+  bubblegum_kill_1: new URL('./assets/guns/sfx/bubblegum/bubblegum_kill_1.mp3', import.meta.url).href,
+  bubblegum_kill_2: new URL('./assets/guns/sfx/bubblegum/bubblegum_kill_2.mp3', import.meta.url).href,
+  bubblegum_kill_3: new URL('./assets/guns/sfx/bubblegum/bubblegum_kill_3.mp3', import.meta.url).href,
+  bubblegum_kill_4: new URL('./assets/guns/sfx/bubblegum/bubblegum_kill_4.mp3', import.meta.url).href,
+  bubblegum_kill_5: new URL('./assets/guns/sfx/bubblegum/bubblegum_kill_5.mp3', import.meta.url).href
+};
+const rgxAudioAssets = {
+  rgx_shot: new URL('./assets/guns/sfx/rgx/rgx_shot.wav', import.meta.url).href,
+  rgx_equip: new URL('./assets/guns/sfx/rgx/rgx_equip.wav', import.meta.url).href,
+  rgx_mag_out: new URL('./assets/guns/sfx/rgx/rgx_mag_out.wav', import.meta.url).href,
+  rgx_mag_in: new URL('./assets/guns/sfx/rgx/rgx_mag_in.wav', import.meta.url).href,
+  rgx_rack_pull: new URL('./assets/guns/sfx/rgx/rgx_rack_pull.wav', import.meta.url).href,
+  rgx_rack_rel: new URL('./assets/guns/sfx/rgx/rgx_rack_rel.wav', import.meta.url).href,
+  rgx_kill_1: new URL('./assets/guns/sfx/rgx/rgx_kill_1.mp3', import.meta.url).href,
+  rgx_kill_2: new URL('./assets/guns/sfx/rgx/rgx_kill_2.mp3', import.meta.url).href,
+  rgx_kill_3: new URL('./assets/guns/sfx/rgx/rgx_kill_3.mp3', import.meta.url).href,
+  rgx_kill_4: new URL('./assets/guns/sfx/rgx/rgx_kill_4.mp3', import.meta.url).href,
+  rgx_kill_5: new URL('./assets/guns/sfx/rgx/rgx_kill_5.mp3', import.meta.url).href
+};
 const footstepAssets = {
   deck_1: new URL('./assets/footsteps/deck_1.wav', import.meta.url).href,
   deck_2: new URL('./assets/footsteps/deck_2.wav', import.meta.url).href,
@@ -422,6 +461,7 @@ export function createDeckAudio() {
   let akFinish = 'gaia';
   let m4Finish = M4_CHAMPIONS_FINISH;
   let awmFinish = 'reaver';
+  let mp5Finish = 'overdrive';
   let deagleFinish = 'singularity';
   const playing = new Set();
 
@@ -1131,7 +1171,7 @@ export function createDeckAudio() {
         master.connect(context.destination);
       }
       samples = {};
-      for (const [asset, url] of Object.entries({...butterflyAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...footstepAssets})) {
+      for (const [asset, url] of Object.entries({...butterflyAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...footstepAssets})) {
         fetch(url)
           .then(response => response.ok ? response.arrayBuffer() : null)
           .then(data => data && context.decodeAudioData(data))
@@ -1296,6 +1336,14 @@ export function createDeckAudio() {
         play(rifleCue(finish, 'kill', idx, head), .94, 0);
         return;
       }
+      if ((mp5Finish === 'overdrive' || mp5Finish === 'bubblegum') && opts.weapon === 'mp5') {
+        const idx = Math.min(5, Math.max(1, multi));
+        const customKill = samples[`${mp5Finish}_kill_${idx}`];
+        if (customKill) {
+          play(customKill, .98, 0);
+          return;
+        }
+      }
       if (deagleFinish === 'singularity' && opts.weapon === 'deagle') {
         const idx = Math.min(5, Math.max(1, multi));
         const customKill = samples['singularity_kill_' + idx];
@@ -1323,6 +1371,14 @@ export function createDeckAudio() {
       if (awmFinish === 'forsaken' && opts.weapon === 'awm') {
         const idx = Math.min(5, Math.max(1, multi));
         const customKill = samples['forsaken_kill_' + idx];
+        if (customKill) {
+          play(customKill, .98, 0);
+          return;
+        }
+      }
+      if (akFinish === 'rgx' && opts.weapon === 'ak47') {
+        const idx = Math.min(5, Math.max(1, multi));
+        const customKill = samples['rgx_kill_' + idx];
         if (customKill) {
           play(customKill, .98, 0);
           return;
@@ -1413,6 +1469,10 @@ export function createDeckAudio() {
         }
         return;
       }
+      if ((mp5Finish === 'overdrive' || mp5Finish === 'bubblegum') && weapon === 'mp5' && samples[`${mp5Finish}_shot`]) {
+        play(samples[`${mp5Finish}_shot`], level * 1.04, spread, 0, .98 + Math.random() * .04);
+        return;
+      }
       const isSingularityDeagle = deagleFinish === 'singularity' && weapon === 'deagle';
       if (isSingularityDeagle && samples.singularity_shot) {
         play(samples.singularity_shot, level * 1.06, spread, 0, .98 + Math.random() * .04);
@@ -1421,6 +1481,10 @@ export function createDeckAudio() {
       const isIonDeagle = deagleFinish === 'ion' && weapon === 'deagle';
       if (isIonDeagle && samples.ion_shot) {
         play(samples.ion_shot, level * 1.06, spread, 0, .98 + Math.random() * .04);
+        return;
+      }
+      if (akFinish === 'rgx' && weapon === 'ak47' && samples.rgx_shot) {
+        play(samples.rgx_shot, level * 1.05, spread, 0, .985 + Math.random() * .03);
         return;
       }
       const isGaiaAk = akFinish === 'gaia' && weapon === 'ak47';
@@ -1455,6 +1519,14 @@ export function createDeckAudio() {
       play(samples.forsaken_equip, level * .82, spread, 0, .98 + Math.random() * .04);
       return;
     }
+    if (kind === 'gunCloth' && akFinish === 'rgx' && weapon === 'ak47' && samples.rgx_equip) {
+      play(samples.rgx_equip, level * .82, spread, 0, .98 + Math.random() * .04);
+      return;
+    }
+    if (kind === 'gunCloth' && (mp5Finish === 'overdrive' || mp5Finish === 'bubblegum') && weapon === 'mp5' && samples[`${mp5Finish}_equip`]) {
+      play(samples[`${mp5Finish}_equip`], level * .82, spread, 0, .98 + Math.random() * .04);
+      return;
+    }
     if (kind === 'gunCloth' && deagleFinish === 'singularity' && weapon === 'deagle' && samples.singularity_equip) {
       play(samples.singularity_equip, level * .82, spread, 0, .98 + Math.random() * .04);
       return;
@@ -1465,6 +1537,20 @@ export function createDeckAudio() {
     }
     const foley = gunFoleyLayers[kind];
     if (foley) {
+      if ((mp5Finish === 'overdrive' || mp5Finish === 'bubblegum') && weapon === 'mp5') {
+        const mp5FoleyMap = {
+          gunMagOut: `${mp5Finish}_mag_out`,
+          gunMagIn: `${mp5Finish}_mag_in`,
+          gunRackPull: `${mp5Finish}_rack_pull`,
+          gunRackRelease: `${mp5Finish}_rack_rel`,
+          gunSlap: `${mp5Finish}_rack_rel`
+        };
+        const mKey = mp5FoleyMap[kind];
+        if (mKey && samples[mKey]) {
+          play(samples[mKey], level * .92, spread, 0, .98 + Math.random() * .04);
+          return;
+        }
+      }
       if (deagleFinish === 'singularity' && weapon === 'deagle') {
         const sFoleyMap = {
           gunMagOut: 'singularity_mag_out',
@@ -1516,6 +1602,19 @@ export function createDeckAudio() {
         const fKey = forsakenFoleyMap[kind];
         if (fKey && samples[fKey]) {
           play(samples[fKey], level * .92, spread, 0, .98 + Math.random() * .04);
+          return;
+        }
+      }
+      if (akFinish === 'rgx' && weapon === 'ak47') {
+        const rgxFoleyMap = {
+          gunMagOut: 'rgx_mag_out',
+          gunMagIn: 'rgx_mag_in',
+          gunRackPull: 'rgx_rack_pull',
+          gunRackRelease: 'rgx_rack_rel'
+        };
+        const rKey = rgxFoleyMap[kind];
+        if (rKey && samples[rKey]) {
+          play(samples[rKey], level * .92, spread, 0, .98 + Math.random() * .04);
           return;
         }
       }
@@ -1572,6 +1671,10 @@ export function createDeckAudio() {
     awmFinish = value;
   }
 
+  function setMp5Finish(value) {
+    mp5Finish = value;
+  }
+
   function setDeagleFinish(value) {
     deagleFinish = value;
   }
@@ -1580,5 +1683,5 @@ export function createDeckAudio() {
     surface = (mapId === 'pyramid' || mapId === 'breach' || mapId === 'alley') ? 'stone' : 'deck';
   }
 
-  return {enable, prime, step, cue, reset, sfx, setVolume, setAkFinish, setM4Finish, setAwmFinish, setDeagleFinish, setSurface};
+  return {enable, prime, step, cue, reset, sfx, setVolume, setAkFinish, setM4Finish, setAwmFinish, setMp5Finish, setDeagleFinish, setSurface};
 }

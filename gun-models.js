@@ -248,6 +248,98 @@ function buildGaiaAkCrystals(bodyGroup, magGroup) {
   return {bodyCrystals, magCrystals};
 }
 
+// RGX 11z Pro matte charcoal-carbon + neon lime-green & cyan LED circuit texture
+function makeRgxAkTexture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, '#2a2e38');
+  bg.addColorStop(0.5, '#191c24');
+  bg.addColorStop(1, '#0e1015');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Translucent dark-carbon panel seams
+  ctx.strokeStyle = 'rgba(130, 145, 170, 0.35)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 6; i++) {
+    const y = 22 + i * 40;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size * 0.45, y);
+    ctx.lineTo(size * 0.58, y + 12);
+    ctx.lineTo(size, y + 12);
+    ctx.stroke();
+  }
+  // Neon lime-green RGX circuit traces
+  ctx.strokeStyle = 'rgba(124, 255, 48, 0.90)';
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 4; i++) {
+    const y = 38 + i * 54;
+    ctx.beginPath();
+    ctx.moveTo(8, y);
+    ctx.lineTo(size * 0.38, y);
+    ctx.lineTo(size * 0.52, y - 10);
+    ctx.lineTo(size - 8, y - 10);
+    ctx.stroke();
+  }
+  // Secondary electric cyan accent line
+  ctx.strokeStyle = 'rgba(32, 232, 255, 0.72)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, 128);
+  ctx.lineTo(size, 128);
+  ctx.stroke();
+
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Glowing RGB neon-lime & cyan LED light rails for RGX 11z Pro AK-47
+function buildRgxAkCore(bodyGroup, magGroup) {
+  const greenMat = new T.MeshStandardMaterial({
+    color: 0x5cff2e,
+    emissive: 0x3ae612,
+    emissiveIntensity: 0.95,
+    roughness: 0.14,
+    metalness: 0.25
+  });
+  const greenCoreMat = new T.MeshBasicMaterial({color: 0xb8ff8c, toneMapped: false});
+  const cyanCoreMat = new T.MeshBasicMaterial({color: 0x62f4ff, toneMapped: false});
+
+  const bodyCore = new T.Group();
+  const magCore = new T.Group();
+  const boxGeo = new T.BoxGeometry(1, 1, 1);
+
+  for (const side of [-1, 1]) {
+    const rail = new T.Mesh(boxGeo, greenMat);
+    rail.position.set(side * 0.022, 0.048, -0.14);
+    rail.scale.set(0.0028, 0.0048, 0.28);
+    bodyCore.add(rail);
+
+    const glow = new T.Mesh(boxGeo, greenCoreMat);
+    glow.position.set(side * 0.0228, 0.048, -0.14);
+    glow.scale.set(0.0014, 0.0022, 0.25);
+    bodyCore.add(glow);
+
+    const magLed = new T.Mesh(boxGeo, cyanCoreMat);
+    magLed.position.set(side * 0.014, -0.095, -0.12);
+    magLed.scale.set(0.0018, 0.044, 0.014);
+    magLed.rotation.x = 0.24;
+    magCore.add(magLed);
+  }
+
+  bodyGroup.add(bodyCore);
+  magGroup.add(magCore);
+  return {bodyCore, magCore};
+}
+
 // Forsaken Gold (弃王遗恨 · 鎏金) ivory-pearl & obsidian-slate armor with royal gold filigree texture
 function makeForsakenAwmTexture() {
   const size = 256;
@@ -335,7 +427,6 @@ function buildForsakenAwmCrystals(bodyGroup, magGroup) {
   return {bodyCrystals, magCrystals};
 }
 
-// Reaver (掠夺印象) gothic obsidian-slate + spectral soul-violet runic veins texture
 function makeReaverAwmTexture() {
   const size = 256;
   const c = document.createElement('canvas');
@@ -418,7 +509,6 @@ function buildReaverAwmCrystals(bodyGroup, magGroup) {
   return {bodyCrystals, magCrystals};
 }
 
-// Ion (离子武器) futuristic matte ceramic white + dark titanium + cyan energy strip texture
 function makeIonDeagleTexture() {
   const size = 256;
   const c = document.createElement('canvas');
@@ -583,6 +673,171 @@ function buildSingularityDeagleCore(bodyGroup, actionGroup) {
   bodyGroup.add(bodyCore);
   actionGroup.add(slideCore);
   return {bodyCore, slideCore};
+}
+
+// Overdrive (异星霸主) crimson-carbon racing armor + electric cyan synth seams texture
+function makeOverdriveMp5Texture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, '#c81c2e');
+  bg.addColorStop(0.42, '#75101e');
+  bg.addColorStop(0.76, '#1c1d24');
+  bg.addColorStop(1, '#101218');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Diagonal cyber-bike carbon fairing stripes
+  ctx.strokeStyle = 'rgba(255, 196, 64, 0.45)';
+  ctx.lineWidth = 2.0;
+  for (let i = -2; i < 6; i++) {
+    const x = i * 54;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 96, size);
+    ctx.stroke();
+  }
+  // Electric cyan overdrive energy lines
+  ctx.strokeStyle = 'rgba(42, 232, 255, 0.90)';
+  ctx.lineWidth = 2.4;
+  for (let i = 0; i < 4; i++) {
+    const y = 36 + i * 56;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size * 0.42, y - 12);
+    ctx.lineTo(size * 0.62, y + 8);
+    ctx.lineTo(size, y - 4);
+    ctx.stroke();
+  }
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Sleek electric cyan side rails & amber core accent for Overdrive MP5
+function buildOverdriveMp5Core(bodyGroup, magGroup) {
+  const railMat = new T.MeshStandardMaterial({
+    color: 0x1ae8ff,
+    emissive: 0x00b8e6,
+    emissiveIntensity: 0.95,
+    roughness: 0.14,
+    metalness: 0.30
+  });
+  const coreMat = new T.MeshBasicMaterial({color: 0xa6f8ff, toneMapped: false});
+  const amberMat = new T.MeshBasicMaterial({color: 0xffb830, toneMapped: false});
+
+  const bodyCore = new T.Group();
+  const magCore = new T.Group();
+  const boxGeo = new T.BoxGeometry(1, 1, 1);
+
+  for (const side of [-1, 1]) {
+    const rail = new T.Mesh(boxGeo, railMat);
+    rail.position.set(side * 0.021, 0.038, -0.09);
+    rail.scale.set(0.0026, 0.0044, 0.175);
+    bodyCore.add(rail);
+
+    const glow = new T.Mesh(boxGeo, coreMat);
+    glow.position.set(side * 0.0218, 0.038, -0.09);
+    glow.scale.set(0.0014, 0.0020, 0.150);
+    bodyCore.add(glow);
+
+    const magBand = new T.Mesh(boxGeo, amberMat);
+    magBand.position.set(side * 0.012, -0.075, -0.055);
+    magBand.scale.set(0.0018, 0.024, 0.014);
+    magBand.rotation.x = 0.18;
+    magCore.add(magBand);
+  }
+
+  bodyGroup.add(bodyCore);
+  magGroup.add(magCore);
+  return {bodyCore, magCore};
+}
+
+// Bubblegum Deathwish (泡泡糖死亡之愿) hot-pink + electric-cyan street-punk hazard texture
+function makeBubblegumMp5Texture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, '#ff3da5');
+  bg.addColorStop(0.40, '#c81d77');
+  bg.addColorStop(0.75, '#251a38');
+  bg.addColorStop(1, '#141122');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Electric cyan & neon yellow hazard chevrons
+  ctx.strokeStyle = 'rgba(46, 245, 255, 0.85)';
+  ctx.lineWidth = 2.6;
+  for (let i = -2; i < 6; i++) {
+    const x = i * 52;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 88, size);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255, 232, 64, 0.78)';
+  ctx.lineWidth = 1.8;
+  for (let i = 0; i < 4; i++) {
+    const y = 32 + i * 58;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size * 0.45, y + 10);
+    ctx.lineTo(size * 0.70, y - 10);
+    ctx.lineTo(size, y + 4);
+    ctx.stroke();
+  }
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Neon bubblegum-pink & cyan accent rails for Bubblegum Deathwish MP5
+function buildBubblegumMp5Core(bodyGroup, magGroup) {
+  const pinkMat = new T.MeshStandardMaterial({
+    color: 0xff47b8,
+    emissive: 0xe61c92,
+    emissiveIntensity: 0.95,
+    roughness: 0.16,
+    metalness: 0.22
+  });
+  const cyanMat = new T.MeshBasicMaterial({color: 0x64f8ff, toneMapped: false});
+  const pinkCoreMat = new T.MeshBasicMaterial({color: 0xffa8e2, toneMapped: false});
+
+  const bodyCore = new T.Group();
+  const magCore = new T.Group();
+  const boxGeo = new T.BoxGeometry(1, 1, 1);
+
+  for (const side of [-1, 1]) {
+    const rail = new T.Mesh(boxGeo, pinkMat);
+    rail.position.set(side * 0.021, 0.038, -0.09);
+    rail.scale.set(0.0026, 0.0044, 0.175);
+    bodyCore.add(rail);
+
+    const glow = new T.Mesh(boxGeo, cyanMat);
+    glow.position.set(side * 0.0218, 0.038, -0.09);
+    glow.scale.set(0.0014, 0.0020, 0.150);
+    bodyCore.add(glow);
+
+    const magBand = new T.Mesh(boxGeo, pinkCoreMat);
+    magBand.position.set(side * 0.012, -0.075, -0.055);
+    magBand.scale.set(0.0018, 0.024, 0.014);
+    magBand.rotation.x = 0.18;
+    magCore.add(magBand);
+  }
+
+  bodyGroup.add(bodyCore);
+  magGroup.add(magCore);
+  return {bodyCore, magCore};
 }
 
 function makeMountMatrix(spec) {
@@ -839,9 +1094,11 @@ export function buildGlbGuns(parts) {
   let akFinish = 'gaia';
   let m4Finish = M4_CHAMPIONS_FINISH;
   let awmFinish = 'reaver';
+  let mp5Finish = 'overdrive';
   let deagleFinish = 'singularity';
-  let akDefaultMat = null, akGaiaMat = null, akMeshes = [], akCrystals = null;
+  let akDefaultMat = null, akGaiaMat = null, akRgxMat = null, akMeshes = [], akCrystals = null, akRgxCore = null;
   let awmDefaultMat = null, awmForsakenMat = null, awmReaverMat = null, awmMeshes = [], awmCrystals = null, awmReaverCrystals = null;
+  let mp5DefaultMat = null, mp5OverdriveMat = null, mp5BubblegumMat = null, mp5Meshes = [], mp5OverdriveCore = null, mp5BubblegumCore = null;
   let deagleDefaultMat = null, deagleIonMat = null, deagleSingularityMat = null, deagleMeshes = [], deagleCore = null, deagleSingularityCore = null;
   let applyPrism, applyGhost, applyChampions;
 
@@ -855,15 +1112,20 @@ export function buildGlbGuns(parts) {
 
   function applyAkFinish() {
     const isGaia = akFinish === 'gaia';
+    const isRgx = akFinish === 'rgx';
     if (akCrystals) {
       akCrystals.bodyCrystals.visible = isGaia;
       akCrystals.magCrystals.visible = isGaia;
+    }
+    if (akRgxCore) {
+      akRgxCore.bodyCore.visible = isRgx;
+      akRgxCore.magCore.visible = isRgx;
     }
     if (akFinish === AK_PRISM_FINISH) {
       applyPrism?.(akFinish);
       return;
     }
-    const mat = isGaia ? akGaiaMat : akDefaultMat;
+    const mat = isRgx ? akRgxMat : isGaia ? akGaiaMat : akDefaultMat;
     if (mat) {
       for (const m of akMeshes) m.material = mat;
     }
@@ -900,6 +1162,23 @@ export function buildGlbGuns(parts) {
     const mat = isSingularity ? deagleSingularityMat : isIon ? deagleIonMat : deagleDefaultMat;
     if (mat) {
       for (const m of deagleMeshes) m.material = mat;
+    }
+  }
+
+  function applyMp5Finish() {
+    const isOverdrive = mp5Finish === 'overdrive';
+    const isBubblegum = mp5Finish === 'bubblegum';
+    if (mp5OverdriveCore) {
+      mp5OverdriveCore.bodyCore.visible = isOverdrive;
+      mp5OverdriveCore.magCore.visible = isOverdrive;
+    }
+    if (mp5BubblegumCore) {
+      mp5BubblegumCore.bodyCore.visible = isBubblegum;
+      mp5BubblegumCore.magCore.visible = isBubblegum;
+    }
+    const mat = isOverdrive ? mp5OverdriveMat : isBubblegum ? mp5BubblegumMat : mp5DefaultMat;
+    if (mat) {
+      for (const m of mp5Meshes) m.material = mat;
     }
   }
 
@@ -945,6 +1224,7 @@ export function buildGlbGuns(parts) {
 
     if (id === 'ak47') {
       akCrystals = buildGaiaAkCrystals(body, mag);
+      akRgxCore = buildRgxAkCore(body, mag);
     }
     if (id === 'awm') {
       awmCrystals = buildForsakenAwmCrystals(body, mag);
@@ -953,6 +1233,10 @@ export function buildGlbGuns(parts) {
     if (id === 'deagle') {
       deagleCore = buildIonDeagleCore(body, action);
       deagleSingularityCore = buildSingularityDeagleCore(body, action);
+    }
+    if (id === 'mp5') {
+      mp5OverdriveCore = buildOverdriveMp5Core(body, mag);
+      mp5BubblegumCore = buildBubblegumMp5Core(body, mag);
     }
 
     const entry = {
@@ -991,6 +1275,13 @@ export function buildGlbGuns(parts) {
           side: T.FrontSide
         });
         akGaiaMat.envMapIntensity = 0.92;
+        akRgxMat = new T.MeshStandardMaterial({
+          map: makeRgxAkTexture(),
+          roughness: 0.28,
+          metalness: 0.48,
+          side: T.FrontSide
+        });
+        akRgxMat.envMapIntensity = 1.20;
         applyPrism = createRifleFinish(buckets, AK_PRISM_FINISH);
         applyAkFinish();
       }
@@ -1037,6 +1328,25 @@ export function buildGlbGuns(parts) {
         deagleSingularityMat.envMapIntensity = 1.22;
         applyDeagleFinish();
       }
+      if (id === 'mp5') {
+        mp5Meshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.boltHandle, ...buckets.trigger];
+        mp5DefaultMat = mp5Meshes[0]?.material || null;
+        mp5OverdriveMat = new T.MeshStandardMaterial({
+          map: makeOverdriveMp5Texture(),
+          roughness: 0.26,
+          metalness: 0.46,
+          side: T.FrontSide
+        });
+        mp5OverdriveMat.envMapIntensity = 1.22;
+        mp5BubblegumMat = new T.MeshStandardMaterial({
+          map: makeBubblegumMp5Texture(),
+          roughness: 0.30,
+          metalness: 0.34,
+          side: T.FrontSide
+        });
+        mp5BubblegumMat.envMapIntensity = 1.15;
+        applyMp5Finish();
+      }
     }).catch(err => {
       console.error(`[gun-models] Failed to load ${id}:`, err);
     });
@@ -1057,6 +1367,10 @@ export function buildGlbGuns(parts) {
     setAwmFinish(value) {
       awmFinish = value;
       applyAwmFinish();
+    },
+    setMp5Finish(value) {
+      mp5Finish = value;
+      applyMp5Finish();
     },
     setDeagleFinish(value) {
       deagleFinish = value;

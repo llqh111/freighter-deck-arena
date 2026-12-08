@@ -53,7 +53,7 @@ const inlineTypes = {
   './assets/guns/sfx/gaia/gaia_kill_3.mp3': 'audio/mpeg',
   './assets/guns/sfx/gaia/gaia_kill_4.mp3': 'audio/mpeg',
   './assets/guns/sfx/gaia/gaia_kill_5.mp3': 'audio/mpeg',
-  ...Object.fromEntries(['prime', 'oni', 'forsaken', 'ion', 'champions2024', 'reaver', 'singularity'].flatMap(skin => [
+  ...Object.fromEntries(['prime', 'oni', 'forsaken', 'ion', 'champions2024', 'reaver', 'singularity', 'overdrive', 'bubblegum', 'rgx'].flatMap(skin => [
     [`./assets/guns/sfx/${skin}/${skin}_shot.wav`, 'audio/wav'],
     [`./assets/guns/sfx/${skin}/${skin}_equip.wav`, 'audio/wav'],
     [`./assets/guns/sfx/${skin}/${skin}_mag_out.wav`, 'audio/wav'],

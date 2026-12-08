@@ -1,10 +1,10 @@
-import {names,teams,groups,hiddenDiff,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=56';
+import {names,teams,groups,hiddenDiff,choices,meleeChoices,selectors,board,weaponIcon} from './lobby.js?v=58';
 import * as T from './three.module.js';
 import {maps} from './maps.js?v=7';
 import {createMatch} from './match.js?v=75';
-import {createViewModel} from './viewmodel.js?v=91';
+import {createViewModel} from './viewmodel.js?v=93';
 import {isMelee,melees} from './arsenal.js?v=36';
-import {createDeckAudio} from './deck-audio.js?v=63';
+import {createDeckAudio} from './deck-audio.js?v=65';
 import {loadCrosshair,saveCrosshair,applyCrosshair,drawViewportCrosshair,parseValorantCode,exportValorantCode,studioMarkup,CROSSHAIR_PRESETS} from './crosshair.js?v=15';
 import {createDuelClient} from './duel-client.js?v=56';
 import {createDuelRoom,invited} from './duel-room.js?v=26';
@@ -102,7 +102,7 @@ watchCrosshairScale();
 let proUnlocked=false;
 try{proUnlocked=localStorage.getItem('df-pro-unlocked')==='1';}catch{}
 function unlockPro(){if(proUnlocked)return false;proUnlocked=true;try{localStorage.setItem('df-pro-unlocked','1');}catch{}return true;}
-const prefs={map:'ship',mode:'tdm',team:0,size:matchRules.tdm.size,breachSize:matchRules.breach.size,goal:matchRules.tdm.goal,knifeGoal:matchRules.knife.goal,sniperGoal:matchRules.sniper.goal,breachGoal:matchRules.breach.goal,diff:'normal',botPrimary:'random',primary:'ak47',melee:'nepal',akFinish:'gaia',m4Finish:M4_CHAMPIONS_FINISH,awmFinish:'reaver',deagleFinish:'singularity',butterflyFinish:'steel',m9Finish:'fade',kunaiFinish:'prime',karambitFinish:'default',wheel:'val',tod:'day',quality:coarse?'low':'high',vol:.8,fov:78};
+const prefs={map:'ship',mode:'tdm',team:0,size:matchRules.tdm.size,breachSize:matchRules.breach.size,goal:matchRules.tdm.goal,knifeGoal:matchRules.knife.goal,sniperGoal:matchRules.sniper.goal,breachGoal:matchRules.breach.goal,diff:'normal',botPrimary:'random',primary:'ak47',melee:'nepal',akFinish:'gaia',m4Finish:M4_CHAMPIONS_FINISH,awmFinish:'reaver',mp5Finish:'overdrive',deagleFinish:'singularity',butterflyFinish:'steel',m9Finish:'fade',kunaiFinish:'prime',karambitFinish:'default',wheel:'val',tod:'day',quality:coarse?'low':'high',vol:.8,fov:78};
 try{const saved=JSON.parse(localStorage.getItem('df-lobby')||'{}');
   for(const [key,[,opts]] of Object.entries(groups))if(opts.some(([v])=>v===saved[key]))prefs[key]=saved[key];
   if(saved.diff===hiddenDiff[0]&&proUnlocked)prefs.diff=hiddenDiff[0];
@@ -184,6 +184,7 @@ function applyPref(key){
   if(key==='akFinish'){view?.setAkFinish(prefs.akFinish);deckAudio.setAkFinish(prefs.akFinish);}
   if(key==='m4Finish'){view?.setM4Finish(prefs.m4Finish);deckAudio.setM4Finish(prefs.m4Finish);}
   if(key==='awmFinish'){view?.setAwmFinish(prefs.awmFinish);deckAudio.setAwmFinish(prefs.awmFinish);}
+  if(key==='mp5Finish'){view?.setMp5Finish(prefs.mp5Finish);deckAudio.setMp5Finish(prefs.mp5Finish);}
   if(key==='deagleFinish'){view?.setDeagleFinish(prefs.deagleFinish);deckAudio.setDeagleFinish(prefs.deagleFinish);}
   if(key==='butterflyFinish')view?.setButterflyFinish(prefs.butterflyFinish);
   if(key==='m9Finish')view?.setM9Finish(prefs.m9Finish);
@@ -227,7 +228,7 @@ function armory(inGame=false){
       ?'<div class="sectionTitle">主武器 PRIMARY · 已锁定</div><div class="weapons"><div class="weaponCard locked" aria-disabled="true"><small>狙击步枪 · 真人与电脑统一</small>'+weaponIcon('awm')+'<b>AWM</b><span>5 发 · 双倍率 · 全场同枪</span></div></div>'
       :'<div class="sectionTitle">主武器 PRIMARY</div>'+choices(prefs.primary))+
     '<div class="sectionTitle">近战武器 MELEE（F / Y 检视 · R 把玩）</div>'+meleeChoices(prefs.melee)+
-    selectors(prefs,['akFinish','m4Finish','awmFinish','deagleFinish','butterflyFinish','karambitFinish','m9Finish','kunaiFinish'])+
+    selectors(prefs,['akFinish','m4Finish','awmFinish','mp5Finish','deagleFinish','butterflyFinish','karambitFinish','m9Finish','kunaiFinish'])+
     '<p class="panelNote">'+(knife?'当前为 3v3 刀战模式，全场仅使用近战武器。出生区内更换近战立即生效，离开出生区后在下次复活时领取。':sniper?'当前为狙击对决：真人与电脑只能使用相同的枪械，主武器统一 AWM，副武器（沙漠之鹰）与手雷随身配备。近战武器可选，出生区内更换立即生效。':breach?'当前为单点爆破：支持 3v3 / 5v5 切换，可自由携带任意主武器与近战刀，副武器为沙漠之鹰，每队每回合配发 1–2 颗战术烟雾弹（4 号槽）。准备期更换立即生效，开战后在下回合领取。':'副武器和手雷随身配备。出生区内更换主武器或近战武器立即生效，离开出生区后在下次复活时领取。')+'</p>');
   bindPrefs();
   for(const b of panel.querySelectorAll('[data-weapon]'))b.onclick=()=>{
@@ -1299,7 +1300,7 @@ async function init(){
         startMatch:()=>start()
       };
     }
-    match=localMatch=createMatch({scene,camera,world,view,emit:hudEvent});for(const key of ['quality','tod','vol','fov','akFinish','m4Finish','awmFinish','deagleFinish','butterflyFinish','m9Finish','kunaiFinish','karambitFinish'])applyPref(key);setSound();resize();
+    match=localMatch=createMatch({scene,camera,world,view,emit:hudEvent});for(const key of ['quality','tod','vol','fov','akFinish','m4Finish','awmFinish','mp5Finish','deagleFinish','butterflyFinish','m9Finish','kunaiFinish','karambitFinish'])applyPref(key);setSound();resize();
     await view.ready;
     await prewarm();
     render(performance.now());drawMap($('chart'),null,true);renderer.setAnimationLoop(render);
