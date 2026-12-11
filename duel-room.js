@@ -1,7 +1,7 @@
 const inviteCode=new URLSearchParams(location.search).get('room');
 export const invited=/^[a-f0-9]{16}$/.test(inviteCode??'');
 const teamNames=['保卫者','潜伏者'];
-const mapNames={ship:'运输船',pyramid:'新金字塔',alley:'巷战'};
+const mapNames={ship:'运输船',pyramid:'新金字塔',alley:'巷战',villa:'雷霆山庄'};
 const modeNames={tdm:'团队竞技',sniper:'狙击对决',knife:'刀战',duel:'单挑'};
 const diffNames={easy:'简单',normal:'普通',hard:'困难',hell:'地狱',pro:'魔王'};
 
@@ -38,7 +38,7 @@ export function createDuelRoom({show,panel,notify,prefs,onPacket,onDisconnect}){
         '<button type="button" data-preset="2v2ai">2v2 补AI</button>'+
         '<button type="button" data-preset="3v3ai">3v3 补AI</button>'+
         '<button type="button" data-preset="coop">真人合作打AI</button></fieldset>'+
-        choiceButtons('地图','cfg-map',[['ship','运输船'],['pyramid','新金字塔'],['alley','巷战']],cfg.map)+
+        choiceButtons('地图','cfg-map',[['ship','运输船'],['pyramid','新金字塔'],['alley','巷战'],['villa','雷霆山庄']],cfg.map)+
         choiceButtons('模式','cfg-mode',[['tdm','团队竞技'],['sniper','狙击对决'],['knife','刀战']],cfg.mode)+
         choiceButtons('目标击杀','cfg-goal',[[10,'10'],[20,'20'],[30,'30'],[50,'50']],cfg.goal)+
         choiceButtons('保卫者 AI 数量','cfg-bot0',[0,1,2,3,4,5].map(n=>[n,n+' AI']),cfg.bots[0])+

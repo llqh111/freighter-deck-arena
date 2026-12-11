@@ -1315,7 +1315,13 @@ async function init(){
         lane1_door:{x:-13.9,y:0,z:-2.6,yaw:0.0,pitch:0.02},
         lane1:{x:-13.6,y:0,z:10.4,yaw:0.05,pitch:-0.02},
         lane3:{x:13.2,y:0,z:10.6,yaw:-0.05,pitch:-0.02},
-        white_room:{x:14.55,y:0,z:14.75,yaw:0.0,pitch:-0.02}
+        white_room:{x:14.55,y:0,z:14.75,yaw:0.0,pitch:-0.02},
+        villa_south_yard:{x:-2.2,y:0,z:12.8,yaw:0.25,pitch:0.04},
+        villa_ramp:{x:1.4,y:0,z:7.2,yaw:-0.52,pitch:0.18},
+        villa_span_roof:{x:0.0,y:3.04,z:0.0,yaw:0.0,pitch:-0.16},
+        villa_underpass:{x:-5.2,y:0,z:4.8,yaw:-0.35,pitch:0.03},
+        villa_west_stairs:{x:-17.1,y:0.54,z:2.8,yaw:0.0,pitch:0.22},
+        villa_west_2f_win:{x:-9.2,y:2.88,z:0.0,yaw:-Math.PI/2,pitch:-0.02}
       };
       if(shotName==='topdown'||shotName==='overview'){
         for(const sel of ['#menu','#mast','#foot','.map-preview','.shade']){

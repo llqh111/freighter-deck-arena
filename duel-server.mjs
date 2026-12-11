@@ -2,11 +2,12 @@ import * as T from './three.module.js';
 import {buildWorld} from './world.js';
 import {buildPyramidWorld} from './pyramid-world.js';
 import {buildAlleyWorld} from './alley-world.js';
+import {buildThunderVillaWorld} from './thunder-villa-world.js';
 import {createMatch} from './match.js';
 import {primaries,melees} from './arsenal.js?v=31';
 
 const step=1/60;
-const worlds={ship:buildWorld(),pyramid:buildPyramidWorld(),alley:buildAlleyWorld()};
+const worlds={ship:buildWorld(),pyramid:buildPyramidWorld(),alley:buildAlleyWorld(),villa:buildThunderVillaWorld()};
 const booleans=new Set(['forward','back','left','right','walk','sprint','crouch','jump','fire','aim','reload']);
 const viewActions=['equip','reload','shoot','meleeContact','flourish','fidget','inspect'];
 const effects=['impact','headshot','wound','muzzle','eject','explode'];
