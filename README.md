@@ -5,15 +5,15 @@
 **浏览器里的硬核第一人称战术射击游戏**\
 5 张经典竞技地图 · 5 大对局模式（含单点爆破 & 局域网 1v1）· 7 把可把玩近战 · 枪械涂装与音效 · 准星工坊 · 单文件离线可玩
 
-[Play Online](https://www.google.com/search?q=https%3A%2F%2Fllqh111.github.io%2Ffreighter-deck-arena%2F) [Three.js](https://www.google.com/search?q=https%3A%2F%2Fthreejs.org%2F)  [Offline HTML](https://www.google.com/search?q=.%2Ftransport-ship.html) [LAN 1v1](https://www.google.com/search?q=.%2Fduel-server.mjs)
+[Play Online](https://llqh111.github.io/freighter-deck-arena/) [Three.js](https://threejs.org/)  [Offline ZIP](https://github.com/llqh111/freighter-deck-arena/releases/download/thunder-villa-2026-12-11/freighter-thunder-villa-offline.zip) [LAN 1v1](./duel-server.mjs)
 
-**[立即在线开玩 ↗](https://www.google.com/search?q=https%3A%2F%2Fllqh111.github.io%2Ffreighter-deck-arena%2F)**
+**[立即在线开玩 ↗](https://llqh111.github.io/freighter-deck-arena/)**
 
 </div>
 
 ---
 
-**DECKFIRE（运输船 · 甲板交锋）** 是一款基于 **Three.js + 原生 ES Modules** 构建的浏览器第一人称射击游戏。项目无前端框架依赖、开发期零构建，既可通过 [GitHub Pages](https://www.google.com/search?q=https%3A%2F%2Fllqh111.github.io%2Ffreighter-deck-arena%2F) 或本地 Node 服务即开即玩，也支持一键打包为单文件离线版 [transport-ship.html](https://www.google.com/search?q=.%2Ftransport-ship.html)。
+**DECKFIRE（运输船 · 甲板交锋）** 是一款基于 **Three.js + 原生 ES Modules** 构建的浏览器第一人称射击游戏。项目无前端框架依赖、开发期零构建，既可通过 [GitHub Pages](https://llqh111.github.io/freighter-deck-arena/) 或本地 Node 服务即开即玩，也支持一键打包为单文件离线版 [transport-ship.html](./transport-ship.html)。
 
 游戏围绕「**手感诚实、快节奏短交火、武器可把玩**」三条原则打造：准星开合由真实弹道扩散公式实时驱动，融合 CS / CF / VALORANT 风格的枪械反馈、涂装声效与近战检视系统。
 
@@ -65,7 +65,7 @@ https://llqh111.github.io/freighter-deck-arena/
 
 ### 2. 本地运行（含局域网 1v1 好友房）
 
-需要 [Node.js](https://www.google.com/search?q=https%3A%2F%2Fnodejs.org%2F)（用于静态文件服务与 WebSocket 联机服务）：
+需要 [Node.js](https://nodejs.org/)（用于静态文件服务与 WebSocket 联机服务）：
 
 ```bash
 git clone https://github.com/llqh111/freighter-deck-arena.git
@@ -84,7 +84,7 @@ npm start            # 启动服务 → http://localhost:8787（支持 PORT 环�
 
 ### 4. 单文件离线版
 
-仓库内置预构建的 [transport-ship.html](https://www.google.com/search?q=.%2Ftransport-ship.html)（内联全部 JS/CSS、天空盒、音频与 GLB 模型），下载后**双击即可离线游玩**（`file://` 协议下自动隐藏联机入口）。修改源码后重新构建：
+[下载含雷霆山庄的离线 ZIP](https://github.com/llqh111/freighter-deck-arena/releases/download/thunder-villa-2026-12-11/freighter-thunder-villa-offline.zip)，解压后**双击 `transport-ship.html` 即可离线游玩**。文件已内联 JS/CSS、天空盒、音频与 GLB 模型；`file://` 协议下自动隐藏联机入口。修改源码后重新构建：
 
 ```bash
 npm run build:offline
@@ -125,7 +125,7 @@ node tools/render-three-views.mjs    # 生成新金字塔三视图 SVG
 
 ## 武器库与数值一览
 
-> 以下数据由 `node tools/ttk.mjs` 直接从 [arsenal.js](https://www.google.com/search?q=.%2Farsenal.js) 按运行时同一套护甲与衰减公式实时计算（满血 `100 HP` + 满甲 `100 Armor`，护甲按 `1 - 穿甲系数` 吸收伤害）。
+> 以下数据由 `node tools/ttk.mjs` 直接从 [arsenal.js](./arsenal.js) 按运行时同一套护甲与衰减公式实时计算（满血 `100 HP` + 满甲 `100 Armor`，护甲按 `1 - 穿甲系数` 吸收伤害）。
 
 ### 主武器与副武器（满甲躯干命中）
 
@@ -196,10 +196,10 @@ freighter-deck-arena/
 
 ## 致谢与许可
 
-* **3D 引擎**：[Three.js](https://www.google.com/search?q=https%3A%2F%2Fthreejs.org%2F)（MIT License，见 [THREE-LICENSE.txt](https://www.google.com/search?q=.%2FTHREE-LICENSE.txt)）
-* **全景天空**：Kloofendal 48d Partly Cloudy，来自 [Poly Haven](https://www.google.com/search?q=https%3A%2F%2Fpolyhaven.com%2Fa%2Fkloofendal_48d_partly_cloudy)（CC0）
-* **蝴蝶刀音效采样**：[Wyzowl SFX Kit](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Fwyzowl%2Fsfx-kit)（CC0 1.0，见 [assets/butterfly/NOTICE.txt](https://www.google.com/search?q=.%2Fassets%2Fbutterfly%2FNOTICE.txt)）
-* **枪械与机械开关音效**：The Free Firearm Sound Library & Equipment Clicks II，来自 OpenGameArt（CC0 1.0，见 [assets/guns/sfx/NOTICE.txt](https://www.google.com/search?q=.%2Fassets%2Fguns%2Fsfx%2FNOTICE.txt)）
-* **脚步声音效**：Metal Footsteps on Concrete & Fantozzi's Footsteps，来自 OpenGameArt（CC0 1.0，见 [assets/footsteps/NOTICE.txt](https://www.google.com/search?q=.%2Fassets%2Ffootsteps%2FNOTICE.txt)）
-* **爪刀模型**：[LOW POLY KARAMBİT BIÇAĞI](https://www.google.com/search?q=https%3A%2F%2Fsketchfab.com%2F3d-models%2Flow-poly-karambit-bicagi-9f48d6ee01584347ad54df3526170bd9) by OldTÜRK34（CC-BY 4.0，见 [assets/karambit/NOTICE.txt](https://www.google.com/search?q=.%2Fassets%2Fkarambit%2FNOTICE.txt)）
-* **玩法与美术参考**：经典团队竞技与爆破地图设计、CS / CF / VALORANT 战斗反馈；参考原作 [transport-ship](https://www.google.com/search?q=https%3A%2F%2Fclaude-opus-5-5-cf-transport-ship.pages.dev%2F)
+* **3D 引擎**：[Three.js](https://threejs.org/)（MIT License，见 [THREE-LICENSE.txt](./THREE-LICENSE.txt)）
+* **全景天空**：Kloofendal 48d Partly Cloudy，来自 [Poly Haven](https://polyhaven.com/a/kloofendal_48d_partly_cloudy)（CC0）
+* **蝴蝶刀音效采样**：[Wyzowl SFX Kit](https://github.com/wyzowl/sfx-kit)（CC0 1.0，见 [assets/butterfly/NOTICE.txt](./assets/butterfly/NOTICE.txt)）
+* **枪械与机械开关音效**：The Free Firearm Sound Library & Equipment Clicks II，来自 OpenGameArt（CC0 1.0，见 [assets/guns/sfx/NOTICE.txt](./assets/guns/sfx/NOTICE.txt)）
+* **脚步声音效**：Metal Footsteps on Concrete & Fantozzi's Footsteps，来自 OpenGameArt（CC0 1.0，见 [assets/footsteps/NOTICE.txt](./assets/footsteps/NOTICE.txt)）
+* **爪刀模型**：[LOW POLY KARAMBİT BIÇAĞI](https://sketchfab.com/3d-models/low-poly-karambit-bicagi-9f48d6ee01584347ad54df3526170bd9) by OldTÜRK34（CC-BY 4.0，见 [assets/karambit/NOTICE.txt](./assets/karambit/NOTICE.txt)）
+* **玩法与美术参考**：经典团队竞技与爆破地图设计、CS / CF / VALORANT 战斗反馈；参考原作 [transport-ship](https://claude-opus-5-5-cf-transport-ship.pages.dev/)
