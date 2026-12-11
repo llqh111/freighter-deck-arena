@@ -2,6 +2,7 @@ import {buildWorld} from './world.js?v=25';
 import {buildPyramidWorld} from './pyramid-world.js?v=4';
 import {buildBreachWorld} from './breach-world.js';
 import {buildAlleyWorld} from './alley-world.js?v=1';
+import {buildThunderVillaWorld} from './thunder-villa-world.js?v=1';
 
 export const maps={
   ship:{
@@ -47,7 +48,18 @@ export const maps={
     legend:['保卫者庭院','潜伏者庭院','横向中桥方向'],
     readyText:'街区就绪',
     build:buildAlleyWorld
+  },
+  villa:{
+    id:'villa',
+    name:'雷霆山庄',
+    eng:'THUNDER VILLA',
+    intro:'经典端游双院双层庄园团队竞技：南北砂土院场与越野车掩体、东西二层主楼木楼梯与对射窗、中央长跨屋顶斜板与下层穿行通道，支持 3v3 至 8v8 上下立体对抗。',
+    mapTitle:'山庄平面图',
+    radarLabel:'山庄雷达',
+    legend:['保卫者院场','潜伏者院场','斜板登顶路线'],
+    readyText:'山庄就绪',
+    build:buildThunderVillaWorld
   }
 };
 
-export const mapOrder=['ship','pyramid','alley'];
+export const mapOrder=['ship','pyramid','alley','villa'];

@@ -655,7 +655,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     let end=limit;
     for(const ob of intersections){
       hitPos.copy(srcVec).addScaledVector(direction,ob.distance);world.fx.impact(hitPos,ob.n,ob.s.material);sfx(ob.s.material==='wood'?'timber':'clang',id,hitPos,{volume:.13});
-      if(ob.s.material==='wood'&&def.power>=1&&!wood){wood=true;factor*=Math.min(.72,.30+.15*def.power);continue;}
+      if(ob.s.material==='wood'&&ob.s.penetrable!==false&&def.power>=1&&!wood){wood=true;factor*=Math.min(.72,.30+.15*def.power);continue;}
       end=ob.distance;factor=0;break;
     }
     if(hit&&factor&&hit.unit.shield<=0){
@@ -967,7 +967,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         if(b.ventUsed){
           const nearExit=Math.hypot(b.x-vent.exit.x,b.z-vent.exit.z)<=3.2;
           const pastExit=transverse?nearExit:((b.z-vent.exit.z)*dirZ>=1.5||nearExit);
-          const offGallery=transverse?(Math.abs(b.z-vent.exit.z)>3.8):(Math.abs(b.x-vent.exit.x)>3.2);
+          const offGallery=transverse?(Math.abs(b.z-vent.exit.z)>3.8):(b.x<Math.min(vent.entry.x,vent.exit.x)-3.2||b.x>Math.max(vent.entry.x,vent.exit.x)+3.2);
           if(pastExit||offGallery){b.ventUsed=false;b.ventDone=true;}
           else return {...vent.exit,y:vent.exit.y??0};
         }
@@ -982,7 +982,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(b.role==='sniper'){
       const spots=world.ai?.snipers?.[b.team]??(b.team===0?[{x:0,z:18.7},{x:-7.8,z:13.5},{x:7.8,z:12.5}]:[{x:0,z:-18.7},{x:7.8,z:-13.5},{x:-7.8,z:-12.5}]);
       if(spots?.length){
-        const rotate=world.id==='alley';
+        const rotate=world.id==='alley'||Boolean(world.ai?.rotateSnipers);
         const holdingSpot=b.holdPos&&b.holdPos.isSniper&&clock<=b.holdUntil;
         if(holdingSpot)return b.holdPos;
         if(rotate&&b.holdPos?.isSniper)b.holdPos=null;
@@ -1016,10 +1016,16 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         ? clamp(midZ+(Math.random()-.5)*halfZ*.5,loZ+3.5,hiZ-3.5)
         : clamp(b.z+dirZ*(b.role==='sniper'?(7.5+Math.random()*6):(9+Math.random()*8)),loZ+3.5,hiZ-3.5);
       if(deepEnemy)b.lane=((b.lane+2)%3)-1;
-      const targetX=clamp(laneX+(Math.random()-.5)*(b.lane===0&&world.ai?.bridgeY?2.8:4.5),loX,hiX);
-      const wantBridge=world.ai?.bridgeY&&Math.abs(advanceZ)<4.2&&((b.id+Math.floor(clock/12))%3===0);
-      const targetY=world.ai?.bridgeY?(wantBridge?world.ai.bridgeY:(Math.abs(advanceZ)<4.2&&Math.abs(targetX)<3.5?0:undefined)):undefined;
-      b.holdPos=clampOutOfEnemySpawn(b,{x:wantBridge?(Math.random()-.5)*4.2:targetX,z:wantBridge?(Math.random()-.5)*1.6:advanceZ,y:targetY});
+      const anchors=world.ai?.upperAnchors;
+      if(anchors?.length&&((b.id+Math.floor(clock/9))%5<2)){
+        const pick=anchors[(b.id*2+Math.floor(clock/7))%anchors.length];
+        b.holdPos=clampOutOfEnemySpawn(b,{x:pick.x+(Math.random()-.5)*1.2,z:pick.z+(Math.random()-.5)*1.2,y:pick.y});
+      }else{
+        const targetX=clamp(laneX+(Math.random()-.5)*(b.lane===0&&world.ai?.bridgeY?2.8:4.5),loX,hiX);
+        const wantBridge=world.ai?.bridgeY&&Math.abs(advanceZ)<4.2&&((b.id+Math.floor(clock/12))%3===0);
+        const targetY=world.ai?.bridgeY?(wantBridge?world.ai.bridgeY:(Math.abs(advanceZ)<4.2&&Math.abs(targetX)<3.5?0:undefined)):undefined;
+        b.holdPos=clampOutOfEnemySpawn(b,{x:wantBridge?(Math.random()-.5)*4.2:targetX,z:wantBridge?(Math.random()-.5)*1.6:advanceZ,y:targetY});
+      }
       b.holdUntil=clock+5+Math.random()*4;
     }
     return b.holdPos;

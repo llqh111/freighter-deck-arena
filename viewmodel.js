@@ -122,7 +122,7 @@ export function createViewModel(playMotionSound = () => {}) {
   const yAxis = new T.Vector3(0, 1, 0);
   function syncEnv(mapId = 'ship', tod = 'day') {
     const late = tod === 'late' || tod === 'dusk' || tod === 'sunset';
-    if (mapId === 'pyramid' || mapId === 'alley') {
+    if (mapId === 'pyramid' || mapId === 'alley' || mapId === 'villa') {
       hemi.color.setHex(late ? 0xffc88a : 0xe8f3ff);
       hemi.groundColor.setHex(late ? 0x8f6c4a : 0xc9a576);
       hemi.intensity = late ? 1.38 : 1.62;
