@@ -209,12 +209,16 @@ export function createFrameSampler(targetMs = 60000) {
   let elapsedMs = 0;
   let active = false;
   let done = false;
+  let dirty = true;
+  let cachedSummary = {count: 0, elapsedMs: 0, p95Ms: null, avgFps: null, done: false};
 
   function start() {
     samples = [];
     elapsedMs = 0;
     active = true;
     done = false;
+    dirty = true;
+    cachedSummary = {count: 0, elapsedMs: 0, p95Ms: null, avgFps: null, done: false};
   }
 
   function record(dtMs, {playing = false, hidden = false} = {}) {
@@ -222,6 +226,7 @@ export function createFrameSampler(targetMs = 60000) {
     if (!Number.isFinite(dtMs) || dtMs <= 0) return;
     samples.push(dtMs);
     elapsedMs += dtMs;
+    dirty = true;
     if (elapsedMs >= targetMs) {
       done = true;
       active = false;
@@ -229,12 +234,18 @@ export function createFrameSampler(targetMs = 60000) {
   }
 
   function summary() {
-    if (!samples.length) return {count: 0, elapsedMs: 0, p95Ms: null, avgFps: null, done};
+    if (!dirty) return cachedSummary;
+    dirty = false;
+    if (!samples.length) {
+      cachedSummary = {count: 0, elapsedMs: 0, p95Ms: null, avgFps: null, done};
+      return cachedSummary;
+    }
     const sorted = [...samples].sort((a, b) => a - b);
     const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95));
     const p95Ms = Number(sorted[idx].toFixed(2));
     const avgFps = elapsedMs > 0 ? Number(((samples.length * 1000) / elapsedMs).toFixed(1)) : null;
-    return {count: samples.length, elapsedMs: Math.round(elapsedMs), p95Ms, avgFps, done};
+    cachedSummary = {count: samples.length, elapsedMs: Math.round(elapsedMs), p95Ms, avgFps, done};
+    return cachedSummary;
   }
 
   return {start, record, summary};

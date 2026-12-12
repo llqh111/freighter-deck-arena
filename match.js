@@ -1,6 +1,6 @@
 import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=9';
 import * as T from './three.module.js';
-import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=37';
+import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=38';
 import {karambitContactTime} from './karambit-motion.js?v=25';
 import {butterflyContactTime} from './butterfly-motion.js?v=25';
 import {bayonetContactTime} from './bayonet-timing.js?v=3';
@@ -184,8 +184,10 @@ const STEP=.22, HEIGHT=1.74;
 // Keeping both movement and navigation on this footprint avoids phantom corners.
 function collider(s){
   const yaw=s.yaw||0, c=Math.cos(yaw), n=Math.sin(yaw);
+  const hx=Math.abs(c)*s.w/2+Math.abs(n)*s.d/2;
+  const hz=Math.abs(n)*s.w/2+Math.abs(c)*s.d/2;
   const box=new T.Box3(new T.Vector3(-s.w/2,s.bottom,-s.d/2),new T.Vector3(s.w/2,s.top,s.d/2));
-  return {...s,c,n,box};
+  return {...s,c,n,minX:s.x-hx,maxX:s.x+hx,minZ:s.z-hz,maxZ:s.z+hz,box};
 }
 function footprint(x,z,s,r=RADIUS){
   const dx=x-s.x,dz=z-s.z;
@@ -750,26 +752,38 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(grounded)jumpVel=0;
   }
   const bayonetSurface={material:'metal',normal:new T.Vector3()};
-  function wallDistance(origin,direction,max,surface){
+  function wallDistance(origin,direction,max,surface,anyHit=false){
     ray.set(origin,direction);
     let dist=max;
+    const ox=origin.x,oy=origin.y,oz=origin.z;
+    const dx=direction.x,dy=direction.y,dz=direction.z;
+    const ex=ox+dx*max,ey=oy+dy*max,ez=oz+dz*max;
+    const rMinX=ox<ex?ox:ex,rMaxX=ox>ex?ox:ex;
+    const rMinY=oy<ey?oy:ey,rMaxY=oy>ey?oy:ey;
+    const rMinZ=oz<ez?oz:ez,rMaxZ=oz>ez?oz:ez;
+    if(anyHit&&dy<-.0001){
+      const g=-oy/dy;
+      if(g<dist)return g;
+    }
     for(const s of colliders){
-      const x=origin.x-s.x,z=origin.z-s.z;
-      localRay.origin.set(x*s.c-z*s.n,origin.y,x*s.n+z*s.c);
-      localRay.direction.set(direction.x*s.c-direction.z*s.n,direction.y,direction.x*s.n+direction.z*s.c);
+      if(s.maxX<rMinX||s.minX>rMaxX||s.maxZ<rMinZ||s.minZ>rMaxZ||s.top<rMinY||s.bottom>rMaxY)continue;
+      const x=ox-s.x,z=oz-s.z;
+      localRay.origin.set(x*s.c-z*s.n,oy,x*s.n+z*s.c);
+      localRay.direction.set(dx*s.c-dz*s.n,dy,dx*s.n+dz*s.c);
       if(!localRay.intersectBox(s.box,tmp))continue;
       const distance=localRay.origin.distanceTo(tmp);
       if(distance>=dist)continue;
+      if(anyHit)return distance;
       dist=distance;
       if(surface){
         const nx=Math.abs(Math.abs(tmp.x)-s.w/2)<.002?Math.sign(tmp.x):0;
         const nz=!nx&&Math.abs(Math.abs(tmp.z)-s.d/2)<.002?Math.sign(tmp.z):0;
-        surface.normal.set(nx*s.c+nz*s.n,nx||nz?0:direction.y<0?1:-1,nz*s.c-nx*s.n);
+        surface.normal.set(nx*s.c+nz*s.n,nx||nz?0:dy<0?1:-1,nz*s.c-nx*s.n);
         surface.material=s.material||'metal';
       }
     }
-    if(direction.y<-.0001&&-origin.y/direction.y<dist){
-      dist=-origin.y/direction.y;
+    if(dy<-.0001&&-oy/dy<dist){
+      dist=-oy/dy;
       if(surface){surface.normal.set(0,1,0);surface.material='metal';}
     }
     return dist;
@@ -790,16 +804,17 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     return len>0 && clearSight(eye,aim.multiplyScalar(1/len),len);
   }
   function clearSight(origin,direction,distance){
-    return (!breach||!smoke.blocks(origin,direction,distance))&&wallDistance(origin,direction,distance)>=distance-.02;
+    return (!breach||!smoke.blocks(origin,direction,distance))&&wallDistance(origin,direction,distance-.02,null,true)>=distance-.02;
   }
   function applyGunGameTierEquip(a){
     const tierDef=GUN_GAME_TIERS[a.tier];
     if(!tierDef)return;
-    a.inventory=loadout(primary,melee,'gunGame',tierDef.weapon);
+    a.inventory=loadout(primary,a===p?melee:(a.melee||'knife'),'gunGame',tierDef.weapon);
     a.slot=0;
     a.burst=newBurst();
     a.ammoRefillIn=0;
     if(a===p){
+      if(lastSlot>=a.inventory.length)lastSlot=0;
       pendingStrike=null;
       loadTimer=0;
       restoreZoom=0;
@@ -2116,11 +2131,11 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }return 'respawn';
     }
     if(action==='melee'&&melees.includes(value)){
-      if(pistolMode||gunGameMode)return null;
       melee=value;
-      if(p.alive&&inSpawnZone(p)){
-        const mSlot=meleeSlotFor(state.mode);
-        p.inventory[mSlot]=loadout(primary,melee,state.mode)[mSlot];
+      const mSlot=meleeSlotFor(state.mode);
+      if(p.alive&&inSpawnZone(p)&&mSlot>=0&&p.inventory[mSlot]){
+        const ggWeapon=gunGameMode?GUN_GAME_TIERS[p.tier||0]?.weapon:null;
+        p.inventory[mSlot]=loadout(primary,melee,state.mode,ggWeapon)[mSlot];
         useSlot(mSlot,true);
         return 'now';
       }return 'respawn';
@@ -2141,7 +2156,11 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       if(!p.alive&&(action==='interact'||action==='fire')&&value){showBreachSpectator(true);breachCamera();hud();return;}
       if(breach.phase==='between')return;
     }
-    if(action==='slot'){useSlot(value);return;}
+    if(action==='slot'){
+      const mSlot=meleeSlotFor(state.mode);
+      if(value===2&&!p.inventory[2]&&mSlot===1&&p.inventory[1]){useSlot(1);return;}
+      useSlot(value);return;
+    }
     if(action==='last'){if(p.inventory.length>1)useSlot(lastSlot);return;}
     if(action==='wheelQuick'){
       if(!p.alive)return;
@@ -2158,7 +2177,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
       if(value<0){
         const mSlot=meleeSlotFor(state.mode);
-        if(mSlot>=0&&p.slot!==mSlot)useSlot(mSlot);
+        if(mSlot>=0&&p.inventory[mSlot]&&p.slot!==mSlot)useSlot(mSlot);
         else{
           view.flourish?.();
           if(!timedMeleeContacts[active(p).id])sfx('equip',active(p).id);
@@ -2210,8 +2229,8 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     for(const a of managed){
       a.shield=Math.max(0,a.shield-dt);a.radarT=Math.max(0,a.radarT-dt);a.tag=Math.max(0,a.tag-dt);a.flinch=Math.max(0,(a.flinch||0)-dt);
       if(pistolMode&&a.alive){
-        const cw=active(a);
-        if(cw&&cw.ammo===0&&cw.reserve===0){
+        const cw=a.inventory[0];
+        if(cw&&!isMelee(cw.id)&&cw.ammo===0&&cw.reserve===0){
           if(!(a.ammoRefillIn>0))a.ammoRefillIn=2.0;
           else{
             a.ammoRefillIn=Math.max(0,a.ammoRefillIn-dt);

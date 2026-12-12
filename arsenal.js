@@ -42,15 +42,18 @@ export function loadout(primary,melee='nepal',mode='tdm',gunGameWeapon=null){
   const m=melees.includes(melee)?melee:'nepal';
   let ids;
   if(mode==='knife')ids=[m];
-  else if(mode==='pistol')ids=['deagle'];
-  else if(mode==='gunGame')ids=[arsenal[gunGameWeapon]?gunGameWeapon:'mp5'];
+  else if(mode==='pistol')ids=['deagle',m];
+  else if(mode==='gunGame'){
+    const gg=arsenal[gunGameWeapon]?gunGameWeapon:'mp5';
+    ids=isMelee(gg)?[gg]:[gg,m];
+  }
   else ids=[mode==='sniper'?sniperPrimary:primary,'deagle',m,'he'];
   return ids.map(id=>({id,ammo:arsenal[id].mag,max:arsenal[id].mag,reserve:arsenal[id].reserve}));
 }
-// 近战所在的槽位索引：刀战 0，手枪战/武器进阶无固定近战槽(-1)，其余 [主/副/近战/手雷] 为 2。
+// 近战所在的槽位索引：刀战 0，手枪战/武器进阶（1-5 阶）1，其余 [主/副/近战/手雷] 为 2。
 export function meleeSlotFor(mode){
   if(mode==='knife')return 0;
-  if(mode==='pistol'||mode==='gunGame')return -1;
+  if(mode==='pistol'||mode==='gunGame')return 1;
   return 2;
 }
 export const skills={

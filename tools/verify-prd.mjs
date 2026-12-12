@@ -284,16 +284,30 @@ console.log('=== PRD 验收用例 09-01 ~ 11-02 ===');
   assert(ggSim.match.state.phase === 'ended', '10-04/05 GunGame simulation should finish');
   const maxTier = Math.max(...ggSim.match.state.scoreboard.map(r => r.tier));
   assert(maxTier >= 2, `10-04 bots should advance through weapon tiers (reached tier ${maxTier})`);
-  assert(ggSim.match.state.inventory.length === 1 && ggSim.match.state.inventory[0].id === GUN_GAME_TIERS[0].weapon, '10-04 idle player stays at tier 1 mp5 single slot');
+  assert(ggSim.match.state.inventory.length === 2 && ggSim.match.state.inventory[0].id === GUN_GAME_TIERS[0].weapon && ggSim.match.state.inventory[1].id === 'nepal', '10-04 idle player stays at tier 1 mp5 + melee slots');
 
   const stage = createMatch(makeStubs(worlds.ship));
-  stage.start({mode:'gunGame',players:8,diff:'normal'});
+  stage.start({mode:'gunGame',players:8,diff:'normal',melee:'karambit'});
+  // Verify player can switch to knife and back during tiers 1-5 (via slot 1, key 3 alias, wheelQuick, last)
+  stage.input('slot', 1);
+  assert(stage.state.slot === 1 && stage.state.weapon === 'karambit', '10-04 gunGame player can switch to melee slot 1');
+  stage.input('slot', 0);
+  assert(stage.state.slot === 0 && stage.state.weapon === 'mp5', '10-04 gunGame player can switch back to tier weapon');
+  stage.input('slot', 2);
+  assert(stage.state.slot === 1 && stage.state.weapon === 'karambit', '10-04 gunGame key 3 alias switches to melee');
+  stage.input('wheelQuick', 1);
+  assert(stage.state.slot === 0 && stage.state.weapon === 'mp5', '10-04 gunGame wheelQuick up switches back to gun');
   const player = stage.state.player;
   Object.assign(player, {tier:4, tierKills:1, tierTotal:8, alive:false, respawn:0.001});
   stage.update(1 / 60);
   stage.hud();
   assert(stage.state.tier === 5 && stage.state.tierKills === 1 && stage.state.tierTotal === 8 &&
-    stage.state.weapon === 'deagle', '10-04 death at 8 must restore tier 5 and its progress');
+    stage.state.weapon === 'deagle' && stage.state.inventory.length === 2 && stage.state.inventory[1].id === 'karambit', '10-04 death at 8 must restore tier 5 and its progress with melee');
+  // Tier 6 (knife) should stay single-slot without duplicate melee
+  Object.assign(player, {tier:5, tierKills:0, tierTotal:9, alive:false, respawn:0.001});
+  stage.update(1 / 60);
+  stage.hud();
+  assert(stage.state.tier === 6 && stage.state.inventory.length === 1 && stage.state.weapon === 'knife', '10-04 tier 6 final knife stays single-slot');
   assert(ggSim.match.state.finalResult.someoneCleared && !ggSim.match.state.finalResult.cleared,
     '10-05 verify a bot finished the final tier');
   // Verify timeout leader without clear does NOT grant gungame_clear badge or fastestClearSec
@@ -309,26 +323,33 @@ console.log('=== PRD 验收用例 09-01 ~ 11-02 ===');
   console.log('[PASS] 10-04 & 10-05 武器进阶阶表、超时领先胜出与电脑通关验证');
 }
 
-// 10-06: Pistol mode single slot, reserve refill after 2s, return to TDM preserves loadout
+// 10-06: Pistol mode deagle + melee slots, knife switching, reserve refill after 2s, return to TDM preserves loadout
 {
   const stubs = makeStubs(worlds.ship);
   const m = createMatch(stubs);
   m.start({mode: 'pistol', size: 4, goal: 30, diff: 'normal', primary: 'ak47', melee: 'karambit'});
-  assert(m.state.inventory.length === 1 && m.state.inventory[0].id === 'deagle', '10-06 pistol must have single deagle slot');
-  assert(m.input('primary', 'ak47') === null && m.input('melee', 'nepal') === null, '10-06 pistol rejects weapon swaps');
-  m.input('slot', 1); m.input('cycle', 1); m.input('wheelQuick', -1);
-  assert(m.state.slot === 0 && m.state.weapon === 'deagle', '10-06 slot/cycle/wheel stay on deagle');
-  // Drain ammo & reserve
+  assert(m.state.inventory.length === 2 && m.state.inventory[0].id === 'deagle' && m.state.inventory[1].id === 'karambit', '10-06 pistol must have deagle + melee slots');
+  assert(m.input('primary', 'ak47') === null, '10-06 pistol rejects primary weapon swaps');
+  m.input('slot', 1);
+  assert(m.state.slot === 1 && m.state.weapon === 'karambit', '10-06 slot 1 switches to melee');
+  m.input('wheelQuick', 1);
+  assert(m.state.slot === 0 && m.state.weapon === 'deagle', '10-06 wheelQuick up switches back to deagle');
+  m.input('slot', 2);
+  assert(m.state.slot === 1 && m.state.weapon === 'karambit', '10-06 key 3 alias switches to melee');
+  m.input('last', true);
+  assert(m.state.slot === 0 && m.state.weapon === 'deagle', '10-06 last switches back to deagle');
+  // Drain ammo & reserve; verify refill still works even while holding knife
   m.state.inventory[0].ammo = 0;
   m.state.inventory[0].reserve = 0;
+  m.input('slot', 1);
   for (let i = 0; i < 60; i++) m.update(1 / 60);
   assert(m.state.ammoRefillIn > 0 && m.state.inventory[0].reserve === 0, '10-06 reserve waits 2s before refill');
   for (let i = 0; i < 70; i++) m.update(1 / 60);
-  assert(m.state.inventory[0].reserve === 35 && m.state.ammo === 0, '10-06 reserve refills after 2s and still requires reload');
+  assert(m.state.inventory[0].reserve === 35 && m.state.inventory[0].ammo === 0, '10-06 reserve refills after 2s and still requires reload');
   // Switch back to TDM with original primary/melee
   m.start({mode: 'tdm', size: 6, goal: 50, diff: 'normal', primary: 'ak47', melee: 'karambit'});
   assert(m.state.inventory.length === 4 && m.state.inventory[0].id === 'ak47' && m.state.inventory[2].id === 'karambit', '10-06 TDM restores 4-slot loadout');
-  console.log('[PASS] 10-06 手枪战单槽限制、耗尽 2s 补弹与返回团竞恢复');
+  console.log('[PASS] 10-06 手枪战沙鹰+近战切刀、耗尽 2s 补弹与返回团竞恢复');
 }
 
 // 10-07: Cross-midnight daily challenge attribution & single reward

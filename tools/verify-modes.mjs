@@ -69,7 +69,7 @@ check((tdm.state.actors || []).some(b => b.primary !== 'awm'), 'TDM 电脑应保
 const knife = make(() => {});
 knife.start({mode: 'knife', team: 0, goal: 15, diff: 'normal', primary: 'ak47', melee: 'malay'});
 check(knife.state.inventory.length === 1 && knife.state.inventory[0].id === 'malay', '刀战应为单槽纯近战');
-check(meleeSlotFor('sniper') === 2 && meleeSlotFor('tdm') === 2 && meleeSlotFor('knife') === 0, 'meleeSlotFor 映射不对');
+check(meleeSlotFor('sniper') === 2 && meleeSlotFor('tdm') === 2 && meleeSlotFor('knife') === 0 && meleeSlotFor('pistol') === 1 && meleeSlotFor('gunGame') === 1, 'meleeSlotFor 映射不对');
 
 console.log('狙击对决：' + ticks + ' tick · 阶段 ' + s.phase + ' · 比分 ' + s.score.join(':') + ' · 弹药 ' + s.ammo + '/' + s.reserve + ' · ' + s.weapon);
 

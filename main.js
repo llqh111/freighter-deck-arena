@@ -1,9 +1,9 @@
 import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=60';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=8';
-import {createMatch} from './match.js?v=77';
+import {createMatch} from './match.js?v=78';
 import {createViewModel} from './viewmodel.js?v=95';
-import {isMelee,melees} from './arsenal.js?v=37';
+import {isMelee,melees} from './arsenal.js?v=38';
 import {createDeckAudio} from './deck-audio.js?v=67';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';
 import {createDuelClient} from './duel-client.js?v=57';
@@ -13,8 +13,10 @@ import {breachRules,sideName} from './breach-round.js';
 import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=2';
 import {AK_PRISM_FINISH,drawRifleBadge,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {createCareerStore,formatRatio,localDateKey} from './career.js';
-import {createBootController,createFpsAdvisor,createFrameSampler,getFrustrationOffer,selectGoalLine,selectSecondaryAction} from './v12-flow.js';
+import {createBootController,createFpsAdvisor,createFrameSampler,getFrustrationOffer,selectGoalLine,selectSecondaryAction} from './v12-flow.js?v=2';
 
+const fpsAdvisor = createFpsAdvisor();
+const frameSampler = createFrameSampler(60000);
 const perfMetrics = globalThis.__DECKFIRE_PERF__ = {
   navStart: 0,
   readyAt: null,
@@ -24,10 +26,8 @@ const perfMetrics = globalThis.__DECKFIRE_PERF__ = {
   firstInputAt: null,
   firstInputPresentedAt: null,
   stageTimings: {mapMs: null, assetsMs: null, readyingMs: null},
-  frameSample: null
+  get frameSample(){ return frameSampler.summary(); }
 };
-const fpsAdvisor = createFpsAdvisor();
-const frameSampler = createFrameSampler(60000);
 let sessionCompletedMatches = 0;
 let rematchLocked = false;
 const careerStore = createCareerStore();
@@ -197,9 +197,9 @@ function summary(){
     :duel?(isOfflineBuild?'单挑电脑':'单挑电脑或局域网好友')+'，先得 '+goal+' 分获胜。'
     :knife?'仅限近战，队伍先得 '+goal+' 分获胜。'
     :sniper?'全场统一 AWM，队伍先得 '+goal+' 分获胜。'
-    :pistol?'全员只用沙漠之鹰，队伍先得 '+goal+' 分获胜。'
+    :pistol?'全员使用沙漠之鹰（可切刀），队伍先得 '+goal+' 分获胜。'
     :ffa?'全场都是对手，个人先得 '+goal+' 分获胜。'
-    :gunGame?'自动换装，率先完成 6 阶共 10 次击杀获胜。'
+    :gunGame?'自动换装（可切刀），率先完成 6 阶共 10 次击杀获胜。'
     :'与队友并肩作战，队伍先得 '+goal+' 分获胜。';
   if($('ruleSummary')){
     $('ruleSummary').textContent=breach?('每回合 '+Math.round(matchDuration(prefs.mode,sz))+' 秒 · 先赢 '+goal+' 回合结束')
@@ -221,7 +221,7 @@ function summary(){
       btn.setAttribute('aria-pressed',String(Number(btn.dataset.value)===prefs.breachSize));
     }
   }
-  $('primaryName').textContent=knife?('纯近战 · '+names[prefs.melee]):sniper?('AWM 锁定 · '+names[prefs.melee]):pistol?'沙漠之鹰 · 单槽手枪战':gunGame?'6 阶自动进阶 · 全员同表':(names[prefs.primary]+' · '+names[prefs.melee]);
+  $('primaryName').textContent=knife?('纯近战 · '+names[prefs.melee]):sniper?('AWM 锁定 · '+names[prefs.melee]):pistol?('沙漠之鹰 · '+names[prefs.melee]):gunGame?('6 阶自动进阶 · '+names[prefs.melee]):(names[prefs.primary]+' · '+names[prefs.melee]);
   $('openMap').setAttribute('aria-label','查看'+m.mapTitle);
   for(const btn of $('mapPick').querySelectorAll('[data-pref=map]')){
     btn.setAttribute('aria-pressed',String(btn.dataset.value===prefs.map));
@@ -305,17 +305,17 @@ function armory(inGame=false){
   const knife=currentMode==='knife',sniper=currentMode==='sniper',breach=currentMode==='breach',pistol=currentMode==='pistol',gunGame=currentMode==='gunGame';
   const note=knife?'当前为 3v3 刀战模式，全场仅使用近战武器。出生区内更换近战立即生效，离开出生区后在下次复活时领取。'
     :sniper?'当前为狙击对决：真人与电脑只能使用相同的枪械，主武器统一 AWM，副武器（沙漠之鹰）与手雷随身配备。近战武器可选，出生区内更换立即生效。'
-    :pistol?'当前为手枪战：全场固定单槽沙漠之鹰，下方可切换沙鹰涂装，不能更换其他主武器或近战。'
-    :gunGame?'当前为武器进阶：系统按阶段自动换装（MP5 → M4A1 → AK-47 → AWM → 沙鹰 → 军刀），下方可设置各武器涂装。'
+    :pistol?'当前为手枪战：全场统一沙漠之鹰并配备近战武器（支持 2/3/Q/滚轮切刀），出生区内更换近战立即生效。'
+    :gunGame?'当前为武器进阶：系统按阶段自动换装（MP5 → M4A1 → AK-47 → AWM → 沙鹰 → 军刀），1–5 阶随身配备近战武器（支持切刀），下方可更换近战与涂装。'
     :breach?'当前为单点爆破：支持 3v3 / 5v5 切换，可自由携带任意主武器与近战刀，副武器为沙漠之鹰，每队每回合配发 1–2 颗战术烟雾弹（4 号槽）。准备期更换立即生效，开战后在下回合领取。'
     :'副武器和手雷随身配备。出生区内更换主武器或近战武器立即生效，离开出生区后在下次复活时领取。';
-  showDialog(inGame?'loadout':'armory','LOADOUT',knife?'选择近战武器（3v3 刀战）':sniper?'狙击对决 · 近战选择':pistol?'手枪战 · 外观涂装':gunGame?'武器进阶 · 外观涂装':breach?((inGame?match.state.breach?.size:prefs.breachSize)+'v'+(inGame?match.state.breach?.size:prefs.breachSize)+' 单点爆破 · 装备选择'):'选择主武器与近战',
-    (pistol?'<div class="sectionTitle">唯一武器 · 已锁定</div><div class="weapons"><div class="weaponCard locked" aria-disabled="true"><small>副武器 · 全场同枪</small>'+weaponIcon('deagle')+'<b>沙漠之鹰</b><span>7 发 · 单槽手枪战</span></div></div>'
-      :gunGame?'<div class="sectionTitle">武器进阶 · 固定 6 阶</div><p class="panelNote">1 阶 MP5 → 2 阶 M4A1 → 3 阶 AK-47 → 4 阶 AWM → 5 阶 沙漠之鹰 → 6 阶 制式军刀</p>'
+  showDialog(inGame?'loadout':'armory','LOADOUT',knife?'选择近战武器（3v3 刀战）':sniper?'狙击对决 · 近战选择':pistol?'手枪战 · 近战与涂装':gunGame?'武器进阶 · 近战与涂装':breach?((inGame?match.state.breach?.size:prefs.breachSize)+'v'+(inGame?match.state.breach?.size:prefs.breachSize)+' 单点爆破 · 装备选择'):'选择主武器与近战',
+    (pistol?'<div class="sectionTitle">手枪战 · 已锁定主枪</div><div class="weapons"><div class="weaponCard locked" aria-disabled="true"><small>副武器 · 全场同枪</small>'+weaponIcon('deagle')+'<b>沙漠之鹰</b><span>7 发 · 可切近战刀</span></div></div>'
+      :gunGame?'<div class="sectionTitle">武器进阶 · 固定 6 阶</div><p class="panelNote">1 阶 MP5 → 2 阶 M4A1 → 3 阶 AK-47 → 4 阶 AWM → 5 阶 沙漠之鹰 → 6 阶 制式军刀（1–5 阶可切近战刀）</p>'
       :(knife?'':sniper
         ?'<div class="sectionTitle">主武器 PRIMARY · 已锁定</div><div class="weapons"><div class="weaponCard locked" aria-disabled="true"><small>狙击步枪 · 真人与电脑统一</small>'+weaponIcon('awm')+'<b>AWM</b><span>5 发 · 双倍率 · 全场同枪</span></div></div>'
-        :'<div class="sectionTitle">主武器 PRIMARY</div>'+choices(prefs.primary))+
-      '<div class="sectionTitle">近战武器 MELEE（F / Y 检视 · R 把玩）</div>'+meleeChoices(prefs.melee))+
+        :'<div class="sectionTitle">主武器 PRIMARY</div>'+choices(prefs.primary)))+
+      '<div class="sectionTitle">近战武器 MELEE（F / Y 检视 · R 把玩）</div>'+meleeChoices(prefs.melee)+
     selectors(prefs,['akFinish','m4Finish','awmFinish','mp5Finish','deagleFinish','butterflyFinish','karambitFinish','m9Finish','kunaiFinish'])+
     '<p class="panelNote">'+note+'</p>');
   bindPrefs();
@@ -712,10 +712,9 @@ function pauseUI(){
   if(mode!=='playing'&&mode!=='paused')return;
   match.pause();setMode('paused');release();
   const m=match.state.mode;
-  const noLoadout=m==='pistol'||m==='gunGame';
-  const swapLabel=m==='knife'||m==='sniper'?'更换近战武器':'更换主武器/近战';
+  const swapLabel=(m==='knife'||m==='sniper'||m==='pistol'||m==='gunGame')?'更换近战武器':'更换主武器/近战';
   const botSwap=m==='duel'&&!onlineMatch;
-  const swapButton=noLoadout?'':'<button id="inLoadout" class="secondary">'+swapLabel+'</button>';
+  const swapButton='<button id="inLoadout" class="secondary">'+swapLabel+'</button>';
   const fpsBanner=renderFpsAdviceBanner();
   showDialog('pause','MATCH MENU',onlineMatch?'好友对局进行中':'对局已暂停',fpsBanner+'<div class="actions"><button id="resume" class="primary">继续对局</button>'+swapButton+(botSwap?'<button id="inBotWeapon" class="secondary">电脑武器</button>':'')+'<button id="inCrosshair" class="secondary">自定义准星</button><button id="inBoard" class="secondary">查看战绩</button><button id="inSettings" class="secondary">设置与操作</button><button id="leave" class="secondary">返回甲板首页</button></div>');
   bindFpsAdviceBanner();
@@ -927,7 +926,7 @@ function syncCombatHud(mode,weapon){
   const ruleKey=mode+':'+meleeOnly;
   if(touch.dataset.rules===ruleKey)return;
   touch.dataset.rules=ruleKey;
-  const singleSlot=mode==='knife'||mode==='pistol'||mode==='gunGame';
+  const singleSlot=mode==='knife'||(mode==='gunGame'&&isMelee(weapon));
   touch.querySelector('[data-touch=cycle]').hidden=singleSlot;
   touch.querySelector('[data-touch=interact]').hidden=mode!=='breach';
   touch.querySelector('[data-touch=reload]').textContent=meleeOnly?'检视':'换弹';
@@ -1068,7 +1067,7 @@ function hudEvent(type,data){
     if(data.hp!==lastHpPct){lastHpPct=data.hp;hpBarFill.style.width=data.hp+'%';}
     const lowAmmo=data.alive&&data.maxAmmo>1&&data.ammo<=Math.max(1,Math.ceil(data.maxAmmo*.25));
     ammoBox?.classList.toggle('lowammo',lowAmmo);
-    const refillMsg=data.mode==='pistol'&&data.ammo===0&&data.reserve===0&&data.ammoRefillIn>0?'弹药补给 '+data.ammoRefillIn.toFixed(1)+'s':'';
+    const refillMsg=data.mode==='pistol'&&!isMelee(data.weapon)&&data.ammo===0&&data.reserve===0&&data.ammoRefillIn>0?'弹药补给 '+data.ammoRefillIn.toFixed(1)+'s':'';
     put('gunstatus',refillMsg||(data.reloading?'正在换弹 '+Math.round((data.reloadProgress||0)*100)+'%':data.aiming?'瞄准':isMelee(data.weapon)?'右键重击':data.weapon==='he'?'投掷':!data.ammo?'弹匣已空':lowAmmo?'弹药不足':'就绪'));
     $('cross').hidden=data.aiming||!data.alive;$('respawn').hidden=data.alive||data.phase==='ended';
     $('slotRack').hidden=!data.alive||data.inventory.length===1;
@@ -1463,10 +1462,10 @@ document.addEventListener('mousemove',e=>{
   const dtMove=now-lastMoveTs;lastMoveTs=now;
   if(dtMove>120)recentMoveMag=0;
   const mag=Math.hypot(mx,my);
-  // Drop Chromium/Windows pointer-lock cursor-recenter warp spikes while keeping fast flicks intact.
-  if(Math.abs(mx)>220||Math.abs(my)>220||(mag>125&&recentMoveMag<24)){recentMoveMag*=.5;return;}
-  const clampedX=T.MathUtils.clamp(mx,-160,160),clampedY=T.MathUtils.clamp(my,-160,160);
-  recentMoveMag=recentMoveMag*.7+Math.min(mag,120)*.3;
+  // Drop extreme Chromium/Windows pointer-lock cursor-recenter warp spikes without clipping fast 360 flicks.
+  if(Math.abs(mx)>480||Math.abs(my)>480||(mag>320&&recentMoveMag<20)){recentMoveMag*=.5;return;}
+  const clampedX=T.MathUtils.clamp(mx,-320,320),clampedY=T.MathUtils.clamp(my,-320,320);
+  recentMoveMag=recentMoveMag*.7+Math.min(mag,240)*.3;
   match.look(clampedX*sensitivity,clampedY*sensitivity);
   if(perfMetrics.firstInputAt===null)perfMetrics.firstInputAt=performance.now();
 });
@@ -1552,7 +1551,6 @@ function render(time){
       if(delta>0){
         fpsAdvisor.recordFrame(dtMs,{playing:true,hidden:document.hidden,quality:prefs.quality});
         frameSampler.record(dtMs,{playing:true,hidden:document.hidden});
-        perfMetrics.frameSample=frameSampler.summary();
       }
       if(match.state.breach){
         // Keep the round timer responsive when a frame is slow while keeping
