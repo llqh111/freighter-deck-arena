@@ -1,4 +1,4 @@
-import {isMelee} from './arsenal.js?v=36';
+import {isMelee} from './arsenal.js?v=37';
 import {bayonetSounds,bayonetLayers,bayonetSample} from './bayonet-audio.js?v=4';
 import {kunaiSounds,kunaiLayers,kunaiSample} from './kunai-audio.js?v=1';
 import {classicCueNames,classicLayers,classicSound} from './classic-blade-audio.js?v=1';

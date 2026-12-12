@@ -1221,9 +1221,11 @@ function buildTacticalArm(parent, parts, cfg, isLeft) {
   return handGroup;
 }
 
-export function buildGlbGuns(parts) {
+export function buildGlbGuns(parts, priority = []) {
   const guns = {};
-  const promises = [];
+  const readyByWeapon = {};
+  const starters = {};
+  const deferredIds = [];
   let akFinish = 'gaia';
   let m4Finish = M4_CHAMPIONS_FINISH;
   let awmFinish = 'reaver';
@@ -1391,6 +1393,12 @@ export function buildGlbGuns(parts) {
       mp5BubblegumCore = buildBubblegumMp5Core(body, mag);
     }
 
+    const placeholderGeo = new T.BoxGeometry(0.045, 0.068, id === 'deagle' ? 0.22 : 0.56);
+    const placeholderMat = new T.MeshStandardMaterial({color: 0x353d42, roughness: 0.55, metalness: 0.45});
+    const placeholder = new T.Mesh(placeholderGeo, placeholderMat);
+    placeholder.position.set(0, 0.02, id === 'deagle' ? -0.05 : -0.18);
+    body.add(placeholder);
+
     const entry = {
       id, root, body, mag, action,
       spinPivot: gunSpinPivot,
@@ -1410,119 +1418,148 @@ export function buildGlbGuns(parts) {
     };
     guns[id] = entry;
 
-    const p = loadGunGlb(id, spec).then(buckets => {
-      for (const m of buckets.body) body.add(m);
-      for (const m of buckets.mag) mag.add(m);
-      for (const m of buckets.action) action.add(m);
-      for (const m of buckets.boltHandle) boltHandle.add(m);
-      for (const m of buckets.hammer) hammer.add(m);
-      for (const m of buckets.trigger) trigger.add(m);
-      if (id === 'ak47') {
-        akMeshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.trigger];
-        akDefaultMat = akMeshes[0]?.material || null;
-        akGaiaMat = new T.MeshStandardMaterial({
-          map: makeGaiaAkTexture(),
-          roughness: 0.46,
-          metalness: 0.14,
-          side: T.FrontSide
-        });
-        akGaiaMat.envMapIntensity = 0.92;
-        akRgxMat = new T.MeshStandardMaterial({
-          map: makeRgxAkTexture(),
-          roughness: 0.28,
-          metalness: 0.48,
-          side: T.FrontSide
-        });
-        akRgxMat.envMapIntensity = 1.20;
-        applyPrism = createRifleFinish(buckets, AK_PRISM_FINISH);
-        applyAkFinish();
-      }
-      if (id === 'm4a1') {
-        m4Meshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.trigger];
-        m4NocturnumMat = new T.MeshStandardMaterial({
-          map: makeNocturnumM4Texture(),
-          roughness: 0.30,
-          metalness: 0.44,
-          side: T.FrontSide
-        });
-        m4NocturnumMat.envMapIntensity = 1.18;
-        applyGhost = createRifleFinish(buckets, M4_GHOST_FINISH);
-        applyChampions = createRifleFinish(buckets, M4_CHAMPIONS_FINISH);
-        applyM4Finish();
-      }
-      if (id === 'awm') {
-        awmMeshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.boltHandle, ...buckets.trigger];
-        awmDefaultMat = awmMeshes[0]?.material || null;
-        awmForsakenMat = new T.MeshStandardMaterial({
-          map: makeForsakenAwmTexture(),
-          roughness: 0.34,
-          metalness: 0.38,
-          side: T.FrontSide
-        });
-        awmForsakenMat.envMapIntensity = 1.18;
-        awmReaverMat = new T.MeshStandardMaterial({
-          map: makeReaverAwmTexture(),
-          roughness: 0.36,
-          metalness: 0.44,
-          side: T.FrontSide
-        });
-        awmReaverMat.envMapIntensity = 1.15;
-        awmIonMat = new T.MeshStandardMaterial({
-          map: makeIonDeagleTexture(),
-          roughness: 0.24,
-          metalness: 0.42,
-          side: T.FrontSide
-        });
-        awmIonMat.envMapIntensity = 1.25;
-        applyAwmFinish();
-      }
-      if (id === 'deagle') {
-        deagleMeshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.hammer, ...buckets.trigger];
-        deagleDefaultMat = deagleMeshes[0]?.material || null;
-        deagleIonMat = new T.MeshStandardMaterial({
-          map: makeIonDeagleTexture(),
-          roughness: 0.24,
-          metalness: 0.42,
-          side: T.FrontSide
-        });
-        deagleIonMat.envMapIntensity = 1.25;
-        deagleSingularityMat = new T.MeshStandardMaterial({
-          map: makeSingularityDeagleTexture(),
-          roughness: 0.28,
-          metalness: 0.48,
-          side: T.FrontSide
-        });
-        deagleSingularityMat.envMapIntensity = 1.22;
-        applyDeagleFinish();
-      }
-      if (id === 'mp5') {
-        mp5Meshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.boltHandle, ...buckets.trigger];
-        mp5DefaultMat = mp5Meshes[0]?.material || null;
-        mp5OverdriveMat = new T.MeshStandardMaterial({
-          map: makeOverdriveMp5Texture(),
-          roughness: 0.26,
-          metalness: 0.46,
-          side: T.FrontSide
-        });
-        mp5OverdriveMat.envMapIntensity = 1.22;
-        mp5BubblegumMat = new T.MeshStandardMaterial({
-          map: makeBubblegumMp5Texture(),
-          roughness: 0.30,
-          metalness: 0.34,
-          side: T.FrontSide
-        });
-        mp5BubblegumMat.envMapIntensity = 1.15;
-        applyMp5Finish();
-      }
-    }).catch(err => {
-      console.error(`[gun-models] Failed to load ${id}:`, err);
+    const startLoad = () => {
+      if (readyByWeapon[id]) return readyByWeapon[id];
+      readyByWeapon[id] = loadGunGlb(id, spec).then(buckets => {
+        body.remove(placeholder);
+        placeholderGeo.dispose();
+        placeholderMat.dispose();
+        for (const m of buckets.body) body.add(m);
+        for (const m of buckets.mag) mag.add(m);
+        for (const m of buckets.action) action.add(m);
+        for (const m of buckets.boltHandle) boltHandle.add(m);
+        for (const m of buckets.hammer) hammer.add(m);
+        for (const m of buckets.trigger) trigger.add(m);
+        if (id === 'ak47') {
+          akMeshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.trigger];
+          akDefaultMat = akMeshes[0]?.material || null;
+          akGaiaMat = new T.MeshStandardMaterial({
+            map: makeGaiaAkTexture(),
+            roughness: 0.46,
+            metalness: 0.14,
+            side: T.FrontSide
+          });
+          akGaiaMat.envMapIntensity = 0.92;
+          akRgxMat = new T.MeshStandardMaterial({
+            map: makeRgxAkTexture(),
+            roughness: 0.28,
+            metalness: 0.48,
+            side: T.FrontSide
+          });
+          akRgxMat.envMapIntensity = 1.20;
+          applyPrism = createRifleFinish(buckets, AK_PRISM_FINISH);
+          applyAkFinish();
+        }
+        if (id === 'm4a1') {
+          m4Meshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.trigger];
+          m4NocturnumMat = new T.MeshStandardMaterial({
+            map: makeNocturnumM4Texture(),
+            roughness: 0.30,
+            metalness: 0.44,
+            side: T.FrontSide
+          });
+          m4NocturnumMat.envMapIntensity = 1.18;
+          applyGhost = createRifleFinish(buckets, M4_GHOST_FINISH);
+          applyChampions = createRifleFinish(buckets, M4_CHAMPIONS_FINISH);
+          applyM4Finish();
+        }
+        if (id === 'awm') {
+          awmMeshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.boltHandle, ...buckets.trigger];
+          awmDefaultMat = awmMeshes[0]?.material || null;
+          awmForsakenMat = new T.MeshStandardMaterial({
+            map: makeForsakenAwmTexture(),
+            roughness: 0.34,
+            metalness: 0.38,
+            side: T.FrontSide
+          });
+          awmForsakenMat.envMapIntensity = 1.18;
+          awmReaverMat = new T.MeshStandardMaterial({
+            map: makeReaverAwmTexture(),
+            roughness: 0.36,
+            metalness: 0.44,
+            side: T.FrontSide
+          });
+          awmReaverMat.envMapIntensity = 1.15;
+          awmIonMat = new T.MeshStandardMaterial({
+            map: makeIonDeagleTexture(),
+            roughness: 0.24,
+            metalness: 0.42,
+            side: T.FrontSide
+          });
+          awmIonMat.envMapIntensity = 1.25;
+          applyAwmFinish();
+        }
+        if (id === 'deagle') {
+          deagleMeshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.hammer, ...buckets.trigger];
+          deagleDefaultMat = deagleMeshes[0]?.material || null;
+          deagleIonMat = new T.MeshStandardMaterial({
+            map: makeIonDeagleTexture(),
+            roughness: 0.24,
+            metalness: 0.42,
+            side: T.FrontSide
+          });
+          deagleIonMat.envMapIntensity = 1.25;
+          deagleSingularityMat = new T.MeshStandardMaterial({
+            map: makeSingularityDeagleTexture(),
+            roughness: 0.28,
+            metalness: 0.48,
+            side: T.FrontSide
+          });
+          deagleSingularityMat.envMapIntensity = 1.22;
+          applyDeagleFinish();
+        }
+        if (id === 'mp5') {
+          mp5Meshes = [...buckets.body, ...buckets.mag, ...buckets.action, ...buckets.boltHandle, ...buckets.trigger];
+          mp5DefaultMat = mp5Meshes[0]?.material || null;
+          mp5OverdriveMat = new T.MeshStandardMaterial({
+            map: makeOverdriveMp5Texture(),
+            roughness: 0.26,
+            metalness: 0.46,
+            side: T.FrontSide
+          });
+          mp5OverdriveMat.envMapIntensity = 1.22;
+          mp5BubblegumMat = new T.MeshStandardMaterial({
+            map: makeBubblegumMp5Texture(),
+            roughness: 0.30,
+            metalness: 0.34,
+            side: T.FrontSide
+          });
+          mp5BubblegumMat.envMapIntensity = 1.15;
+          applyMp5Finish();
+        }
+      }).catch(err => {
+        console.error(`[gun-models] Failed to load ${id}:`, err);
+      });
+      return readyByWeapon[id];
+    };
+    starters[id] = startLoad;
+    if (!priority.length || priority.includes(id)) startLoad();
+    else deferredIds.push(id);
+  }
+
+  const readyFor = (ids = []) => {
+    const list = [];
+    for (const id of ids) {
+      if (starters[id]) list.push(starters[id]());
+    }
+    return Promise.all(list);
+  };
+
+  if (deferredIds.length) {
+    const priorityList = Object.keys(starters).filter(id => !deferredIds.includes(id));
+    Promise.all(priorityList.map(id => readyByWeapon[id])).finally(() => {
+      setTimeout(() => {
+        for (const id of deferredIds) starters[id]?.();
+      }, 40);
     });
-    promises.push(p);
   }
 
   return {
     guns,
-    ready: Promise.all(promises),
+    readyFor,
+    get ready() {
+      return Promise.all(Object.keys(starters).map(id => starters[id]()));
+    },
     setAkFinish(value) {
       akFinish = value;
       applyAkFinish();

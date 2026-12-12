@@ -122,13 +122,15 @@ html = html.replace(
 );
 html = html.replace(
   /<script type="module" src="\.\/main\.js(?:\?v=\d+)?"><\/script>/,
-  () => `<script>${bundleJs}</script>`
+  () => `<script>window.__DECKFIRE_OFFLINE__=true;</script><script>${bundleJs}</script>`
 );
 html = html.replace(
   /<\/body><\/html>\s*$/,
   () => `<script type="text/plain" id="third-party-notices">\n${notices}\n</script></body></html>`
 );
 
+// Match the repository's LF blob so the downloadable HTML has the same checksum.
+html = html.replace(/\r\n/g, '\n');
 const [option, destination] = process.argv.slice(2);
 if (process.argv.length > 2 && (option !== '--output' || !destination || process.argv.length !== 4)) {
   throw new Error('Usage: node tools/build-offline.mjs [--output new-file.html]');

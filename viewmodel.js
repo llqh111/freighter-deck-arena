@@ -1,8 +1,8 @@
 import {buildArmory} from './armory-models.js?v=49';
-import {buildGlbGuns} from './gun-models.js?v=17';
+import {buildGlbGuns} from './gun-models.js?v=18';
 import {createGunMotion} from './gun-motion.js?v=4';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
-import {isMelee} from './arsenal.js?v=36';
+import {isMelee} from './arsenal.js?v=37';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=25';
 import {createButterflyMotion} from './butterfly-motion.js?v=25';
 import {buildBayonet} from './bayonet-model.js?v=8';
@@ -101,7 +101,7 @@ const PIVOT_TABLE = [
   [ 0.000, -0.013, -0.002]
 ];
 
-export function createViewModel(playMotionSound = () => {}) {
+export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(48, 1, .015, 5);
   const rig = new T.Group();
@@ -277,7 +277,7 @@ export function createViewModel(playMotionSound = () => {}) {
   };
   const arsenal=buildArmory(parts);
   fixed.visible=magazine.visible=support.visible=false;
-  const glbGuns=buildGlbGuns(parts);
+  const glbGuns=buildGlbGuns(parts,initialLoad);
   Object.assign(arsenal,glbGuns.guns);
   for (const entry of Object.values(arsenal)){rig.add(entry.root);entry.root.visible=false;}
   const fixedBlades=Object.entries({m9:buildBayonet(parts),kunai:buildKunai(parts),...buildClassicBlades(parts)}).map(([weapon,model])=>{
@@ -339,7 +339,7 @@ export function createViewModel(playMotionSound = () => {}) {
     kickZ=kickVZ=kickP=kickVP=kickR=kickVR=0;
     camKickPitch=camKickRoll=0;camera.rotation.set(0,0,0);
     butterflyMotion.reset();karambitMotion.reset();karambitFraming=0;
-    if(current.isGlbGun){draw=0;gunMotion.equip(id);}
+    if(current.isGlbGun){draw=0;glbGuns.readyFor?.([id]);gunMotion.equip(id);}
     else{gunMotion.stopInspect();}
     if(id==='karambit'){draw=0;karambitMotion.draw();}
     if(current.motion){draw=0;current.model.resetTrail();current.motion.equip();}
@@ -774,7 +774,13 @@ export function createViewModel(playMotionSound = () => {}) {
     for(const entry of fixedBlades)updateFixedBlade(entry,dt,values);
   }
   update(0);
-  return {scene,camera,ready:Promise.all([arsenal.karambit.karambit.ready,arsenal.m9.model.ready,glbGuns.ready]),update,equip,flourish,fidget,reload,shoot,
+  return {scene,camera,get ready(){return Promise.all([arsenal.karambit.karambit.ready,arsenal.m9.model.ready,glbGuns.ready]);},
+    readyFor(ids=[]){
+      const req=[glbGuns.readyFor(ids.filter(w=>['ak47','m4a1','awm','mp5','deagle'].includes(w)))];
+      if(ids.includes('karambit'))req.push(arsenal.karambit.karambit.ready);
+      if(ids.includes('m9'))req.push(arsenal.m9.model.ready);
+      return Promise.all(req);
+    },update,equip,flourish,fidget,reload,shoot,
     setAkFinish(finish){akFinish=finish;glbGuns.setAkFinish(finish);},
     setM4Finish(finish){m4Finish=finish;glbGuns.setM4Finish(finish);},
     setAwmFinish(finish){awmFinish=finish;glbGuns.setAwmFinish(finish);},

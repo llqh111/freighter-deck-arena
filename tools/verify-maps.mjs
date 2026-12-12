@@ -109,6 +109,24 @@ function validateMap(name, world) {
     });
   }
 
+  // 3b. ffaSpawns
+  assert(Array.isArray(world.ffaSpawns), `[${name}] ffaSpawns must be an array`);
+  assert(world.ffaSpawns.length >= 12, `[${name}] ffaSpawns must have >= 12 points, got ${world.ffaSpawns.length}`);
+  world.ffaSpawns.forEach((sp, i) => {
+    assert(isFiniteNum(sp.x) && isFiniteNum(sp.z), `[${name}] ffaSpawns[${i}] x/z must be finite`);
+    const y = sp.y ?? 0;
+    assert(isFiniteNum(y), `[${name}] ffaSpawns[${i}].y must be finite`);
+    assert(
+      inBounds(sp.x, sp.z, bounds, PLAYER_RADIUS),
+      `[${name}] ffaSpawns[${i}] (${sp.x}, ${sp.z}) is outside bounds (with radius ${PLAYER_RADIUS})`
+    );
+    const hit = world.solids.find((s) => overlapsSolid(sp.x, sp.z, y, s, PLAYER_RADIUS, true));
+    assert(
+      !hit,
+      `[${name}] ffaSpawns[${i}] (${sp.x}, ${sp.z}, y=${y}) collides with solid at (${hit?.x}, ${hit?.z}, bottom=${hit?.bottom}, top=${hit?.top})`
+    );
+  });
+
   // 4. vents
   assert(Array.isArray(world.vents), `[${name}] vents must be an array`);
   assert(world.vents.length >= 2, `[${name}] vents must have >= 2 entries, got ${world.vents.length}`);

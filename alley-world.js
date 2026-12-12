@@ -737,6 +737,16 @@ export function buildAlleyWorld(scene) {
     team1Spawns.push({x, z: -z, y: 0, yaw: Math.atan2(x - cornerX, cornerZ - z)});
   }
   const spawns = [team0Spawns, team1Spawns];
+  const ffaSpawns = [
+    {x: -4.8, z: 17.3, y: 0, yaw: 1.5, zone: 'S1'}, {x: 4.8, z: 17.3, y: 0, yaw: -1.5, zone: 'S2'},
+    {x: -4.8, z: -17.3, y: 0, yaw: 1.64, zone: 'N1'}, {x: 4.8, z: -17.3, y: 0, yaw: -1.64, zone: 'N2'},
+    {x: -13.6, z: 11.5, y: 0, yaw: 0, zone: 'SW'}, {x: 13.4, z: 11.5, y: 0, yaw: 0, zone: 'SE'},
+    {x: -13.6, z: -11.5, y: 0, yaw: Math.PI, zone: 'NW'}, {x: 13.4, z: -11.5, y: 0, yaw: Math.PI, zone: 'NE'},
+    {x: -13.6, z: 0.5, y: 0, yaw: -Math.PI / 2, zone: 'W'}, {x: 13.4, z: -0.5, y: 0, yaw: Math.PI / 2, zone: 'E'},
+    {x: -6.2, z: 11.2, y: 0, yaw: 0, zone: 'MSW'}, {x: 6.2, z: 11.2, y: 0, yaw: 0, zone: 'MSE'},
+    {x: -6.2, z: -11.2, y: 0, yaw: Math.PI, zone: 'MNW'}, {x: 6.2, z: -11.2, y: 0, yaw: Math.PI, zone: 'MNE'},
+    {x: 0.0, z: 6.2, y: 0, yaw: 0, zone: 'CM1'}, {x: 0.0, z: -6.2, y: 0, yaw: Math.PI, zone: 'CM2'}
+  ];
 
   // 东西横向中桥穿插路线（供冲锋枪绕后 Bot 登桥换线与战术平面图指示）
   vents.push({entry: {x: -13.4, z: -0.55, y: 0}, exit: {x: 13.4, z: -0.55, y: 0}});
@@ -764,7 +774,7 @@ export function buildAlleyWorld(scene) {
   };
 
   if (headless) {
-    return {id: 'alley', bounds, spawns, solids, vents, ai};
+    return {id: 'alley', bounds, spawns, ffaSpawns, solids, vents, ai};
   }
 
   // =========================================================================
@@ -1031,6 +1041,7 @@ export function buildAlleyWorld(scene) {
     id: 'alley',
     bounds,
     spawns,
+    ffaSpawns,
     solids,
     vents,
     ai,

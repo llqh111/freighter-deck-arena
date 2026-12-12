@@ -1,14 +1,16 @@
 import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=9';
 import * as T from './three.module.js';
-import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=36';
+import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=37';
 import {karambitContactTime} from './karambit-motion.js?v=25';
 import {butterflyContactTime} from './butterfly-motion.js?v=25';
 import {bayonetContactTime} from './bayonet-timing.js?v=3';
 import {kunaiContactTime} from './kunai-timing.js?v=1';
 import {classicBladeContact} from './classic-blade-timing.js?v=1';
-import {matchRules,matchDuration} from './match-rules.js?v=25';
+import {matchRules,matchDuration,isSoloMode,isRivalMode,GUN_GAME_TIERS} from './match-rules.js?v=26';
 import {breachRules,createBreachRound} from './breach-round.js';
 import {createBreachSmoke} from './breach-smoke.js';
+import {localDateKey} from './career.js';
+import {pickBotRoster,createRivalTracker} from './rivals.js';
 
 const clamp = T.MathUtils.clamp;
 const EYE=1.60,RADIUS=.32,ROUND=600,GOAL=50;
@@ -32,7 +34,47 @@ const turnToward = (cur,target,maxDelta)=>{
   return Math.abs(d)<=maxDelta?target:wrapAngle(cur+Math.sign(d)*maxDelta);
 };
 
-export function createSquad(scene,bots,knifeMode=false){
+export function rankSoloUnits(list){
+  const sorted=[...list].sort((a,b)=>{
+    const sa=a.score??0, sb=b.score??0;
+    if(sb!==sa)return sb-sa;
+    const da=a.deaths??0, db=b.deaths??0;
+    if(da!==db)return da-db;
+    if(sa>0){
+      const ta=a.reachedScoreAt??0, tb=b.reachedScoreAt??0;
+      if(Math.abs(ta-tb)>1e-9)return ta-tb;
+    }
+    return (a.id??0)-(b.id??0);
+  });
+  let prevRank=1;
+  return sorted.map((u,idx)=>{
+    const score=u.score??0, deaths=u.deaths??0, reachedScoreAt=u.reachedScoreAt??0;
+    let rank=idx+1;
+    if(idx>0){
+      const p=sorted[idx-1];
+      const ps=p.score??0, pd=p.deaths??0, pt=p.reachedScoreAt??0;
+      const same=score===ps&&deaths===pd&&(score===0||Math.abs(reachedScoreAt-pt)<=1e-9);
+      if(same)rank=prevRank;
+    }
+    prevRank=rank;
+    return {...u,unit:u,score,deaths,reachedScoreAt,rank};
+  });
+}
+
+const SOLO_PALETTE=[
+  ['#4e5d52','#343e37','#d4b46a'],
+  ['#56534a','#3a3731','#c79f68'],
+  ['#4a5861','#313c43','#9bc2b2'],
+  ['#61524c','#3f3532','#dfb27d'],
+  ['#4f5661','#353a42','#b8c49a'],
+  ['#5a5b48','#3c3d30','#e0c784'],
+  ['#5d4e58','#3d333a','#c9b5d4'],
+  ['#465c5c','#2e3d3d','#9bd4c8'],
+  ['#605a4f','#403b34','#d8b78c'],
+  ['#50594d','#353c33','#c4cf9e']
+];
+
+export function createSquad(scene,bots,knifeMode=false,soloMode=false){
   const geometry={box:new T.BoxGeometry(1,1,1),ell:new T.SphereGeometry(.5,10,8)};
   const material=new T.MeshStandardMaterial({roughness:.76,metalness:.13});
   const batches={}, allParts=[];
@@ -45,7 +87,8 @@ export function createSquad(scene,bots,knifeMode=false){
       const o=new T.Object3D();o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.x=tilt;parent.add(o);
       allParts.push({type,bot,o,color});
     }
-    const cloth=bot.team?'#716150':'#384e5a', armor=bot.team?'#463e36':'#303f48', band=bot.team?'#ef7549':'#72c6d4', dark='#252b2b';
+    const pal=soloMode?SOLO_PALETTE[(bot.id||0)%SOLO_PALETTE.length]:null;
+    const cloth=pal?pal[0]:(bot.team?'#716150':'#384e5a'), armor=pal?pal[1]:(bot.team?'#463e36':'#303f48'), band=pal?pal[2]:(bot.team?'#ef7549':'#72c6d4'), dark='#252b2b';
     const legs=[joint(-.103,.88,0),joint(.103,.88,0)];
     for(const leg of legs){
       part('ell',leg,cloth,0,-.19,0,.208,.50,.236);
@@ -329,8 +372,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   const p={id:0,name:'你',team:0,x:0,y:0,z:0,yaw:0,hp:100,armor:100,inventory:loadout('ak47','nepal'),slot:0};
   if(network)Object.assign(p,network.player,{takeHit,playSfx});
   const bots=network?.round.bots??[], units=network?.round.players??[p], grenades=[], effects=[];
-  let animate=null, skill=skills.normal, primary='ak47', melee='nepal', sound=true, firstBlood=true, knifeMode=false, sniperMode=false;
-  const state={phase:'idle',mode:'tdm',hp:100,armor:100,team:0,ammo:30,reserve:90,score:[0,0],kills:0,deaths:0,headshots:0,remaining:ROUND,target:GOAL,grounded:true,sprinting:false,alive:true,respawnIn:0,reloading:false,aiming:false,zoom:0,spread:0,weapon:'ak47',inventory:p.inventory,slot:0,scoreboard:[],rows:[],player:p,actors:bots};
+  let animate=null, skill=skills.normal, primary='ak47', melee='nepal', sound=true, firstBlood=true, knifeMode=false, sniperMode=false, pistolMode=false, gunGameMode=false, ffaMode=false;
+  let matchId='', startDate='', participated=false, maxDeficit=0, weaponKills={}, rivals=null, currentDiff='normal', currentDuration=ROUND, currentParticipants=12, currentRoster=[];
+  let recentFfaSpawns=[], spawnRetryLogged=false, debugMatch=false;
+  const isSolo=()=>isSoloMode(state.mode);
+  const isEnemy=(a,b)=>a!==b&&(isSolo()?true:a.team!==b.team);
+  const isAlly=(a,b)=>a!==b&&!isSolo()&&a.team===b.team;
+  const state={phase:'idle',mode:'tdm',hp:100,armor:100,team:0,ammo:30,reserve:90,score:[0,0],kills:0,deaths:0,headshots:0,remaining:ROUND,target:GOAL,grounded:true,sprinting:false,alive:true,respawnIn:0,reloading:false,aiming:false,zoom:0,spread:0,weapon:'ak47',inventory:p.inventory,slot:0,scoreboard:[],rows:[],player:p,actors:bots,solo:false,ammoRefillIn:0,tier:1,tierKills:0,tierTarget:1,tierTotal:0,nextWeapon:'',leaderScore:0,rank:1,participants:12,diff:'normal',map:world.id,participated:false,rivals:[],topRival:null,roster:[],finalResult:null};
   const ray=new T.Ray(), v=new T.Vector3(), dir=new T.Vector3(), eye=new T.Vector3(), aim=new T.Vector3(), tmp=new T.Vector3(), rot=new T.Euler(0,0,0,'YXZ');
   const localRay=new T.Ray(),bodyBox=new T.Box3(),headSphere=new T.Sphere(new T.Vector3(),.145);
   const sweepDir=new T.Vector3();
@@ -385,24 +433,154 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const behind=clamp(-forward,0,1);
     emit('sfx',{...extra,kind,weapon,volume:vol,pan,dist,behind,local:a===p});
   }
+  function buildSoloRows(){
+    const nemesisSet=new Set(rivals?rivals.getNemesisIds():[]);
+    const ranked=rankSoloUnits(units.map(u=>({
+      id:u.id,
+      botId:u.botId||'',
+      isBot:!!u.isBot,
+      icon:u.icon||'',
+      style:u.style||'',
+      name:u.name,
+      team:u.team,
+      kills:u.kills||0,
+      deaths:u.deaths||0,
+      headshots:u.headshots||0,
+      bestStreak:u.bestStreak||0,
+      alive:u.alive,
+      score:gunGameMode?(u.tierTotal||0):(u.score||0),
+      reachedScoreAt:u.reachedScoreAt||0,
+      tier:(u.tier||0)+1,
+      tierKills:u.tierKills||0,
+      cleared:!!u.cleared,
+      clearSec:u.clearSec??null,
+      isPlayer:u.id===p.id,
+      isNemesis:!!(u.botId&&nemesisSet.has(u.botId))
+    })));
+    return ranked;
+  }
   function hud(){
     const focus=(breach&&!p.alive&&spectator?.alive)?spectator:p;
     const w=active(focus);
     const reloadProgress=focus===p&&loadTimer>0&&loadDuration>0?clamp(1-loadTimer/loadDuration,0,1):0;
-    Object.assign(state,{hp:Math.ceil(focus.hp),armor:Math.ceil(focus.armor),alive:p.alive,respawnIn:Math.max(0,p.respawn),reloading:focus===p&&loadTimer>0,reloadProgress,weapon:w.id,ammo:w.ammo,maxAmmo:w.max,reserve:w.reserve,inventory:p.inventory,slot:p.slot,protect:p.shield,kills:p.kills,deaths:p.deaths,headshots:p.headshots,attempts,hits,accuracy:attempts?Math.round(hits/attempts*100):0,crouching:focus.crouch});
-    state.scoreboard=state.rows=units.map(({name,team,kills,deaths,headshots,alive,id})=>({name,team,kills,deaths,headshots,alive,isPlayer:id===p.id}));
+    const solo=isSolo();
+    const nemesisSet=new Set(rivals?rivals.getNemesisIds():[]);
+    let soloRows=null;
+    if(solo){
+      soloRows=buildSoloRows();
+      state.scoreboard=state.rows=soloRows;
+      const myRow=soloRows.find(r=>r.isPlayer)||soloRows[0];
+      const topRow=soloRows[0];
+      const secondRow=soloRows[1];
+      state.rank=myRow?.rank??1;
+      state.leaderScore=topRow?.score??0;
+      state.secondScore=secondRow?.score??0;
+      state.soloGap=state.rank===1?(myRow.score-state.secondScore):(state.leaderScore-myRow.score);
+      const tiedPeers=soloRows.filter(r=>r!==myRow&&r.score===myRow.score);
+      if(tiedPeers.length){
+        if(tiedPeers.some(r=>r.deaths!==myRow.deaths))state.tieNote='同分按死亡少排序';
+        else if(myRow.score>0&&tiedPeers.some(r=>Math.abs(r.reachedScoreAt-myRow.reachedScoreAt)>1e-9))state.tieNote='同分同死亡按先达分排序';
+        else state.tieNote='完全并列';
+      }else state.tieNote='';
+    }else{
+      state.scoreboard=state.rows=units.map(u=>({
+        name:u.name,team:u.team,kills:u.kills,deaths:u.deaths,headshots:u.headshots,alive:u.alive,
+        id:u.id,botId:u.botId||'',isBot:!!u.isBot,icon:u.icon||'',style:u.style||'',
+        bestStreak:u.bestStreak||0,isPlayer:u.id===p.id,isNemesis:!!(u.botId&&nemesisSet.has(u.botId))
+      }));
+      state.rank=1;state.leaderScore=0;state.secondScore=0;state.soloGap=0;state.tieNote='';
+    }
+    const tierDef=gunGameMode?GUN_GAME_TIERS[p.tier]:null;
+    const nextTierDef=gunGameMode?GUN_GAME_TIERS[p.tier+1]:null;
+    Object.assign(state,{
+      hp:Math.ceil(focus.hp),armor:Math.ceil(focus.armor),alive:p.alive,respawnIn:Math.max(0,p.respawn),
+      reloading:focus===p&&loadTimer>0,reloadProgress,weapon:w.id,ammo:w.ammo,maxAmmo:w.max,reserve:w.reserve,
+      inventory:p.inventory,slot:p.slot,protect:p.shield,kills:p.kills,deaths:p.deaths,headshots:p.headshots,
+      bestStreak:p.bestStreak||0,attempts,hits,accuracy:attempts?Math.round(hits/attempts*100):0,crouching:focus.crouch,
+      solo,ammoRefillIn:pistolMode?(p.ammoRefillIn||0):0,participated,
+      tier:gunGameMode?(p.tier+1):1,tierTotal:gunGameMode?(p.tierTotal||0):0,
+      tierKills:gunGameMode?(p.tierKills||0):0,tierTarget:tierDef?tierDef.kills:1,
+      nextWeapon:nextTierDef?nextTierDef.label:'',cleared:!!p.cleared,
+      rivals:rivals?rivals.getAllRecords():[],topRival:rivals?rivals.getTopRival():null,
+      participants:currentParticipants,diff:currentDiff,map:world.id,roster:currentRoster
+    });
     state.aimName='';state.aimTeam=null;
     if(p.alive){
       camera.getWorldDirection(dir);const sight=actorHit(p,camera.position,dir,wallDistance(camera.position,dir,110),true);
       if(sight&&(!breach||!smoke.blocks(camera.position,dir,sight.distance))){
-        state.aimName=sight.unit.name;state.aimTeam=sight.unit.team;
+        state.aimName=sight.unit.name;state.aimTeam=solo?null:sight.unit.team;
       }
     }
     state.smokeInside=!!breach&&smoke.blocks(camera.position,dir,0);
     state.smokes=breach?smoke.activeClouds():[];
     emit('hud',state);
   }
-  function pickSpawn(a,initial){
+  // The sheltered team starts also serve as fallback locations after the opening.
+  const soloSpawns=[...(world.ffaSpawns||[]),...world.spawns.flat()];
+  function pickFfaSpawn(a,initial,reservedSet){
+    const list=initial&&world.ffaSpawns?.length?world.ffaSpawns:soloSpawns;
+    if(initial){
+      const usedZones=new Set();
+      for(const u of units){
+        if(u===a||!u.alive)continue;
+        if(u.spawnZone)usedZones.add(u.spawnZone);
+      }
+      const open=list.filter(sp=>{
+        if(reservedSet?.has(sp))return false;
+        const sy=sp.y??0;
+        return !units.some(u=>u!==a&&u.alive&&Math.hypot(u.x-sp.x,u.z-sp.z)<1.4&&Math.abs(u.y-sy)<1.5);
+      });
+      const pool=open.length?open:list;
+      const freshZone=pool.filter(sp=>sp.zone&&!usedZones.has(sp.zone));
+      const candidates=freshZone.length?freshZone:pool;
+      const pick=candidates[a.id%candidates.length]||candidates[0];
+      if(reservedSet)reservedSet.add(pick);
+      return pick;
+    }
+    const available=list.filter(sp=>{
+      if(reservedSet?.has(sp))return false;
+      const sy=sp.y??0;
+      return !units.some(u=>u!==a&&u.alive&&Math.hypot(u.x-sp.x,u.z-sp.z)<1.4&&Math.abs(u.y-sy)<1.5);
+    });
+    if(!available.length){
+      if(!spawnRetryLogged){
+        spawnRetryLogged=true;
+        console.warn('[ffa] All spawn points currently occupied or reserved; retrying in 0.25s');
+      }
+      return null;
+    }
+    // Check both the current sightline and the next bend on each moving
+    // actor's route. An empty corner can be busy by the time protection ends.
+    const traffic=units.filter(u=>isEnemy(a,u)&&u.alive).map(u=>{
+      const next=u.path?.[0];
+      if(!next||!u.walking)return {u};
+      const scale=Math.min(1,7/Math.max(.1,Math.hypot(next.x-u.x,next.z-u.z)));
+      return {u,ahead:{x:u.x+(next.x-u.x)*scale,z:u.z+(next.z-u.z)*scale,y:u.y}};
+    });
+    const scored=available.map(sp=>{
+      const point={x:sp.x,y:sp.y??0,z:sp.z};
+      let minDist=30,exposure=0;
+      for(const {u,ahead} of traffic){
+        const d=Math.hypot(u.x-sp.x,u.z-sp.z);
+        minDist=Math.min(minDist,d);
+        if(d<46&&visible(u,point,true))exposure+=1000;
+        if(ahead){
+          const future=Math.hypot(ahead.x-sp.x,ahead.z-sp.z);
+          minDist=Math.min(minDist,future);
+          if(future<30&&visible(ahead,point,true))exposure+=220;
+        }
+      }
+      const recent=recentFfaSpawns.some(r=>Math.hypot(r.x-sp.x,r.z-sp.z)<4);
+      return {sp,score:minDist*10-exposure-(recent?38:0)+Math.random()*1.5};
+    }).sort((a,b)=>b.score-a.score);
+    const chosen=scored[0].sp;
+    if(reservedSet)reservedSet.add(chosen);
+    recentFfaSpawns.push(chosen);
+    if(recentFfaSpawns.length>4)recentFfaSpawns.shift();
+    return chosen;
+  }
+  function pickSpawn(a,initial,reservedSet){
+    if(isSolo())return pickFfaSpawn(a,initial,reservedSet);
     const list=world.spawns[breach?breach.sideOf(a.team):a.team];
     if(initial)return list[a.id%list.length];
     const scored=list.map(sp=>{
@@ -411,7 +589,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       for(const u of units){
         if(u===a||!u.alive)continue;
         const d=Math.hypot(u.x-sp.x,u.z-sp.z);
-        if(u.team!==a.team){
+        if(isEnemy(a,u)){
           if(d<14)score-=(14-d)*8;
           if(d<42&&visible(u,{x:sp.x,y:sy,z:sp.z,crouch:false},true))score-=75;
         }else if(d<1.4)score-=(1.4-d)*20;
@@ -420,11 +598,35 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }).sort((u,v)=>v.score-u.score);
     return scored[0].sp;
   }
-  function respawn(a,initial=false){
-    const spot=pickSpawn(a,initial);
-    const role=a===p?'player':knifeMode?'duelist':a.primary==='awm'?'sniper':a.primary==='mp5'?'flanker':(a.team===p.team&&a.id===1)?'wingman':'rifle';
+  function respawn(a,initial=false,reservedSet=null){
+    const solo=isSolo();
+    const spot=pickSpawn(a,initial,reservedSet);
+    if(!spot){
+      a.alive=false;
+      a.respawn=0.25;
+      return false;
+    }
+    const ggWeapon=gunGameMode?GUN_GAME_TIERS[a.tier||0].weapon:null;
+    const unitPrimary=gunGameMode?ggWeapon:(a===p?primary:a.primary);
+    const unitMelee=a===p?melee:(a.melee||'knife');
+    const role=a===p?'player':(knifeMode||isMelee(unitPrimary))?'duelist':unitPrimary==='awm'?'sniper':unitPrimary==='mp5'?'flanker':(!solo&&a.team===p.team&&a.id===1)?'wingman':'rifle';
     const lane=a.id%3-1;
-    Object.assign(a,{x:spot.x,y:spot.y??0,z:spot.z,yaw:spot.yaw??(a.team?Math.PI:0),hp:100,armor:100,alive:true,deathT:9,respawn:0,shield:initial?.75:2.4,path:[],think:Math.random()*.25,shot:.28+Math.random()*.45,walking:false,enemy:null,crouch:false,burst:newBurst(),vx:0,vz:0,tag:0,flinch:0,slot:0,inventory:loadout(a===p?primary:a.primary,a===p?melee:(a.melee||'knife'),state.mode),radarT:0,fall:0,streak:0,multi:0,lastKill:-99,lastHeard:null,lastSeen:null,nadeReady:clock+12+Math.random()*16,role,lane,strafeDir:Math.random()<.5?-1:1,strafeAt:clock+.7+Math.random()*.9,reloadUntil:0,coverUntil:0,alertYaw:null,alertUntil:0,hurtAt:-99,burstLeft:3+Math.floor(Math.random()*3),stuckPos:{x:spot.x,z:spot.z},stuckAt:clock+.7,holdPos:null,holdUntil:0,swingT:0,ventUsed:false,ventDone:false});
+    Object.assign(a,{
+      x:spot.x,y:spot.y??0,z:spot.z,yaw:spot.yaw??(solo?Math.random()*Math.PI*2:(a.team?Math.PI:0)),
+      spawnZone:spot.zone||null,hp:100,armor:100,alive:true,deathT:9,respawn:0,
+      shield:solo?1.5:(initial?.75:2.4),path:[],think:Math.random()*.25,shot:.28+Math.random()*.45,
+      walking:false,enemy:null,crouch:false,burst:newBurst(),vx:0,vz:0,tag:0,flinch:0,slot:0,
+      inventory:loadout(unitPrimary,unitMelee,state.mode,ggWeapon),radarT:0,fall:0,streak:0,multi:0,
+      lastKill:-99,lastHeard:null,lastSeen:null,nadeReady:clock+12+Math.random()*16,role,lane,
+      strafeDir:Math.random()<.5?-1:1,strafeAt:clock+.7+Math.random()*.9,reloadUntil:0,coverUntil:0,
+      alertYaw:null,alertUntil:0,hurtAt:-99,burstLeft:3+Math.floor(Math.random()*3),
+      stuckPos:{x:spot.x,z:spot.z},stuckAt:clock+.7,holdPos:null,holdUntil:0,swingT:0,
+      ventUsed:false,ventDone:false,ammoRefillIn:0
+    });
+    if(solo&&!initial){
+      a.respawnCount=(a.respawnCount||0)+1;
+      a.lastRespawnAt=clock;
+    }
     a.strike=null;a.scopeTarget=null;a.fireTarget=null;a.fireShots=0;a.lastSniperSpot=null;
     if(breach){
       a.inventory[3].ammo=0;
@@ -444,6 +646,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       restoreZoom=0;state.zoom=0;state.aiming=false;state.killedBy='';camY=EYE;bobAmp=0;recoilFollow=.43;shake=0;lookSwayX=lookSwayY=0;
       view.equip?.(active(p).id);cameraAt(0);
     }
+    return true;
   }
   function cameraAt(dt){
     const targetY=p.y+(p.alive?eyeHeight(p):.65);
@@ -541,14 +744,120 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   function clearSight(origin,direction,distance){
     return (!breach||!smoke.blocks(origin,direction,distance))&&wallDistance(origin,direction,distance)>=distance-.02;
   }
-  function finish(){
+  function applyGunGameTierEquip(a){
+    const tierDef=GUN_GAME_TIERS[a.tier];
+    if(!tierDef)return;
+    a.inventory=loadout(primary,melee,'gunGame',tierDef.weapon);
+    a.slot=0;
+    a.burst=newBurst();
+    a.ammoRefillIn=0;
+    if(a===p){
+      pendingStrike=null;
+      loadTimer=0;
+      restoreZoom=0;
+      state.zoom=0;
+      state.aiming=false;
+      fireTap=false;
+      altTap=false;
+      semiLatch=true;
+      shotTimer=.14;
+      view.equip?.(tierDef.weapon);
+    }else{
+      a.reloadUntil=0;
+      a.strike=null;
+      a.fireTarget=null;
+      a.fireShots=0;
+      a.scopeTarget=null;
+      a.shot=Math.max(.18,a.shot);
+      a.role=isMelee(tierDef.weapon)?'duelist':tierDef.weapon==='awm'?'sniper':'rifle';
+    }
+  }
+  function finish(endReason='goal'){
     if(state.phase!=='playing')return;
-    state.phase='ended';state.aiming=false;clearKeys();hud();emit('end',state);
+    state.phase='ended';state.aiming=false;clearKeys();
+    hud();
+    const solo=isSolo();
+    let outcome='loss', isSoloFirst=false, isMvp=false, myRow=null, exclusiveWinner=null;
+    let matchMvp=null, teamKillShare=null;
+    if(solo){
+      const ranked=state.scoreboard;
+      const topRankers=ranked.filter(r=>r.rank===1);
+      const topScore=topRankers[0]?.score??0;
+      exclusiveWinner=topRankers.length===1&&topScore>0?topRankers[0]:null;
+      myRow=ranked.find(r=>r.isPlayer)||ranked[0];
+      if(exclusiveWinner)outcome=exclusiveWinner.isPlayer?'win':'loss';
+      else outcome=myRow?.rank===1?'draw':'loss';
+      isSoloFirst=Boolean(exclusiveWinner&&exclusiveWinner.isPlayer);
+    }else{
+      const myScore=state.score[p.team]||0, oppScore=state.score[1-p.team]||0;
+      outcome=myScore>oppScore?'win':myScore===oppScore?'draw':'loss';
+      const sorted=[...state.scoreboard].sort((a,b)=>(b.kills*2-b.deaths+b.headshots)-(a.kills*2-a.deaths+a.headshots));
+      matchMvp=sorted[0]||null;
+      isMvp=Boolean(matchMvp?.isPlayer&&state.mode!=='duel');
+      const teamKills=units.filter(u=>u.team===p.team).reduce((n,u)=>n+(u.kills||0),0);
+      teamKillShare=teamKills>0?Math.round((p.kills/teamKills)*100):null;
+    }
+    state.finalResult={
+      matchId,
+      startDate,
+      endedAt:new Date().toISOString(),
+      endReason,
+      online:!!network,
+      debug:!!debugMatch,
+      mode:state.mode,
+      map:world.id,
+      diff:currentDiff,
+      participants:currentParticipants,
+      goal:state.target,
+      duration:currentDuration,
+      elapsedSec:Number(clock.toFixed(2)),
+      participated,
+      outcome,
+      score:[...state.score],
+      scoreText:solo?`第 ${myRow?.rank??1} 名 · ${myRow?.score??0} 分`:`${state.score[p.team]} 比 ${state.score[1-p.team]}`,
+      rank:solo?(myRow?.rank??1):null,
+      soloGap:state.soloGap||0,
+      leaderScore:state.leaderScore||0,
+      tieNote:state.tieNote||'',
+      winnerName:solo?(exclusiveWinner?exclusiveWinner.name:''):(outcome==='win'?'我方':'对方'),
+      isSoloFirst,
+      isMvp,
+      mvpName:matchMvp?.name||'',
+      mvpKills:matchMvp?.kills||0,
+      teamKillShare,
+      kills:p.kills,
+      deaths:p.deaths,
+      headshots:p.headshots,
+      accuracy:state.accuracy,
+      hits:state.hits,
+      attempts:state.attempts,
+      bestStreak:p.bestStreak||0,
+      maxDeficit,
+      weaponKills:{...weaponKills},
+      tierReached:gunGameMode?(p.tier+1):null,
+      cleared:gunGameMode?!!p.cleared:false,
+      clearSec:gunGameMode&&p.cleared?(p.clearSec??Number(clock.toFixed(2))):null,
+      someoneCleared:gunGameMode?units.some(u=>u.cleared):false,
+      tierDurations:gunGameMode?GUN_GAME_TIERS.map((t,idx)=>({
+        tier:t.tier,
+        label:t.label,
+        sec:p.tierDurations?.[idx]??(idx===p.tier&&!p.cleared?Number((clock-(p.tierStartAt||0)).toFixed(2)):null)
+      })):[],
+      revenges:rivals?rivals.getTotalRevenges():0,
+      topRival:rivals?rivals.getTopRival():null,
+      rivals:rivals?rivals.getAllRecords():[],
+      roster:currentRoster.map(r=>({...r})),
+      respawnCount:p.respawnCount||0,
+      quickDeaths:p.quickDeaths||0,
+      allRespawns:units.reduce((n,u)=>n+(u.respawnCount||0),0),
+      allQuickDeaths:units.reduce((n,u)=>n+(u.quickDeaths||0),0)
+    };
+    emit('end',state);
   }
   function actorHit(shooter,origin,direction,limit,friends=false){
     ray.set(origin,direction);let best=null;
     for(const unit of units){
-      if(unit===shooter||!unit.alive||(!friends&&unit.team===shooter.team))continue;
+      if(unit===shooter||!unit.alive||(!friends&&!isEnemy(shooter,unit)))continue;
       const headY=unit.crouch?1.06:1.63,bodyTop=unit.crouch?.96:1.49,limbTop=unit.crouch?.56:.78;
       headSphere.center.set(unit.x,unit.y+headY,unit.z);
       bodyBox.min.set(unit.x-.22,unit.y+.10,unit.z-.2);
@@ -575,7 +884,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     zone.hits++;
     zone.health+=health;
   }
-  function takeHit(a,amount,id,kill,part){
+  function takeHit(a,amount,id,kill,part,rivalInfo=null){
     sfx('hurt',id);shake=Math.min(.022,shake+amount*.00035);
     emit('hurt',{bearing:angleTo(p,a),damage:amount});
     if(kill){
@@ -588,13 +897,15 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         killer:a.name, killerIsSelf:a===p, weapon:id, part,
         healthLeft:a.hp, armorLeft:a.armor,
         taken:p.damageTaken.get(a),
-        targets
+        targets,
+        rival:rivalInfo?.record||null,
+        isNemesis:Boolean(rivalInfo?.isNemesis)
       };
       pendingStrike=null;state.killedBy=a===p?'自己的手雷':a.name;state.zoom=0;state.aiming=false;loadTimer=0;clearKeys();
     }
   }
   function damage(a,b,amount,id,head=false,wall=false,limb=false){
-    if(!b.alive||b.shield>0||state.phase!=='playing'||(a!==b&&a.team===b.team))return;
+    if(!b.alive||b.shield>0||state.phase!=='playing'||(a!==b&&!isEnemy(a,b)))return;
     const healthBefore=b.hp;
     const absorb=Math.min(b.armor,amount*(1-arsenal[id].armor));b.armor-=absorb;b.hp=Math.max(0,b.hp-amount+absorb);
     const healthLost=healthBefore-b.hp;
@@ -611,32 +922,80 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         b.flinch=Math.min(.38,(b.flinch||0)+(head?.28:.16));
       }
       for(const mate of bots){
-        if(mate!==b&&mate.alive&&mate.team===b.team&&!mate.enemy&&Math.hypot(mate.x-b.x,mate.z-b.z)<16){
+        if(isAlly(b,mate)&&mate.alive&&!mate.enemy&&Math.hypot(mate.x-b.x,mate.z-b.z)<16){
           mate.lastHeard={x:a.x,z:a.z,t:clock};mate.alertYaw=angleTo(mate,a);mate.alertUntil=clock+1.4;
         }
       }
     }
     const kill=b.hp<=0;
-    let first=false;
+    let first=false, rivalKillInfo=null, revengeHit=false, hitRivalRecord=null;
     if(kill){
-      sfx('death',id,b);b.alive=false;b.deathT=0;b.walking=false;b.respawn=2.5;b.deaths++;b.lastAttacker=a;
+      sfx('death',id,b);b.alive=false;b.deathT=0;b.walking=false;b.respawn=isSolo()?2.0:2.5;b.deaths++;b.streak=0;b.lastAttacker=a;
+      if(isSolo()&&b.lastRespawnAt>=0&&(clock-b.lastRespawnAt)<=3.0){
+        b.quickDeaths=(b.quickDeaths||0)+1;
+      }
       if(a!==b){
         first=network?network.round.firstBlood:firstBlood;
         if(network)network.round.firstBlood=false;
-        firstBlood=false;if(!breach)state.score[a.team]++;
-        a.kills++;a.headshots+=+head;a.streak++;a.multi=clock-a.lastKill<5?a.multi+1:1;a.lastKill=clock;}
+        firstBlood=false;
+        a.kills++;a.headshots+=+head;a.streak++;
+        if(a.streak>(a.bestStreak||0))a.bestStreak=a.streak;
+        a.multi=clock-a.lastKill<5?a.multi+1:1;a.lastKill=clock;
+        if(a===p)weaponKills[id]=(weaponKills[id]||0)+1;
+        if(gunGameMode){
+          const tierDef=GUN_GAME_TIERS[a.tier];
+          if(!a.cleared&&tierDef&&id===tierDef.weapon){
+            a.tierKills=(a.tierKills||0)+1;
+            a.tierTotal=(a.tierTotal||0)+1;
+            a.score=a.tierTotal;
+            a.reachedScoreAt=clock;
+            if(a.tierKills>=tierDef.kills){
+              if(!Array.isArray(a.tierDurations))a.tierDurations=[];
+              a.tierDurations[a.tier]=Number((clock-(a.tierStartAt||0)).toFixed(2));
+              if(a.tier+1<GUN_GAME_TIERS.length){
+                a.tier+=1;
+                a.tierKills=0;
+                a.tierStartAt=clock;
+                applyGunGameTierEquip(a);
+                if(a.tier===GUN_GAME_TIERS.length-1&&!a.finalTierAnnounced){
+                  a.finalTierAnnounced=true;
+                  emit('gunGameFinal',{name:a.name,isPlayer:a===p});
+                }
+              }else{
+                a.cleared=true;
+                a.clearSec=Number(clock.toFixed(2));
+              }
+            }
+          }
+        }else if(isSolo()){
+          a.score=(a.score||0)+1;
+          a.reachedScoreAt=clock;
+        }else if(!breach){
+          state.score[a.team]++;
+          const deficit=(state.score[1-p.team]||0)-(state.score[p.team]||0);
+          if(deficit>maxDeficit)maxDeficit=deficit;
+        }
+        if(rivals?.enabled){
+          if(b===p&&a.isBot)rivalKillInfo=rivals.onBotKillPlayer(a,clock);
+          else if(a===p&&b.isBot){
+            const res=rivals.onPlayerKillBot(b,clock);
+            if(res){revengeHit=res.revenge;hitRivalRecord=res.record;}
+          }
+        }
+      }
     }
-    if(b===p)takeHit(a,amount-absorb,id,kill,part);
+    if(b===p)takeHit(a,amount-absorb,id,kill,part,rivalKillInfo);
     else if(network&&b.takeHit)b.takeHit(a,amount-absorb,id,kill,part);
-    if(kill)emit('feed',{killer:a.name,victim:b.name,weapon:id,team:a.team,head,wall,first});
+    if(kill)emit('feed',{killer:a.name,victim:b.name,weapon:id,team:isSolo()?null:a.team,head,wall,first,isPlayerKiller:a===p});
     if(a===p&&a!==b){
-      if(knifeMode&&isMelee(id))hits++;
+      if((knifeMode||gunGameMode)&&isMelee(id))hits++;
       sfx(classicBladeContact[id]?'classicFlesh':id==='m9'?'m9Flesh':id==='kunai'?'kunaiFlesh':timedMeleeContacts[id]?'bladeFlesh':'hit',id,p,{head});
-      emit('hit',{kill,head,wall,first,weapon:id,victim:b.name,multi:kill?a.multi:0});
+      emit('hit',{kill,head,wall,first,weapon:id,victim:b.name,multi:kill?a.multi:0,revenge:revengeHit,rival:hitRivalRecord});
     }
-    if(!network&&!breach&&state.score[a.team]>=state.target)finish();
+    if(network&&!breach&&state.score[a.team]>=state.target)finish('goal');
   }
   function shot(a,direction,id){
+    a.shield=0;
     const def=arsenal[id];srcVec.set(a.x,a.y+eyeHeight(a),a.z);
     const hit=actorHit(a,srcVec,direction,100),limit=hit?.distance??100;
     let factor=1,wood=false;
@@ -670,13 +1029,14 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     slot.m.position.copy(startVec).lerp(destVec,.5);v.subVectors(destVec,startVec);
     slot.m.scale.y=Math.max(.01,v.length());slot.m.quaternion.setFromUnitVectors(axis,v.normalize());
     slot.m.visible=true;slot.left=.055;
-    world.fx.muzzle(startVec,direction);world.fx.eject(startVec,direction);sfx('shot',id,a);a.shield=0;a.radarT=1.25;
-    for(const b of bots)if(b.team!==a.team&&Math.hypot(b.x-a.x,b.z-a.z)<28)b.lastHeard={x:a.x,z:a.z,t:clock};
+    world.fx.muzzle(startVec,direction);world.fx.eject(startVec,direction);sfx('shot',id,a);a.radarT=1.25;
+    for(const b of bots)if(isEnemy(a,b)&&Math.hypot(b.x-a.x,b.z-a.z)<28)b.lastHeard={x:a.x,z:a.z,t:clock};
   }
   function toss(a,direction){
+    a.shield=0;
     if(breach)breach.smoke[a.team]=Math.max(0,breach.smoke[a.team]-1);
     const m=new T.Mesh(nadeGeo,nadeMat);m.position.set(a.x,a.y+eyeHeight(a)-.13,a.z);scene.add(m);
-    grenades.push({a,m,velocity:direction.clone().multiplyScalar(breach?13.2:12).add(new T.Vector3(0,breach?3.2:3.5,0)),time:breach?1.15:2.55});sfx('throw','he',a);a.shield=0;
+    grenades.push({a,m,velocity:direction.clone().multiplyScalar(breach?13.2:12).add(new T.Vector3(0,breach?3.2:3.5,0)),time:breach?1.15:2.55});sfx('throw','he',a);
   }
   const nadeSurface={material:'metal',normal:new T.Vector3()};
   function updateGrenades(dt){
@@ -730,6 +1090,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     restoreZoom=0;state.zoom=0;state.aiming=false;loadTimer=loadDuration=d.reload;view.reload(loadTimer);sfx('reload',w.id);hud();
   }
   function playerMelee(id,heavy){
+    p.shield=0;
     const def=arsenal[id],reach=heavy?def.heavyReach:def.reach;
     const classic=!!classicBladeContact[id];
     const surfaceCues=classic?classicSurfaceCue:id==='m9'?bayonetSurfaceCue:id==='kunai'?kunaiSurfaceCue:null;
@@ -815,7 +1176,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(dt>0){p.vx=(p.x-oldX)/dt;p.vz=(p.z-oldZ)/dt;}
     p.quiet=!!keys.walk||p.crouch;const walked=Math.hypot(p.x-oldX,p.z-oldZ);p.walking=walked>dt*.45;
     if(p.walking&&!p.quiet&&grounded&&Math.floor(bob)!==Math.floor(bob+walked*2))for(const b of bots){
-      if(b.team!==p.team&&Math.hypot(b.x-p.x,b.z-p.z)<11)b.lastHeard={x:p.x,z:p.z,t:clock};
+      if(isEnemy(p,b)&&Math.hypot(b.x-p.x,b.z-p.z)<11)b.lastHeard={x:p.x,z:p.z,t:clock};
     }bob+=walked*2;vertical(dt);state.grounded=grounded;state.verticalSpeed=jumpVel;
     state.sprinting=!!keys.sprint&&p.walking&&!state.aiming;cameraAt(dt);
     if(pendingStrike&&clock+1e-8>=pendingStrike.at){
@@ -835,7 +1196,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(shotTimer>0||loadTimer){if(shotTimer>.3||loadTimer)fireTap=altTap=false;return;}
     fireTap=altTap=false;
     if(d.melee){
-      if(knifeMode)attempts++;
+      if(knifeMode||gunGameMode)attempts++;
       const heavy=!!secondary,action=heavy?'heavy':'light';
       shotTimer=heavy?d.heavyCd:d.lightCd;
       const contactTime=timedMeleeContacts[w.id]?.[action];
@@ -870,12 +1231,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     return {min:9.5,max:23};
   }
   function friendlyInLine(b,tx,tz,range,maxProj=4.0,maxPerp=.52){
+    if(isSolo())return false;
     const dx=tx-b.x,dz=tz-b.z,len=Math.hypot(dx,dz);
     if(len<.5)return false;
     const ux=dx/len,uz=dz/len;
     const limit=Math.min(range,len,maxProj)-.3;
     for(const u of units){
-      if(u===b||!u.alive||u.team!==b.team||Math.abs(u.y-b.y)>1.35)continue;
+      if(!isAlly(b,u)||!u.alive||Math.abs(u.y-b.y)>1.35)continue;
       const rx=u.x-b.x,rz=u.z-b.z,proj=rx*ux+rz*uz;
       if(proj>.30&&proj<limit){
         const perp=Math.abs(rx*uz-rz*ux);
@@ -886,12 +1248,12 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   }
   function startBotReload(b){
     const w=active(b),def=arsenal[w.id];
-    if(!def.reload||w.ammo>=w.max||b.reloadUntil>clock||breach&&!w.reserve)return false;
+    if(!def.reload||w.ammo>=w.max||b.reloadUntil>clock||((breach||pistolMode)&&!w.reserve))return false;
     b.reloadUntil=clock+def.reload;b.shot=Math.max(b.shot,def.reload);
     b.reloadingSlot=b.slot;sfx('reload',w.id,b);return true;
   }
   function clampOutOfEnemySpawn(b,dest){
-    if(knifeMode||!dest)return dest;
+    if(knifeMode||isSolo()||!dest)return dest;
     const [z0=20,z1=-20]=world.ai?.spawnZoneZ||[];
     const z=b.team===0?Math.max(z1+1.5,dest.z):Math.min(z0-1.5,dest.z);
     return z===dest.z?dest:{...dest,z};
@@ -931,11 +1293,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       if(b.lastSeen&&clock-b.lastSeen.t<3.2)return {x:b.lastSeen.x,z:b.lastSeen.z};
       return hold;
     }
-    const dirZ=b.team===0?-1:1;
+    const solo=isSolo();
+    const dirZ=solo?(b.z>=0?-1:1):(b.team===0?-1:1);
     const {minX,maxX,minZ,maxZ}=world.bounds;
     const loX=minX+1.5,hiX=maxX-1.5,loZ=minZ+1.5,hiZ=maxZ-1.5;
     const midX=(minX+maxX)*.5,midZ=(minZ+maxZ)*.5,halfZ=(maxZ-minZ)*.5;
-    if(knifeMode){
+    const meleeNow=isMelee(active(b).id);
+    if(knifeMode||meleeNow){
       if(b.lastSeen&&clock-b.lastSeen.t<4.2)return {x:b.lastSeen.x,z:b.lastSeen.z};
       if(enemies.length){
         let target=enemies[0],bestD=Infinity;
@@ -943,18 +1307,18 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           const d=Math.hypot(e.x-b.x,e.z-b.z)+(e.shield>0?18:0);
           if(d<bestD){bestD=d;target=e;}
         }
-        return {x:clamp(target.x+b.lane*1.1,loX,hiX),z:clamp(target.z,loZ,hiZ)};
+        return {x:clamp(target.x+b.lane*1.1,loX,hiX),z:clamp(target.z,loZ,hiZ),y:target.y};
       }
       return {x:clamp(midX+b.lane*4.2,loX,hiX),z:midZ};
     }
     if(b.lastSeen&&clock-b.lastSeen.t<3.8){
-      if(b.role==='sniper'){
+      if(b.role==='sniper'&&!solo){
         const cov=navigator.findCover(b.x,b.z,b.lastSeen.x,b.lastSeen.y||0,b.lastSeen.z,wallDistance,7,b.y);
         if(cov&&!inSpawnZone({team:b.team,z:cov.z}))return clampOutOfEnemySpawn(b,cov);
       }
       return clampOutOfEnemySpawn(b,{x:b.lastSeen.x,z:b.lastSeen.z,y:b.lastSeen.y});
     }
-    if(b.role==='flanker'&&world.vents?.length&&!b.ventDone){
+    if(!solo&&b.role==='flanker'&&world.vents?.length&&!b.ventDone){
       const vent=world.vents[b.team===0?1:0];
       if(vent){
         const transverse=Math.abs(vent.exit.x-vent.entry.x)>Math.abs(vent.exit.z-vent.entry.z);
@@ -974,19 +1338,31 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
     }
     if(b.lastHeard&&clock-(b.lastHeard.t||0)<4.8)return clampOutOfEnemySpawn(b,b.lastHeard);
-    if(b.role==='wingman'&&p.alive&&p.z>minZ+5&&p.z<maxZ-5){
+    // v1.1 Teamplay style: in team modes, stay closer to teammates when idle; in solo modes, use independent movement.
+    if(!solo&&b.style==='teamplay'){
+      const mates=units.filter(u=>isAlly(b,u)&&u.alive);
+      if(mates.length){
+        const nearest=mates.reduce((best,m)=>Math.hypot(m.x-b.x,m.z-b.z)<Math.hypot(best.x-b.x,best.z-b.z)?m:best,mates[0]);
+        const dMate=Math.hypot(nearest.x-b.x,nearest.z-b.z);
+        if(dMate>6.5){
+          const side=nearest.x>midX?-3.2:3.2;
+          return clampOutOfEnemySpawn(b,{x:clamp(nearest.x+side,loX,hiX),z:clamp(nearest.z+dirZ*2.2,loZ,hiZ),y:nearest.y});
+        }
+      }
+    }
+    if(!solo&&b.role==='wingman'&&p.alive&&p.z>minZ+5&&p.z<maxZ-5){
       const side=p.x>midX?-4.2:4.2;
       const tx=clamp(p.x+side,loX,hiX),tz=clamp(p.z+dirZ*3.5,loZ,hiZ);
       if(Math.hypot(b.x-tx,b.z-tz)>3.2)return {x:tx,z:tz};
     }
-    if(b.role==='sniper'){
+    if(!solo&&b.role==='sniper'){
       const spots=world.ai?.snipers?.[b.team]??(b.team===0?[{x:0,z:18.7},{x:-7.8,z:13.5},{x:7.8,z:12.5}]:[{x:0,z:-18.7},{x:7.8,z:-13.5},{x:-7.8,z:-12.5}]);
       if(spots?.length){
         const rotate=world.id==='alley'||Boolean(world.ai?.rotateSnipers);
         const holdingSpot=b.holdPos&&b.holdPos.isSniper&&clock<=b.holdUntil;
         if(holdingSpot)return b.holdPos;
         if(rotate&&b.holdPos?.isSniper)b.holdPos=null;
-        const teamBots=bots.filter(m=>m.alive&&m.team===b.team);
+        const teamBots=bots.filter(m=>m.alive&&(m===b||isAlly(b,m)));
         const maxAnchors=sniperMode?Math.min(spots.length,Math.max(1,Math.floor(teamBots.length/2))):spots.length;
         const currentAnchors=teamBots.filter(m=>m!==b&&m.holdPos?.isSniper).length;
         if(currentAnchors<maxAnchors){
@@ -1008,25 +1384,40 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
     }
     const laneX=world.ai?.lanes?.[b.lane+1]??b.lane*7.0;
-    const radarEnemy=enemies.find(e=>e.radarT>0&&Math.abs(e.x-laneX)<7.5);
-    if(radarEnemy&&Math.random()<.72)return clampOutOfEnemySpawn(b,{x:radarEnemy.x,z:radarEnemy.z,y:radarEnemy.y});
-    if(!b.holdPos||clock>b.holdUntil||Math.hypot(b.x-b.holdPos.x,b.z-b.holdPos.z)<2.2){
+    const radarEnemy=enemies.find(e=>e.radarT>0&&(b.style==='aggressive'||Math.abs(e.x-laneX)<7.5));
+    if(radarEnemy&&Math.random()<(b.style==='aggressive'?.90:.72))return clampOutOfEnemySpawn(b,{x:radarEnemy.x,z:radarEnemy.z,y:radarEnemy.y});
+    const arrived=b.holdPos&&Math.hypot(b.x-b.holdPos.x,b.z-b.holdPos.z)<2.2;
+    if(!b.holdPos||clock>b.holdUntil||(arrived&&b.style!=='steady')){
+      if(b.style==='roamer'){
+        const options=[-1,0,1].filter(l=>l!==b.lastLane);
+        b.lastLane=b.lane;
+        b.lane=options[Math.floor(Math.random()*options.length)];
+      }
+      const roamerLaneX=world.ai?.lanes?.[b.lane+1]??b.lane*7.0;
       const deepEnemy=(b.z-midZ)*dirZ>halfZ*.55;
-      const advanceZ=deepEnemy
-        ? clamp(midZ+(Math.random()-.5)*halfZ*.5,loZ+3.5,hiZ-3.5)
-        : clamp(b.z+dirZ*(b.role==='sniper'?(7.5+Math.random()*6):(9+Math.random()*8)),loZ+3.5,hiZ-3.5);
-      if(deepEnemy)b.lane=((b.lane+2)%3)-1;
+      let advanceZ;
+      if(b.style==='steady'&&b.holdPos){
+        advanceZ=clamp(b.z+(Math.random()-.5)*4.5,loZ+3.5,hiZ-3.5);
+      }else if(b.style==='aggressive'&&enemies.length){
+        const nearestFoe=enemies.reduce((best,e)=>Math.hypot(e.x-b.x,e.z-b.z)<Math.hypot(best.x-b.x,best.z-b.z)?e:best,enemies[0]);
+        advanceZ=clamp(T.MathUtils.lerp(b.z,nearestFoe.z,.55),loZ+3.5,hiZ-3.5);
+      }else{
+        advanceZ=deepEnemy
+          ? clamp(midZ+(Math.random()-.5)*halfZ*.5,loZ+3.5,hiZ-3.5)
+          : clamp(b.z+dirZ*(b.role==='sniper'?(7.5+Math.random()*6):(9+Math.random()*8)),loZ+3.5,hiZ-3.5);
+      }
+      if(deepEnemy&&b.style!=='roamer')b.lane=((b.lane+2)%3)-1;
       const anchors=world.ai?.upperAnchors;
       if(anchors?.length&&((b.id+Math.floor(clock/9))%5<2)){
         const pick=anchors[(b.id*2+Math.floor(clock/7))%anchors.length];
         b.holdPos=clampOutOfEnemySpawn(b,{x:pick.x+(Math.random()-.5)*1.2,z:pick.z+(Math.random()-.5)*1.2,y:pick.y});
       }else{
-        const targetX=clamp(laneX+(Math.random()-.5)*(b.lane===0&&world.ai?.bridgeY?2.8:4.5),loX,hiX);
+        const targetX=clamp((b.style==='roamer'?roamerLaneX:laneX)+(Math.random()-.5)*(b.lane===0&&world.ai?.bridgeY?2.8:4.5),loX,hiX);
         const wantBridge=world.ai?.bridgeY&&Math.abs(advanceZ)<4.2&&((b.id+Math.floor(clock/12))%3===0);
         const targetY=world.ai?.bridgeY?(wantBridge?world.ai.bridgeY:(Math.abs(advanceZ)<4.2&&Math.abs(targetX)<3.5?0:undefined)):undefined;
         b.holdPos=clampOutOfEnemySpawn(b,{x:wantBridge?(Math.random()-.5)*4.2:targetX,z:wantBridge?(Math.random()-.5)*1.6:advanceZ,y:targetY});
       }
-      b.holdUntil=clock+5+Math.random()*4;
+      b.holdUntil=clock+(b.style==='aggressive'?(2.2+Math.random()*2.0):b.style==='steady'?(8.0+Math.random()*5.0):(5+Math.random()*4));
     }
     return b.holdPos;
   }
@@ -1063,7 +1454,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
       b.reloadUntil=0;b.crouch=false;
     }
-    const enemies=units.filter(a=>a.alive && a.team!==b.team);
+    const enemies=units.filter(a=>a.alive && isEnemy(b,a));
     if(b.walking&&!b.crouch&&!b.fall){
       if(b.stepIn===undefined)b.stepIn=Math.random()*.42;
       b.stepIn-=dt;
@@ -1079,7 +1470,8 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         return;
       }
     }
-    if(knifeMode){
+    const meleeNow=isMelee(wNow.id);
+    if(knifeMode||meleeNow){
       resolveBotStrike(b);
       if(state.phase!=='playing')return;
     }
@@ -1091,7 +1483,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     for(const u of units){
       if(u===b||!u.alive||Math.abs(u.y-b.y)>1.4)continue;
       const dx=b.x-u.x,dz=b.z-u.z,d=Math.hypot(dx,dz);
-      const minD=knifeMode&&u.team!==b.team?.86:(u===p?1.35:1.05);
+      const minD=(knifeMode||meleeNow)&&isEnemy(b,u)?.86:(u===p?1.35:1.05);
       if(d<minD){
         const push=(minD-d)/minD;
         if(d>1e-4){sepX+=dx/d*push;sepZ+=dz/d*push;}
@@ -1127,11 +1519,15 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         toss(b,new T.Vector3(smokeGoal.x-b.x,2.6,smokeGoal.z-b.z).normalize());
       }
     }
+    // Solo respawns can reuse the same actor object. Forget the old target
+    // and reacquire it normally once spawn protection has ended.
+    if(isSolo() && b.enemy?.shield>0){b.enemy=null;b.think=0;}
     if(b.enemy?.alive&&b.enemy.shield>0)b.think=Math.min(b.think,.06);
     if(b.think<=0){
       b.think=skill.response*(isPro?.64:isHell?.72:.75)+Math.random()*(isPro?.08:isHell?.11:.18);
       let bestFoe=null,bestScore=-Infinity;
       for(const e of enemies){
+        if(isSolo()&&(e.shield>0 || (b.lastRespawnAt>=0 && b.shield>0)))continue;
         const dx=e.x-b.x,dz=e.z-b.z,r=Math.hypot(dx,dz);
         if(r>skill.sight)continue;
         const front=(-Math.sin(b.yaw)*dx-Math.cos(b.yaw)*dz)/Math.max(.01,r);
@@ -1150,25 +1546,26 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         b.lastSeen={x:bestFoe.x,y:bestFoe.y,z:bestFoe.z,t:clock};
         // Share target intel with nearby teammates.
         for(const mate of bots){
-          if(mate!==b&&mate.alive&&mate.team===b.team&&!mate.enemy&&Math.hypot(mate.x-b.x,mate.z-b.z)<14){
+          if(isAlly(b,mate)&&mate.alive&&!mate.enemy&&Math.hypot(mate.x-b.x,mate.z-b.z)<14){
             mate.lastHeard={x:bestFoe.x,z:bestFoe.z,t:clock};
           }
         }
         // Seek cover if low HP or reloading under fire.
-        if(!knifeMode&&(b.hp<38||b.reloadUntil>clock)&&clock>b.coverUntil){
+        if(!(knifeMode||meleeNow)&&(b.hp<38||b.reloadUntil>clock)&&clock>b.coverUntil){
           const cov=navigator.findCover(b.x,b.z,bestFoe.x,bestFoe.y,bestFoe.z,wallDistance,8.5,b.y);
           if(cov){b.path=navigator.route(b.x,b.z,cov.x,cov.z,b.y,cov.y);b.coverUntil=clock+2.4;}
         }
       }else{
         // Out of combat: switch back to primary and do proactive tactical reload.
-        if(!knifeMode){
+        if(!(knifeMode||meleeNow)){
           if(b.slot===1&&b.reloadUntil<=clock){b.slot=0;b.burst=newBurst();}
           const prim=b.inventory[0];
           if(b.slot===0&&prim.ammo<Math.ceil(prim.max*.42)&&(!b.lastSeen||clock-b.lastSeen.t>2.2)){
             startBotReload(b);
           }
         }
-        if(clock>b.coverUntil){
+        // Check the surroundings before leaving a safe solo respawn.
+        if(clock>b.coverUntil && !(isSolo() && b.lastRespawnAt>=0 && clock-b.lastRespawnAt<2.5)){
           const dest=pickBotDest(b,enemies);
           if(dest)b.path=navigator.route(b.x,b.z,dest.x,dest.z,b.y,dest.y??null);
           if(b.lastHeard&&clock-(b.lastHeard.t||0)>4.8)b.lastHeard=null;
@@ -1186,10 +1583,10 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       const range=Math.hypot(b.x-foe.x,b.z-foe.z);
       const aimYaw=angleTo(b,foe);
       const previousAimError=Math.abs(wrapAngle(b.yaw-aimYaw));
-      b.yaw=turnToward(b.yaw,aimYaw,turnSpeed*(knifeMode?1.35:1)*dt);
-      const aligned=Math.abs(wrapAngle(b.yaw-aimYaw))<(knifeMode?.48:BOT_FIRE_ALIGNMENT);
+      b.yaw=turnToward(b.yaw,aimYaw,turnSpeed*((knifeMode||meleeNow)?1.35:1)*dt);
+      const aligned=Math.abs(wrapAngle(b.yaw-aimYaw))<((knifeMode||meleeNow)?.48:BOT_FIRE_ALIGNMENT);
       const w=active(b),def=arsenal[w.id];
-      if(knifeMode){
+      if(knifeMode||meleeNow){
         b.crouch=false;
         if(clock>=b.strafeAt){b.strafeDir*=-1;b.strafeAt=clock+.42+Math.random()*.7;}
         const speed=3.65*def.speed*(b.strike?.35:b.tag>0?.65:1);
@@ -1307,7 +1704,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           }else{
             b.shot=def.interval+skill.response*(autoGun?(isPro?.06:isHell?.09:.14):(isPro?.14:isHell?.20:.26))*(.5+Math.random()*(isHell?.65:.7));
           }
-        }else if(b.slot===0&&range<13.5&&b.inventory[1].ammo>0){
+        }else if(b.slot===0&&range<13.5&&b.inventory[1]?.ammo>0){
           // Quick switch to Desert Eagle in close-quarters when primary runs dry!
           b.slot=1;b.burst=newBurst();b.shot=.32;sfx('equip','deagle',b);
         }else{
@@ -1320,9 +1717,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     b.scopeTarget=null;b.fireTarget=null;b.fireShots=0;
     // Tactical grenade toward enemy last-known cover when they break line of sight.
-    if(!knifeMode&&!breach&&!reloading&&b.lastSeen&&clock-b.lastSeen.t>.35&&clock-b.lastSeen.t<2.4&&b.nadeReady<clock&&b.inventory[3]?.ammo){
+    if(!(knifeMode||meleeNow)&&!breach&&!reloading&&b.lastSeen&&clock-b.lastSeen.t>.35&&clock-b.lastSeen.t<2.4&&b.nadeReady<clock&&b.inventory[3]?.ammo){
       const range=Math.hypot(b.x-b.lastSeen.x,b.z-b.lastSeen.z);
-      const mateNear=units.some(u=>u.alive&&u.team===b.team&&Math.hypot(u.x-b.lastSeen.x,u.z-b.lastSeen.z)<5.5);
+      const mateNear=units.some(u=>u.alive&&isAlly(b,u)&&Math.hypot(u.x-b.lastSeen.x,u.z-b.lastSeen.z)<5.5);
       if(range>6.5&&range<16.5&&!mateNear){
         b.inventory[3].ammo=0;b.nadeReady=Infinity;b.shot=Math.max(b.shot,.55);
         toss(b,new T.Vector3(b.lastSeen.x-b.x,2.9,b.lastSeen.z-b.z).normalize());
@@ -1354,7 +1751,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
       b.stuckPos={x:b.x,z:b.z};b.stuckAt=clock+.65;
     }
-    let remaining=dt*(b.tag>0?.55:1)*(knifeMode?(3.75+(b.id%3)*.18)*arsenal[wNow.id].speed:(b.crouch?2.0:b.role==='flanker'?3.35:2.95+(b.id%3)*.16));
+    let remaining=dt*(b.tag>0?.55:1)*((knifeMode||meleeNow)?(3.75+(b.id%3)*.18)*arsenal[wNow.id].speed:(b.crouch?2.0:b.role==='flanker'?3.35:2.95+(b.id%3)*.16));
     while(remaining>0 && b.path.length){
       const q=b.path[0], dx=q.x-b.x,dz=q.z-b.z,dist=Math.hypot(dx,dz);
       if(dist<.12){b.path.shift();continue;}
@@ -1399,7 +1796,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     // Rotate C4 carrier fairly, preferring the player on round 1 when attacking
     const carrier=attackers[(breach.number)%attackers.length]||attackers[0];
     breach.reset(carrier);
-    for(const actor of units)respawn(actor,true);
+    for(const actor of units){actor.streak=0;respawn(actor,true);}
     for(const team of [0,1]){
       const members=units.filter(a=>a.team===team);
       let quota=breach.smoke[team];
@@ -1551,47 +1948,95 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     state.mode=Object.hasOwn(matchRules,opts.mode)?opts.mode:'tdm';
     if(state.mode==='breach'&&(network||!world.site))state.mode='tdm';
     const rules=matchRules[state.mode];
-    const size=state.mode==='breach'?(breachRules.sizes.includes(opts.size)?opts.size:rules.size):(state.mode==='tdm'||state.mode==='sniper')&&[3,4,6,8].includes(opts.size)?opts.size:rules.size;
+    const solo=isSolo();
+    let size;
+    if(solo){
+      const count=Number(opts.players ?? opts.size);
+      size=rules.playerChoices.includes(count)?count:rules.players;
+      currentParticipants=size;
+    }else if(state.mode==='breach'){
+      size=breachRules.sizes.includes(opts.size)?opts.size:rules.size;
+      currentParticipants=size*2;
+    }else if(state.mode==='pistol'){
+      size=rules.sizes.includes(opts.size)?opts.size:rules.size;
+      currentParticipants=size*2;
+    }else if(state.mode==='tdm'||state.mode==='sniper'){
+      size=[3,4,6,8].includes(opts.size)?opts.size:rules.size;
+      currentParticipants=size*2;
+    }else{
+      size=rules.size;
+      currentParticipants=size*2;
+    }
     state.target=network&&Number.isInteger(opts.goal)&&opts.goal>0?opts.goal:(rules.goals.includes(opts.goal)?opts.goal:rules.goal);
     breach=state.mode==='breach'?createBreachRound(world.site,state.target,size):null;
     state.breach=breach;state.spectating='';
     if(breach)breach.attack=1;
-    knifeMode=state.mode==='knife';sniperMode=state.mode==='sniper';
+    knifeMode=state.mode==='knife';sniperMode=state.mode==='sniper';pistolMode=state.mode==='pistol';gunGameMode=state.mode==='gunGame';ffaMode=state.mode==='ffa';
     // 狙击对决把主武器钉在 AWM 上；爆破模式尊重玩家所选主武器与近战刀！
     primary=sniperMode?sniperPrimary:primaries.includes(opts.primary)?opts.primary:'ak47';
     melee=melees.includes(opts.melee)?opts.melee:'nepal';
-    skill=skills[opts.diff]||skills.normal;
-    const names=['北辰','回声','夜航','长风','白鲸','赤隼','远山','银翼','苍鹭','天狼','灰狐','海燕','青锋','岩雀','信标'];
+    currentDiff=skills[opts.diff]?opts.diff:'normal';
+    skill=skills[currentDiff];
+    debugMatch=Boolean(opts.debug);
+    matchId=opts.matchId||(globalThis.crypto?.randomUUID?.()||('m_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)));
+    startDate=opts.startDate||localDateKey();
+    participated=false;maxDeficit=0;weaponKills={};recentFfaSpawns=[];spawnRetryLogged=false;
+    state.finalResult=null;
+    rivals=createRivalTracker(isRivalMode(state.mode)&&!network);
+    const legacyNames=['北辰','回声','夜航','长风','白鲸','赤隼','远山','银翼','苍鹭','天狼','灰狐','海燕','青锋','岩雀','信标'];
     const duelBot=size===1?duelBotPrimary(opts.botPrimary):null;
     const squadOrder=breach?['ak47','m4a1','awm','mp5','ak47']:['ak47','m4a1','mp5','ak47','awm','m4a1','mp5','awm'];
+    currentRoster=[];
     if(!network){
-      for(let i=1;i<size*2;i++){
-        const team=i<size?p.team:1-p.team;
-        const slot=i<size?i-1:i-size;
-        const b={id:i,isBot:true,name:names[i-1],team,primary:sniperMode?sniperPrimary:(duelBot||squadOrder[slot%squadOrder.length]),melee:melees[(i+1)%melees.length]};
-        bots.push(b);units.push(b);
+      if(isRivalMode(state.mode)){
+        const botCount=solo?(currentParticipants-1):(size*2-1);
+        const roster=(Array.isArray(opts.roster)&&opts.roster.length===botCount)?opts.roster.map(r=>({...r})):pickBotRoster(botCount);
+        currentRoster=roster.map(r=>({...r}));
+        for(let i=1;i<=botCount;i++){
+          const persona=roster[i-1];
+          const team=solo?0:(Number.isInteger(persona.team)?persona.team:(i<size?p.team:1-p.team));
+          currentRoster[i-1].team=team;
+          const slot=solo?(i-1):(team===p.team?i-1:i-size);
+          const botPrimary=pistolMode?'deagle':gunGameMode?GUN_GAME_TIERS[0].weapon:squadOrder[Math.abs(slot)%squadOrder.length];
+          const b={id:i,botId:persona.botId,isBot:true,name:persona.name,icon:persona.icon,style:persona.style,team,primary:botPrimary,melee:melees[(i+1)%melees.length]};
+          bots.push(b);units.push(b);
+        }
+      }else{
+        for(let i=1;i<size*2;i++){
+          const team=i<size?p.team:1-p.team;
+          const slot=i<size?i-1:i-size;
+          const b={id:i,isBot:true,name:legacyNames[i-1],team,primary:sniperMode?sniperPrimary:(duelBot||squadOrder[slot%squadOrder.length]),melee:melees[(i+1)%melees.length]};
+          bots.push(b);units.push(b);
+        }
       }
     }else if(network.host&&Array.isArray(opts.bots)){
       let idx=0;
       for(let team=0;team<2;team++){
         const count=clamp(Math.floor(Number(opts.bots[team])||0),0,6);
         for(let slot=0;slot<count;slot++){
-          const b={id:100+idx,isBot:true,name:'AI·'+names[idx%names.length],team,primary:sniperMode?sniperPrimary:squadOrder[slot%squadOrder.length],melee:melees[(idx+1)%melees.length]};
+          const b={id:100+idx,isBot:true,name:'AI·'+legacyNames[idx%legacyNames.length],team,primary:sniperMode?sniperPrimary:squadOrder[slot%squadOrder.length],melee:melees[(idx+1)%melees.length]};
           bots.push(b);units.push(b);idx++;
         }
       }
     }
-    animate=network?null:createSquad(scene,bots,knifeMode);state.phase='playing';state.score=network?.round.score??[0,0];state.remaining=matchDuration(state.mode,network?Math.max(1,Math.ceil(units.length/2)):size);firstBlood=true;
+    animate=network?null:createSquad(scene,bots,knifeMode,solo);state.phase='playing';state.score=network?.round.score??[0,0];
+    currentDuration=matchDuration(state.mode,network?Math.max(1,Math.ceil(units.length/2)):size);
+    state.remaining=currentDuration;firstBlood=true;
     attempts=hits=clock=0;
     const initialUnits=network?(network.host?[p,...bots]:[p]):units;
-    for(const a of initialUnits){a.kills=a.headshots=a.deaths=0;a.lastAttacker=null;}
+    for(const a of initialUnits){
+      a.kills=a.headshots=a.deaths=a.streak=a.bestStreak=a.score=a.reachedScoreAt=a.tier=a.tierKills=a.tierTotal=a.tierStartAt=a.respawnCount=a.quickDeaths=0;
+      a.cleared=false;a.clearSec=null;a.tierDurations=[];a.lastRespawnAt=-99;a.finalTierAnnounced=false;a.lastAttacker=null;a.ammoRefillIn=0;
+    }
     if(breach){nextBreachRound();return;}
-    for(const a of initialUnits)respawn(a,true);
+    const initReserved=new Set();
+    for(const a of initialUnits)respawn(a,true,initReserved);
     view.setTeam(p.team);state.grounded=true;state.sprinting=false;animate?.(0,true);hud();
   }
   function pause(){if(state.phase==='playing'){state.phase='paused';clearKeys();state.aiming=false;hud();}}
   function resume(){if(state.phase==='paused'){state.phase='playing';hud();}}
   const inSpawnZone=a=>{
+    if(isSolo())return false;
     if(breach)return breach.phase==='prep';
     const [z0=20,z1=-20]=world.ai?.spawnZoneZ||[];
     return a.team===0?a.z>z0:a.z<z1;
@@ -1601,6 +2046,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(action==='fov'){baseFov=clamp(Number(value)||78,65,100);return;}
     if(action==='primary'&&primaries.includes(value)){
       if(sniperMode&&value!==sniperPrimary)return null;
+      if(pistolMode||gunGameMode)return null;
       primary=value;
       if(!knifeMode&&p.alive&&inSpawnZone(p)){
         if(p.inventory[0]?.id===primary){if(p.slot!==0)useSlot(0);return 'now';}
@@ -1609,6 +2055,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }return 'respawn';
     }
     if(action==='melee'&&melees.includes(value)){
+      if(pistolMode||gunGameMode)return null;
       melee=value;
       if(p.alive&&inSpawnZone(p)){
         const mSlot=meleeSlotFor(state.mode);
@@ -1626,26 +2073,31 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       return {id,pending};
     }
     if(state.phase!=='playing')return;
+    if(value&&['forward','back','left','right','walk','sprint','crouch','jump','fire','aim','reload','slot','last','wheelQuick','cycle','interact'].includes(action)){
+      participated=true;
+    }
     if(breach){
       if(!p.alive&&(action==='interact'||action==='fire')&&value){showBreachSpectator(true);breachCamera();hud();return;}
       if(breach.phase==='between')return;
     }
     if(action==='slot'){useSlot(value);return;}
-    if(action==='last'){useSlot(lastSlot);return;}
+    if(action==='last'){if(p.inventory.length>1)useSlot(lastSlot);return;}
     if(action==='wheelQuick'){
       if(!p.alive)return;
-      if(knifeMode){
-        if(value<0){
-          view.flourish?.();
-          if(!timedMeleeContacts[active(p).id])sfx('equip',active(p).id);
-        }else if(value>0){
-          view.inspect?.();
+      if(p.inventory.length<=1){
+        if(isMelee(active(p).id)){
+          if(value<0){
+            view.flourish?.();
+            if(!timedMeleeContacts[active(p).id])sfx('equip',active(p).id);
+          }else if(value>0){
+            view.inspect?.();
+          }
         }
         return;
       }
       if(value<0){
         const mSlot=meleeSlotFor(state.mode);
-        if(p.slot!==mSlot)useSlot(mSlot);
+        if(mSlot>=0&&p.slot!==mSlot)useSlot(mSlot);
         else{
           view.flourish?.();
           if(!timedMeleeContacts[active(p).id])sfx('equip',active(p).id);
@@ -1667,6 +2119,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   function look(dx,dy){
     if(state.phase!=='playing'||!p.alive)return;
     if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
+    if(dx!==0||dy!==0)participated=true;
     let sens=.00205;
     if(state.zoom){
       const ratio=Math.tan(camera.fov*Math.PI/360)/Math.tan(baseFov*Math.PI/360);
@@ -1692,11 +2145,22 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     if(!breach)state.remaining=Math.max(0,state.remaining-dt);
     const managed=network?(network.host?[p,...bots]:[p]):units;
+    const respawnReserved=new Set();
     for(const a of managed){
       a.shield=Math.max(0,a.shield-dt);a.radarT=Math.max(0,a.radarT-dt);a.tag=Math.max(0,a.tag-dt);a.flinch=Math.max(0,(a.flinch||0)-dt);
+      if(pistolMode&&a.alive){
+        const cw=active(a);
+        if(cw&&cw.ammo===0&&cw.reserve===0){
+          if(!(a.ammoRefillIn>0))a.ammoRefillIn=2.0;
+          else{
+            a.ammoRefillIn=Math.max(0,a.ammoRefillIn-dt);
+            if(a.ammoRefillIn===0)cw.reserve=arsenal[cw.id].reserve;
+          }
+        }else a.ammoRefillIn=0;
+      }
       if(!a.alive){
         a.deathT=(a.deathT??0)+dt;
-        if(!breach){a.respawn-=dt;if(a.respawn<=0)respawn(a);}
+        if(!breach){a.respawn-=dt;if(a.respawn<=0)respawn(a,false,respawnReserved);}
       }
     }
     if(p.alive)advancePlayer(dt);else if(!breach){
@@ -1717,8 +2181,19 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     lookSwayX*=swayDecay;lookSwayY*=swayDecay;
     for(const t of tracerPool){if(t.left>0){t.left-=dt;if(t.left<=0)t.m.visible=false;}}
     for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.left-=dt;if(e.left<=0){scene.remove(e.m);effects.splice(i,1);}}
-    hudTimer-=dt;if(hudTimer<=0){hudTimer=.1;hud();}
-    if(!network&&!breach&&state.remaining===0)finish();
+    if(!network&&!breach&&state.phase==='playing'){
+      if(gunGameMode){
+        if(units.some(u=>u.cleared))finish('goal');
+        else if(state.remaining===0)finish('timeout');
+      }else if(isSolo()){
+        if(units.some(u=>(u.score||0)>=state.target))finish('goal');
+        else if(state.remaining===0)finish('timeout');
+      }else{
+        if(state.score[0]>=state.target||state.score[1]>=state.target)finish('goal');
+        else if(state.remaining===0)finish('timeout');
+      }
+    }
+    hudTimer-=dt;if(hudTimer<=0&&state.phase==='playing'){hudTimer=.1;hud();}
   }
   function warmup(){
     const warmScene=new T.Scene();

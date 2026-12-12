@@ -3,9 +3,9 @@
 # DECKFIRE · 运输船 · 甲板交锋
 
 **浏览器里的硬核第一人称战术射击游戏**\
-5 张经典竞技地图 · 5 大对局模式（含单点爆破 & 局域网 1v1）· 7 把可把玩近战 · 枪械涂装与音效 · 准星工坊 · 单文件离线可玩
+5 张经典竞技地图 · 8 大对局模式（含单点爆破 & 局域网 1v1）· 7 把可把玩近战 · 枪械涂装与音效 · 准星工坊 · 单文件离线可玩
 
-[Play Online](https://llqh111.github.io/freighter-deck-arena/) [Three.js](https://threejs.org/)  [Offline ZIP](https://github.com/llqh111/freighter-deck-arena/releases/download/thunder-villa-2026-12-11/freighter-thunder-villa-offline.zip) [LAN 1v1](./duel-server.mjs)
+[Play Online](https://llqh111.github.io/freighter-deck-arena/) [Three.js](https://threejs.org/)  [Offline ZIP](https://github.com/llqh111/freighter-deck-arena/releases/download/v1.1.0/DECKFIRE-v1.1.0-offline.zip) [LAN 1v1](./duel-server.mjs)
 
 **[立即在线开玩 ↗](https://llqh111.github.io/freighter-deck-arena/)**
 
@@ -15,7 +15,7 @@
 
 **DECKFIRE（运输船 · 甲板交锋）** 是一款基于 **Three.js + 原生 ES Modules** 构建的浏览器第一人称射击游戏。项目无前端框架依赖、开发期零构建，既可通过 [GitHub Pages](https://llqh111.github.io/freighter-deck-arena/) 或本地 Node 服务即开即玩，也支持一键打包为单文件离线版 [transport-ship.html](./transport-ship.html)。
 
-游戏围绕「**手感诚实、快节奏短交火、武器可把玩**」三条原则打造：准星开合由真实弹道扩散公式实时驱动，融合 CS / CF / VALORANT 风格的枪械反馈、涂装声效与近战检视系统。
+游戏围绕「**手感诚实、快节奏短交火、武器可把玩**」三条原则打造：支持半像素精调的静态准星，融合 CS / CF / VALORANT 风格的枪械反馈、涂装声效与近战检视系统。
 
 ---
 
@@ -25,10 +25,10 @@
 
 | 地图 | 英文代号 | 定位与结构特色 | 适用模式 |
 | --- | --- | --- | --- |
-| **运输船** | Transport Ship | 经典货轮三线甲板，涵盖中央货柜区、高台架点与舷侧管道 | TDM / 狙击 / 刀战 / 1v1 |
-| **新金字塔** | New Pyramid | CF 风格纯石质神殿对称竞技场：封闭三门墓室、中路对狙石缝、双向地面侧道与跳箱身法高台 | TDM / 狙击 / 刀战 / 1v1 |
-| **巷战** | Street Combat | 老城街区快节奏团竞：2×2 灰泥民宅围合 1 道木门短巷、2 道桥下中路与 3 道开阔长巷，东西中桥快速换线 | TDM / 狙击 / 刀战 / 1v1 |
-| **雷霆山庄** | Thunder Villa | 双院双层庄园立体对抗：南北砂土院场与越野车掩体、东西二层主楼木楼梯与对射窗、中央长跨屋顶斜板与下层通道 | TDM / 狙击 / 刀战 / 1v1 |
+| **运输船** | Transport Ship | 经典货轮三线甲板，涵盖中央货柜区、高台架点与舷侧管道 | TDM / 狙击 / 刀战 / 1v1 / FFA / 武器进阶 / 手枪战 |
+| **新金字塔** | New Pyramid | CF 风格纯石质神殿对称竞技场：封闭三门墓室、中路对狙石缝、双向地面侧道与跳箱身法高台 | TDM / 狙击 / 刀战 / 1v1 / FFA / 武器进阶 / 手枪战 |
+| **巷战** | Street Combat | 老城街区快节奏团竞：2×2 灰泥民宅围合 1 道木门短巷、2 道桥下中路与 3 道开阔长巷，东西中桥快速换线 | TDM / 狙击 / 刀战 / 1v1 / FFA / 武器进阶 / 手枪战 |
+| **雷霆山庄** | Thunder Villa | 双院双层庄园立体对抗：南北砂土院场与越野车掩体、东西二层主楼木楼梯与对射窗、中央长跨屋顶斜板与下层通道 | TDM / 狙击 / 刀战 / 1v1 / FFA / 武器进阶 / 手枪战 |
 | **中转站** | Transfer Yard | 工业港务单点爆破专属图：蓝/红双翼通道直插 A 包点，中路横廊串联回防 | 单点爆破（Breach） |
 
 ---
@@ -36,6 +36,9 @@
 ## 对局模式
 
 * **团队竞技（TDM）**：支持 3v3 / 4v4 / 6v6 / 8v8 人机对抗，四档 AI 难度（简单 / 普通 / 困难 / 地狱），目标击杀 30 / 50 / 100 可选。
+* **个人竞技（FFA）** 支持 6、8、10 人自由对抗，可选 10、15、20 分目标。
+* **武器进阶（Gun Game）** 支持 6、8、10 人对抗，通过六个阶段争夺第一。
+* **手枪战（Pistol）** 支持 3v3、4v4、6v6，目标击杀可选 20、30、50。
 * **狙击对决（Sniper）**：沿用团队竞技的人数规模、AI 难度与地图，但全场真人和电脑主武器统一锁定为 **AWM**（副武器沙漠之鹰、近战与手雷照常随身），装备完全对等；目标击杀 20 / 30 / 50 可选。
 * **单点爆破（Breach）**：专属「中转站」地图的单命回合制对抗（3v3 / 5v5，先赢 4 局或 6 局获胜，半场攻防互换）；内置战术烟雾弹（3v3 每队 1 颗 / 5v5 每队 2 颗）、2.5s 安放装置、4.2s 拆除装置、28s 引爆倒计时与 65s 单回合时限。
 * **3v3 刀战（Knife）**：纯近战快节奏甲板对决，目标击杀 15 / 25 / 30。
@@ -45,10 +48,11 @@
 
 ## 核心特性
 
-* **诚实的弹道与听觉反馈**：`gunplay.js` 实时计算静止精度、移动惩罚、蹲姿/开镜收益、连发扩散（bloom）与后坐恢复，并直接驱动准星开合；配备空间衰减与左右声像的枪声/脚步声、曳光弹、抛壳、弹孔血迹、受击方位指示与连杀徽章。
+* **诚实的弹道与听觉反馈**：`gunplay.js` 实时计算静止精度、移动惩罚、蹲姿/开镜收益、连发扩散（bloom）与后坐恢复；配备空间衰减与左右声像的枪声/脚步声、曳光弹、抛壳、弹孔血迹、受击方位指示与连杀徽章。
 * **7 把独立手感近战 & 涂装检视**：涵盖制式军刀、尼泊尔军刀、马来剑、**蝴蝶刀**（3 款涂装，`F`/`R` 无限转刀）、**爪刀 Karambit**（GLB 模型 + 四元数骨骼动作，4 款涂装，`Y`/`F` 翻面循环 & `R` 反向双转）、**M9 · 舰卫**（GLB 模型 + Fade / Doppler 着色器涂装 + 双面检视）与 **紫金苦无**（3 款涂装，双手忍姿 + `F` 竖刃检视 / `R` 无限穿指转）。
 * **枪械 GLB 模型与涂装音效系统**：全系枪械配备独立涂装与风格化音效包（如 RGX 11z Pro、盖亚的复仇、夜曲、2024 全球冠军赛、离子武器、掠夺印象、弃王遗恨、异星霸主、奇点等）。
-* **准星工坊（Crosshair Studio）**：1:1 物理像素 DPR 画布渲染与视口像素对齐，在任意缩放比例下零偏心；内置多套预设，支持 **VALORANT 准星代码**双向导入导出。
+* **准星工坊（Crosshair Studio）** 支持 0.5 像素步进、细十字和空心十字预设。可以组合内线、外线、圆环、中心点与描边，实时预览并自动保存在本机。支持导入无畏契约主准星的常用静态参数，半像素和圆环配置使用工坊专用 `DF1:` 代码分享。
+* **生涯与再战** 在本机记录战绩、军衔、勋章和每日挑战。支持宿敌、复仇和原班再战。
 * **全动作自定义按键 & 多端适配**：支持自定义键盘与鼠标侧键（侧键 4/5）绑定并本地持久化；触屏设备访问时自动启用虚拟摇杆与战术按键。
 
 ---
@@ -84,7 +88,7 @@ npm start            # 启动服务 → http://localhost:8787（支持 PORT 环�
 
 ### 4. 单文件离线版
 
-[下载含雷霆山庄的离线 ZIP](https://github.com/llqh111/freighter-deck-arena/releases/download/thunder-villa-2026-12-11/freighter-thunder-villa-offline.zip)，解压后**双击 `transport-ship.html` 即可离线游玩**。文件已内联 JS/CSS、天空盒、音频与 GLB 模型；`file://` 协议下自动隐藏联机入口。修改源码后重新构建：
+[下载 v1.1.0 离线 ZIP](https://github.com/llqh111/freighter-deck-arena/releases/download/v1.1.0/DECKFIRE-v1.1.0-offline.zip)，解压后**双击 `transport-ship.html` 即可离线游玩**。文件已内联 JS/CSS、天空盒、音频与 GLB 模型；`file://` 协议下自动隐藏联机入口。修改源码后重新构建：
 
 ```bash
 npm run build:offline
@@ -161,7 +165,7 @@ node tools/render-three-views.mjs    # 生成新金字塔三视图 SVG
 ```text
 freighter-deck-arena/
 ├── index.html / ui.css                     # 单页入口、大厅菜单、HUD、爆破状态条与弹窗样式
-├── main.js                                 # 应用装配、输入调度、HUD 同步与准星扩散驱动
+├── main.js                                 # 应用装配、输入调度、HUD 同步与准星绘制
 ├── maps.js                                 # 地图注册表与切换入口
 ├── world.js                                # 运输船甲板几何、货柜/管道/高台、天空与海面着色器
 ├── pyramid-world.js                        # 新金字塔石质神殿地图
@@ -174,7 +178,7 @@ freighter-deck-arena/
 ├── arsenal.js                              # 武器数值表、距离衰减、装备槽位与 AI 难度参数
 ├── lobby.js                                # 武器 SVG、选装/涂装面板、设置与战绩表模板
 ├── keybinds.js                             # 自定义按键绑定与持久化存储
-├── crosshair.js                            # 1:1 DPR 物理像素准星渲染与 VALORANT 代码编解码
+├── crosshair.js                            # 准星渲染、工坊面板和代码导入导出
 ├── viewmodel.js                            # 第一人称持枪/切枪/后坐/开镜与手部装配
 ├── gun-models.js / gun-motion.js           # 枪械 GLB 加载与第一人称动作曲线
 ├── rifle-finishes.js / rifle-finish-audio.js # 枪械程序化涂装纹理与专属音效路由

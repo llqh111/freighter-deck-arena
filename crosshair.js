@@ -12,39 +12,67 @@ export const VAL_COLORS = {
   7: '#ff2a3c'  // Red
 };
 
+const fine = {color:'#00ffcc', length:3.5, thickness:0.5, outline:false, offset:0};
 export const CROSSHAIR_PRESETS = [
-  {id: 'compact', name: '8×8 紧凑白十字', cfg: {color: '#ffffff', length: 2, thickness: 2, offset: 0, outline: true, dot: false, dotSize: 2, opacity: 1}},
-  {id: 'marteen', name: 'M8 Marteen 青十字', cfg: {color: '#00ffff', length: 3, thickness: 2, offset: 0, outline: true, dot: false, dotSize: 2, opacity: 1}},
-  {id: 'dot', name: '无畏小红点', cfg: {color: '#ff2a3c', length: 0, thickness: 2, offset: 0, outline: true, dot: true, dotSize: 3, opacity: 1}},
-  {id: 'csgreen', name: 'CS 经典绿中空', cfg: {color: '#00ff66', length: 4, thickness: 2, offset: 2, outline: true, dot: false, dotSize: 2, opacity: 1}}
+  {id:'thin', name:'细十字', cfg:fine},
+  {id:'hollow', name:'空心十字', cfg:{...fine, offset:0.5}},
+  {id:'compact', name:'紧凑白十字', cfg:{color:'#ffffff', length:2, thickness:2, offset:0, outline:true}},
+  {id:'marteen', name:'M8 青十字', cfg:{color:'#00ffff', length:3, thickness:2, offset:0, outline:true}},
+  {id:'dot', name:'小红点', cfg:{color:'#ff2a3c', length:0, dot:true, dotSize:3}},
+  {id:'csgreen', name:'经典绿中空', cfg:{color:'#00ff66', length:4, thickness:2, offset:2}},
+  {id:'ring', name:'空心圆', cfg:{length:0, circle:true, outline:false}},
+  {id:'duo', name:'双层十字', cfg:{...fine, thickness:1, length:2, offset:1, outer:true}}
 ];
 
-export const DEFAULT_CROSSHAIR = {...CROSSHAIR_PRESETS[0].cfg};
+export const DEFAULT_CROSSHAIR = {
+  color:'#ffffff', length:2, thickness:2, offset:0, opacity:1,
+  outline:true, outlineWidth:1, outlineOpacity:1,
+  dot:false, dotSize:2, dotOpacity:1,
+  circle:false, radius:4, circleWidth:1, circleOpacity:1,
+  outer:false, outerLength:3, outerThickness:1, outerOffset:6, outerOpacity:0.6
+};
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const profileNumbers = ['c', 'h', 'o', 'd', 'z', '0b', '0l', '0t', '0o', '0a'];
+// Keep slider limits, saved profiles and imports on the same grid.
+const controls = {
+  length:['Len','臂长',0,32], thickness:['Thick','粗细',0.5,10], offset:['Off','中空间距',0,24],
+  opacity:['Opacity','不透明度',0,1,0.01],
+  outlineWidth:['OutlineWidth','描边宽度',0.5,4], outlineOpacity:['OutlineOpacity','不透明度',0,1,0.01],
+  dotSize:['DotSize','点径',0.5,12], dotOpacity:['DotOpacity','不透明度',0,1,0.01],
+  radius:['Radius','半径',0.5,32], circleWidth:['CircleWidth','环宽',0.5,8], circleOpacity:['CircleOpacity','不透明度',0,1,0.01],
+  outerLength:['OuterLen','外臂长',0.5,32], outerThickness:['OuterThick','粗细',0.5,10],
+  outerOffset:['OuterOff','中空间距',0,32], outerOpacity:['OuterOpacity','不透明度',0,1,0.01]
+};
+const layers = {
+  outline:['Outline','黑色描边','outlineWidth','outlineOpacity'],
+  dot:['Dot','中心点','dotSize','dotOpacity'],
+  circle:['Circle','圆环','radius','circleWidth','circleOpacity'],
+  outer:['Outer','外线','outerLength','outerThickness','outerOffset','outerOpacity']
+};
+const validColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+const visible = c => (c.length && c.opacity) || (c.dot && c.dotOpacity) ||
+  (c.outer && c.outerOpacity) || (c.circle && c.circleOpacity);
 
 export function normalizeCrosshair(raw = {}) {
-  const number = key => {
-    const value = Number(raw[key] ?? DEFAULT_CROSSHAIR[key]);
-    return Number.isFinite(value) ? value : DEFAULT_CROSSHAIR[key];
-  };
-  return {
-    color: /^#[0-9a-fA-F]{6}$/.test(raw.color || '') ? raw.color.toLowerCase() : DEFAULT_CROSSHAIR.color,
-    length: clamp(Math.round(number('length')), 0, 12),
-    thickness: clamp(Math.round(number('thickness')), 1, 5),
-    offset: clamp(Math.round(number('offset')), 0, 8),
-    outline: raw.outline !== undefined ? !!raw.outline : true,
-    dot: !!raw.dot,
-    dotSize: clamp(Math.round(number('dotSize')), 1, 5),
-    opacity: clamp(number('opacity'), .25, 1)
-  };
+  const c = {...DEFAULT_CROSSHAIR};
+  if (validColor(raw.color)) c.color = raw.color.toLowerCase();
+  for (const key of Object.keys(layers)) c[key] = !!(raw[key] ?? c[key]);
+  for (const [key,[,,min,max,step=0.5]] of Object.entries(controls)) {
+    const value = Number(raw[key] ?? c[key]);
+    if (Number.isFinite(value)) c[key] = Math.round(Math.max(min, Math.min(max, value)) / step) / (1 / step);
+  }
+  // Old profiles had one shared opacity.
+  if (raw.dotOpacity == null) c.dotOpacity = c.opacity;
+  if (raw.outlineOpacity == null) c.outlineOpacity = Math.min(1, c.opacity + 0.15);
+  return c;
 }
 
 export function loadCrosshair() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved) return normalizeCrosshair(saved);
+    if (saved) {
+      const cfg = normalizeCrosshair(saved);
+      if (visible(cfg)) return cfg;
+    }
   } catch {}
   return {...DEFAULT_CROSSHAIR};
 }
@@ -70,6 +98,7 @@ export function parseValorantCode(code) {
     if (!k || !value) return null;
     map[k] = value;
   }
+  const profileNumbers = ['c','h','t','o','d','z','a','0b','0l','0t','0o','0a','1b','1l','1t','1o','1a'];
   const numericFields = profileNumbers.filter(key => key in map);
   if (!numericFields.length && !('u' in map)) return null;
   for (const key of numericFields) {
@@ -88,98 +117,104 @@ export function parseValorantCode(code) {
     outline: map.h === undefined ? (map.o ?? 1) > 0 : map.h !== 0,
     dot: !!map.d,
     dotSize: map.z,
-    opacity: map['0a']
+    opacity: map['0a'],
+    dotOpacity: map.a,
+    outlineWidth: map.t,
+    outlineOpacity: map.o,
+    outer: map['1b'] !== 0 && (map['1l'] ?? 1) > 0 && ['1b','1l','1t','1o','1a'].some(k => k in map),
+    outerLength: map['1l'],
+    outerThickness: map['1t'],
+    outerOffset: map['1o'],
+    outerOpacity: map['1a']
   });
-  return cfg.length || cfg.dot ? cfg : null;
+  return visible(cfg) ? cfg : null;
 }
 
 export function exportValorantCode(cfg) {
   const c = normalizeCrosshair(cfg);
-  const colorEntry = Object.entries(VAL_COLORS).find(([, hex]) => hex === c.color);
-  const tokens = ['0', 'P'];
-  if (colorEntry) tokens.push('c', colorEntry[0]);
-  else tokens.push('c', '8', 'u', c.color.slice(1).toUpperCase() + 'FF');
-  tokens.push('h', c.outline ? '1' : '0', 'o', c.outline ? '1' : '0');
-  if (c.dot) tokens.push('d', '1', 'z', String(c.dotSize));
-  if (c.length <= 0) {
-    tokens.push('0b', '0');
-  } else {
-    tokens.push('0t', String(c.thickness), '0l', String(c.length), '0o', String(c.offset), '0a', String(c.opacity), '0f', '0');
-  }
-  tokens.push('1b', '0');
+  const entry = Object.entries(VAL_COLORS).find(([,hex]) => hex === c.color);
+  const tokens = ['0','P'];
+  if (entry) tokens.push('c', entry[0]);
+  else tokens.push('c',8,'u',c.color.slice(1).toUpperCase() + 'FF');
+  tokens.push('h',+c.outline);
+  if (c.outline) tokens.push('t',c.outlineWidth,'o',c.outlineOpacity);
+  if (c.dot) tokens.push('d',1,'z',c.dotSize,'a',c.dotOpacity);
+  if (c.length) tokens.push('0t',c.thickness,'0l',c.length,'0o',c.offset,'0a',c.opacity,'0f',0);
+  else tokens.push('0b',0);
+  if (c.outer) tokens.push('1b',1,'1t',c.outerThickness,'1l',c.outerLength,'1o',c.outerOffset,'1a',c.outerOpacity,'1f',0);
+  else tokens.push('1b',0);
   return tokens.join(';');
 }
 
-// Draw the sprite at its final physical-pixel size.
-function buildCrosshairSprite(cfg, dpr) {
-  const c = normalizeCrosshair(cfg);
-  const scale = v => Math.max(1, Math.round(v * dpr));
+// Fractional dimensions and circles cannot be represented by the legacy format.
+function shareCode(c) {
+  const custom = c.circle || Object.entries(controls).some(([key,[,,,,step]]) => !step && !Number.isInteger(c[key]));
+  if (!custom) return exportValorantCode(c);
+  return 'DF1:' + JSON.stringify(c);
+}
 
-  const pt = scale(c.thickness);
-  const pl = c.length > 0 ? scale(c.length) : 0;
-  const po = c.offset > 0 ? Math.round(c.offset * dpr) : 0;
-  const pad = c.outline ? Math.max(1, Math.round(dpr)) : 0;
-  let pDot = c.dot ? scale(c.dotSize) : 0;
+function parseCode(text) {
+  if (!text.startsWith('DF1:')) return parseValorantCode(text);
+  try {
+    const raw = JSON.parse(text.slice(4));
+    if (!validColor(raw.color) || Object.keys(DEFAULT_CROSSHAIR).some(k => typeof raw[k] !== typeof DEFAULT_CROSSHAIR[k])) return null;
+    const c = normalizeCrosshair(raw);
+    return visible(c) ? c : null;
+  } catch { return null; }
+}
 
-  // Match dot parity to arm thickness parity so dot and arms share the exact same center.
-  if (pl > 0 && pDot > 0 && (pDot % 2) !== (pt % 2)) pDot += 1;
+// Choose a pixel center or pixel boundary to keep whole-pixel strokes crisp.
+// Keep the geometry fractional so 0.5px uses partial coverage at 1× and a full pixel at 2×.
+function buildCrosshairSprite(c, dpr) {
+  const lines = [];
+  if (c.length && c.opacity) lines.push([c.length, c.thickness, c.offset, c.opacity]);
+  if (c.outer && c.outerOpacity) lines.push([c.outerLength, c.outerThickness, c.outerOffset, c.outerOpacity]);
+  const pad = c.outline ? c.outlineWidth : 0;
+  const extent = Math.max(1, ...lines.map(([len,t,gap]) => len + t/2 + gap),
+    c.dot ? c.dotSize/2 : 0, c.circle ? c.radius + c.circleWidth/2 : 0) + pad;
+  const stroke = lines[0]?.[1] ?? (c.dot ? c.dotSize : 0);
+  const size = Math.ceil(extent * dpr) * 2 + Math.round(stroke * dpr) % 2;
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = size;
+  const ctx = sprite.getContext('2d');
+  ctx.translate(size/2, size/2);
+  ctx.scale(dpr, dpr);
 
-  const armSpan = pl > 0 ? (po === 0 ? pl * 2 + pt : po * 2 + pl * 2 + pt) : 0;
-  const inner = Math.max(armSpan, pDot, 2);
-  let physSize = inner + pad * 2;
-  const refParity = pl > 0 ? pt % 2 : pDot % 2;
-  if ((physSize % 2) !== refParity) physSize += 1;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = physSize;
-  canvas.height = physSize;
-  const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
-
-  const rects = [];
-  const outlines = [];
-
-  if (pl > 0) {
-    const a0 = (physSize - pt) / 2; // Guaranteed integer because physSize % 2 === pt % 2.
-    if (po === 0) {
-      const span = pl * 2 + pt;
-      const start = (physSize - span) / 2;
-      rects.push([a0, start, pt, span], [start, a0, span, pt]);
-      if (pad) outlines.push([a0 - pad, start - pad, pt + pad * 2, span + pad * 2], [start - pad, a0 - pad, span + pad * 2, pt + pad * 2]);
-    } else {
-      const topY = a0 - po - pl;
-      const botY = a0 + pt + po;
-      const arms = [
-        [a0, topY, pt, pl],
-        [a0, botY, pt, pl],
-        [topY, a0, pl, pt],
-        [botY, a0, pl, pt]
-      ];
-      for (const [rx, ry, rw, rh] of arms) {
-        rects.push([rx, ry, rw, rh]);
-        if (pad) outlines.push([rx - pad, ry - pad, rw + pad * 2, rh + pad * 2]);
+  function paint(expand) {
+    ctx.fillStyle = expand ? '#000' : c.color;
+    for (const [len,t,gap,alpha] of lines) {
+      ctx.globalAlpha = expand ? c.outlineOpacity : alpha;
+      const half = t/2 + expand, end = t/2 + gap + len + expand;
+      const start = gap ? t/2 + gap - expand : -end;
+      ctx.beginPath();
+      ctx.rect(-half, start, half*2, end-start);
+      ctx.rect(start, -half, end-start, half*2);
+      if (gap) {
+        ctx.rect(-half, -end, half*2, end-start);
+        ctx.rect(-end, -half, end-start, half*2);
       }
+      ctx.fill();
+    }
+    if (c.circle && c.circleOpacity) {
+      ctx.globalAlpha = expand ? c.outlineOpacity : c.circleOpacity;
+      const half = c.circleWidth/2 + expand;
+      ctx.beginPath();
+      ctx.arc(0,0,c.radius + half,0,2*Math.PI);
+      if (c.radius > half) {
+        ctx.moveTo(c.radius - half, 0);
+        ctx.arc(0,0,c.radius - half,0,2*Math.PI);
+      }
+      ctx.fill('evenodd');
+    }
+    if (c.dot && c.dotOpacity) {
+      ctx.globalAlpha = expand ? c.outlineOpacity : c.dotOpacity;
+      const half = c.dotSize/2 + expand;
+      ctx.fillRect(-half,-half,half*2,half*2);
     }
   }
-
-  if (pDot > 0) {
-    const d0 = (physSize - pDot) / 2; // Guaranteed integer.
-    rects.push([d0, d0, pDot, pDot]);
-    if (pad) outlines.push([d0 - pad, d0 - pad, pDot + pad * 2, pDot + pad * 2]);
-  }
-
-  if (outlines.length) {
-    ctx.fillStyle = '#000000';
-    ctx.globalAlpha = Math.min(1, c.opacity + .15);
-    for (const [x, y, w, h] of outlines) ctx.fillRect(x, y, w, h);
-  }
-  if (rects.length) {
-    ctx.fillStyle = c.color;
-    ctx.globalAlpha = c.opacity;
-    for (const [x, y, w, h] of rects) ctx.fillRect(x, y, w, h);
-  }
-
-  return canvas;
+  if (pad) paint(pad);
+  paint(0);
+  return sprite;
 }
 
 export function drawViewportCrosshair(canvas, cfg, size) {
@@ -199,46 +234,147 @@ export function drawViewportCrosshair(canvas, cfg, size) {
   ctx.drawImage(sprite, Math.floor((width - sprite.width) / 2), Math.floor((height - sprite.height) / 2));
 }
 
-export function applyCrosshair(el, cfg) {
-  const dpr = devicePixelRatio || 1;
-  const sprite = buildCrosshairSprite(cfg, dpr);
-  const cssSize = sprite.width / dpr + 'px';
-  el.style.width = cssSize;
-  el.style.height = cssSize;
-  el.style.backgroundImage = `url("${sprite.toDataURL('image/png')}")`;
-  el.style.backgroundSize = `${cssSize} ${cssSize}`;
+function slider(key) {
+  const [id,label,min,max,step=0.5] = controls[key];
+  return `<div class="xhControl"><label for="xh${id}">${label}</label>
+    <input type="range" id="xh${id}" min="${min}" max="${max}" step="${step}" data-key="${key}">
+    <button type="button" data-step="-1" aria-label="减小${label}">−</button>
+    <output for="xh${id}"></output>
+    <button type="button" data-step="1" aria-label="增大${label}">+</button></div>`;
 }
 
-export function studioMarkup(cfg) {
-  const c = normalizeCrosshair(cfg);
-  const code = exportValorantCode(c);
-  const swatches = ['#ffffff', '#00ffff', '#00ff66', '#ffff00', '#ff2a3c', '#ff4fe3'].map(hex =>
-    `<button type="button" class="swatch" data-color="${hex}" style="background:${hex}" aria-pressed="${c.color === hex}" aria-label="${hex}"></button>`
+export function studioMarkup() {
+  const swatches = ['#ffffff','#00ffcc','#00ffff','#00ff66','#ffff00','#ff2a3c','#ff4fe3'].map(hex =>
+    `<button type="button" class="swatch" data-color="${hex}" style="background:${hex}" aria-label="${hex}"></button>`
   ).join('');
   const presets = CROSSHAIR_PRESETS.map(p =>
-    `<button type="button" class="secondary" data-preset="${p.id}">${p.name}</button>`
+    `<button type="button" data-preset="${p.id}"><canvas aria-hidden="true"></canvas>${p.name}</button>`
   ).join('');
-
+  const extras = Object.entries(layers).map(([key,[id,label,...fields]]) =>
+    `<section class="xhLayer"><button type="button" id="xh${id}" data-layer="${key}">${label}<i></i></button>
+      <div hidden>${fields.map(slider).join('')}</div></section>`
+  ).join('');
   return `<div class="xhStudio">
-    <div class="xhPreviewRow">
-      <div class="xhPreview dark"><span>暗部货柜</span><div class="xhSample"></div></div>
-      <div class="xhPreview light"><span>明亮天空</span><div class="xhSample"></div></div>
-      <div class="xhPreview wood"><span>木箱背景</span><div class="xhSample"></div></div>
+    <div class="xhLeft">
+      <div class="xhScene" data-scene="dark">
+        <div class="xhView"><span>实战 1×</span><canvas class="xhSample"></canvas></div>
+        <div class="xhView"><span>放大 6×</span><canvas class="xhSample"></canvas></div>
+      </div>
+      <div class="xhScenes">
+        <button type="button" data-bg="dark" aria-pressed="true">暗部货柜</button>
+        <button type="button" data-bg="light" aria-pressed="false">明亮天空</button>
+        <button type="button" data-bg="wood" aria-pressed="false">木箱</button>
+      </div>
+      <div class="xhLabel">快速预设</div>
+      <div class="xhPresets">${presets}</div>
+      <div class="xhLabel"><label for="xhCode">准星代码</label><small id="xhFormat"></small></div>
+      <div class="xhCodeRow">
+        <input type="text" id="xhCode" placeholder="粘贴工坊或无畏契约代码" spellcheck="false" maxlength="2048">
+        <button type="button" id="xhImport">导入</button><button type="button" id="xhCopy">复制</button>
+      </div>
+      <div role="status" id="xhStatus"></div>
     </div>
-    <div class="xhPresets">${presets}</div>
-    <div class="xhCodeRow">
-      <input type="text" id="xhCode" value="${code}" placeholder="粘贴无畏契约准星代码，如 0;s;1;P;c;5;o;1;0l;3;0o;0;0a;1;0f;0;1b;0" spellcheck="false">
-      <button type="button" id="xhImport" class="secondary">导入代码</button>
-      <button type="button" id="xhCopy" class="secondary">复制</button>
-    </div>
-    <div class="row"><span>颜色</span><div class="swatches">${swatches}<input type="color" id="xhColor" value="${c.color}" title="自定义颜色"></div></div>
-    <div class="row"><label for="xhLen">臂长</label><input type="range" id="xhLen" min="0" max="12" step="1" value="${c.length}"><output>${c.length}</output></div>
-    <div class="row"><label for="xhThick">粗细</label><input type="range" id="xhThick" min="1" max="5" step="1" value="${c.thickness}"><output>${c.thickness}</output></div>
-    <div class="row"><label for="xhOff">中空偏移</label><input type="range" id="xhOff" min="0" max="8" step="1" value="${c.offset}"><output>${c.offset}</output></div>
-    <div class="row"><label for="xhDotSize">中心点大小</label><input type="range" id="xhDotSize" min="1" max="5" step="1" value="${c.dotSize}"><output>${c.dotSize}</output></div>
-    <div class="xhToggles">
-      <button type="button" id="xhOutline" class="secondary" aria-pressed="${c.outline}">黑边描边：${c.outline ? '开' : '关'}</button>
-      <button type="button" id="xhDot" class="secondary" aria-pressed="${c.dot}">中心点：${c.dot ? '开' : '关'}</button>
+    <div class="xhRight">
+      <div class="xhLabel">准星颜色<small id="xhHex"></small></div>
+      <div class="swatches">${swatches}<input type="color" id="xhColor" aria-label="自定义颜色" title="自定义颜色"></div>
+      <div class="xhLabel">十字内线<small>尺寸步进 0.5 px</small></div>
+      ${['length','thickness','offset','opacity'].map(slider).join('')}
+      <div id="xhHint"></div>
+      ${extras}
     </div>
   </div>`;
+}
+
+function preview(canvas, sprite, zoom) {
+  canvas.width = canvas.height = sprite.width;
+  canvas.getContext('2d').drawImage(sprite,0,0);
+  canvas.style.width = sprite.width * zoom / devicePixelRatio + 'px';
+}
+
+export function bindCrosshairStudio(panel, initial, onChange) {
+  let current = initial;
+  const studio = panel.querySelector('.xhStudio');
+  const get = selector => studio.querySelector(selector);
+  const status = get('#xhStatus'), code = get('#xhCode');
+  const presets = CROSSHAIR_PRESETS.map(p => normalizeCrosshair(p.cfg));
+  const buttons = [...studio.querySelectorAll('[data-preset]')];
+  const refresh = () => {
+    const sprite = buildCrosshairSprite(current, devicePixelRatio);
+    const [real,zoom] = studio.querySelectorAll('.xhSample');
+    preview(real,sprite,1);
+    const fit = Math.max(1, Math.min(6, Math.floor((Math.min(zoom.parentElement.clientWidth,zoom.parentElement.clientHeight)-8)*devicePixelRatio/sprite.width)));
+    preview(zoom,sprite,fit);
+    zoom.previousElementSibling.textContent = fit > 1 ? '放大 ' + fit + '×' : '原尺寸';
+  };
+  buttons.forEach((button,i) => {
+    preview(button.querySelector('canvas'),buildCrosshairSprite(presets[i],devicePixelRatio),1.5);
+    button.onclick = () => sync(presets[i]);
+  });
+  function sync(cfg, save=true) {
+    current = normalizeCrosshair(cfg);
+    const c = current;
+    refresh();
+    status.textContent = '';
+    if (!visible(c)) status.textContent = '准星不可见，已保留上次有效设置。';
+    else if (save) onChange(c);
+    code.value = shareCode(c);
+    get('#xhFormat').textContent = code.value.startsWith('DF1:') ? '工坊专用 · 保留精度' : '无畏契约格式';
+    get('#xhColor').value = c.color;
+    get('#xhHex').textContent = c.color.toUpperCase();
+    get('#xhHint').textContent = c.length && c.offset && c.outline && c.outlineOpacity && c.outlineWidth >= c.offset
+      ? '小间距容易被描边填满，可关闭下方描边。' : '间距为 0 时十字相连，臂长为 0 时隐藏内线。';
+    buttons.forEach((b,i) => b.setAttribute('aria-pressed',JSON.stringify(c) === JSON.stringify(presets[i])));
+    for (const b of studio.querySelectorAll('[data-color]')) b.setAttribute('aria-pressed',b.dataset.color === c.color);
+    for (const b of studio.querySelectorAll('[data-layer]')) {
+      const enabled = c[b.dataset.layer];
+      b.setAttribute('aria-pressed',enabled);
+      b.nextElementSibling.hidden = !enabled;
+    }
+    for (const input of studio.querySelectorAll('[data-key]')) {
+      const value = c[input.dataset.key];
+      input.value = value;
+      input.parentElement.querySelector('output').value = input.step === '0.01' ? Math.round(value*100)+'%' : value;
+    }
+  }
+  studio.oninput = e => {
+    const el = e.target;
+    if (el.dataset.key) sync({...current,[el.dataset.key]:el.valueAsNumber});
+    if (el.id === 'xhColor') sync({...current,color:el.value});
+  };
+  studio.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const {step,layer,color,bg} = b.dataset;
+    if (step) {
+      const input = b.parentElement.querySelector('input');
+      input.stepUp(+step);
+      sync({...current,[input.dataset.key]:input.valueAsNumber});
+    }
+    if (layer) sync({...current,[layer]:!current[layer]});
+    if (color) sync({...current,color});
+    if (bg) {
+      get('.xhScene').dataset.scene = bg;
+      for (const other of studio.querySelectorAll('[data-bg]')) other.setAttribute('aria-pressed',other === b);
+    }
+  };
+  get('#xhImport').onclick = () => {
+    const parsed = parseCode(code.value.trim());
+    if (!parsed) { status.textContent = '代码无效，已保留当前准星。'; return; }
+    sync(parsed);
+    status.textContent = '已导入准星。';
+  };
+  get('#xhCopy').onclick = async () => {
+    if (!visible(current)) return;
+    code.value = shareCode(current);
+    try {
+      await navigator.clipboard.writeText(code.value);
+      status.textContent = '已复制当前准星代码。';
+    } catch {
+      code.focus();
+      code.select();
+      status.textContent = '已选中代码，按 Ctrl+C 复制。';
+    }
+  };
+  sync(initial,false);
+  return refresh;
 }

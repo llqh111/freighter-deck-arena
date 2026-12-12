@@ -320,8 +320,18 @@ export function buildWorld(scene) {
     ],
     spawnZoneZ:[20,-20]
   };
+  const ffaSpawns=[
+    {x:-6,z:23,yaw:0,zone:'S1'},{x:5.8,z:23,yaw:0,zone:'S2'},
+    {x:-6,z:-23,yaw:Math.PI,zone:'N1'},{x:5.8,z:-23,yaw:Math.PI,zone:'N2'},
+    {x:-8.5,z:14.5,yaw:0,zone:'SW'},{x:8.5,z:14.5,yaw:0,zone:'SE'},
+    {x:-8.5,z:-14.5,yaw:Math.PI,zone:'NW'},{x:8.5,z:-14.5,yaw:Math.PI,zone:'NE'},
+    {x:-7.5,z:6.0,yaw:-Math.PI/4,zone:'CW'},{x:7.5,z:-6.0,yaw:3*Math.PI/4,zone:'CE'},
+    {x:-7.5,z:-4.0,yaw:Math.PI,zone:'CW2'},{x:7.5,z:4.0,yaw:0,zone:'CE2'},
+    {x:-1.5,z:12.2,yaw:0,zone:'MS'},{x:1.5,z:-12.2,yaw:Math.PI,zone:'MN'},
+    {x:-1.0,z:4.5,yaw:0,zone:'C1'},{x:1.0,z:-1.8,yaw:Math.PI,zone:'C2'}
+  ];
   const menuCamera={pos:[19,11.3,28.8],lookAt:[-1.9,2.0,-6.3]};
-  if(headless)return {id:'ship',solids,vents,bounds,spawns,ai};
+  if(headless)return {id:'ship',solids,vents,bounds,spawns,ffaSpawns,ai};
   const dk=new T.Mesh(new T.PlaneGeometry(25,53),new T.MeshStandardMaterial({map:deckSkin(solids),roughness:.92}));
   dk.rotation.x=-Math.PI/2; dk.receiveShadow=true;scene.add(dk);
   const sky=new T.Color('#a7bab8');scene.fog=new T.FogExp2(sky,.0063);scene.background=sky;
@@ -506,7 +516,7 @@ export function buildWorld(scene) {
   }
   setTime('day');
   let lastTime=0;
-  return {id:'ship',solids,vents,bounds,spawns,ai,menuCamera,fx,setTime,setQuality,
+  return {id:'ship',solids,vents,bounds,spawns,ffaSpawns,ai,menuCamera,fx,setTime,setQuality,
     dispose(){
       for(const m of materials.values())m.dispose();
       for(const s of skins){s.side?.dispose();s.door?.dispose();}

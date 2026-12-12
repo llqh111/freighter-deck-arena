@@ -916,6 +916,16 @@ export function buildThunderVillaWorld(scene) {
     team1Spawns.push({x, z: -z, y: 0, yaw: Math.atan2(x - exitX, exitZ - z)});
   }
   const spawns = [team0Spawns, team1Spawns];
+  const ffaSpawns = [
+    {x: -7.4, z: 18.2, y: 0, yaw: 1.54, zone: 'S1'}, {x: 7.4, z: 18.2, y: 0, yaw: -1.54, zone: 'S2'},
+    {x: -3.6, z: 20.4, y: 0, yaw: 1.54, zone: 'S3'}, {x: 3.6, z: 20.4, y: 0, yaw: -1.54, zone: 'S4'},
+    {x: -7.4, z: -18.2, y: 0, yaw: 1.6, zone: 'N1'}, {x: 7.4, z: -18.2, y: 0, yaw: -1.6, zone: 'N2'},
+    {x: -3.6, z: -20.4, y: 0, yaw: 1.6, zone: 'N3'}, {x: 3.6, z: -20.4, y: 0, yaw: -1.6, zone: 'N4'},
+    {x: -15.2, z: 11.0, y: 0, yaw: 0, zone: 'SW'}, {x: 15.2, z: 11.0, y: 0, yaw: 0, zone: 'SE'},
+    {x: -15.2, z: -11.0, y: 0, yaw: Math.PI, zone: 'NW'}, {x: 15.2, z: -11.0, y: 0, yaw: Math.PI, zone: 'NE'},
+    {x: -5.2, z: 7.5, y: 0, yaw: 0, zone: 'MSW'}, {x: 5.2, z: -7.5, y: 0, yaw: Math.PI, zone: 'MNE'},
+    {x: -10.4, z: 0.0, y: upperTop, yaw: -Math.PI / 2, zone: 'W2F'}, {x: 10.4, z: 0.0, y: upperTop, yaw: Math.PI / 2, zone: 'E2F'}
+  ];
 
   // 高层穿插路径（与既有地图保持同一索引约定：vents[0] 为潜伏者 team=1 入口，vents[1] 为保卫者 team=0 入口）
   vents.push({
@@ -964,7 +974,7 @@ export function buildThunderVillaWorld(scene) {
   };
 
   if (headless) {
-    return {id: 'villa', bounds, spawns, solids, vents, ai, params: P};
+    return {id: 'villa', bounds, spawns, ffaSpawns, solids, vents, ai, params: P};
   }
 
   // =========================================================================
@@ -1202,6 +1212,7 @@ export function buildThunderVillaWorld(scene) {
     id: 'villa',
     bounds,
     spawns,
+    ffaSpawns,
     solids,
     vents,
     ai,

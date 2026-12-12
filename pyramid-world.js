@@ -598,6 +598,16 @@ export function buildPyramidWorld(scene) {
     team1Spawns.push({x, z: -z, y: 0, yaw: Math.atan2(x - doorX, 16.4 - z)});
   }
   const spawns = [team0Spawns, team1Spawns];
+  const ffaSpawns = [
+    {x: -3.0, z: 20.8, y: 0, yaw: -0.59, zone: 'S1'}, {x: 3.0, z: 20.8, y: 0, yaw: 0.59, zone: 'S2'},
+    {x: -8.8, z: 20.8, y: 0, yaw: 0.45, zone: 'S3'}, {x: 8.8, z: 20.8, y: 0, yaw: -0.45, zone: 'S4'},
+    {x: -3.0, z: -20.8, y: 0, yaw: -2.54, zone: 'N1'}, {x: 3.0, z: -20.8, y: 0, yaw: 2.54, zone: 'N2'},
+    {x: -8.8, z: -20.8, y: 0, yaw: 2.68, zone: 'N3'}, {x: 8.8, z: -20.8, y: 0, yaw: -2.68, zone: 'N4'},
+    {x: -11.8, z: 13.6, y: 0, yaw: 0, zone: 'SW'}, {x: 11.8, z: 13.6, y: 0, yaw: 0, zone: 'SE'},
+    {x: -11.8, z: -13.6, y: 0, yaw: Math.PI, zone: 'NW'}, {x: 11.8, z: -13.6, y: 0, yaw: Math.PI, zone: 'NE'},
+    {x: -11.8, z: 0.0, y: 0, yaw: -Math.PI / 2, zone: 'W'}, {x: 11.8, z: 0.0, y: 0, yaw: Math.PI / 2, zone: 'E'},
+    {x: 0.0, z: 12.6, y: 0, yaw: 0, zone: 'MS'}, {x: 0.0, z: -12.6, y: 0, yaw: Math.PI, zone: 'MN'}
+  ];
 
   const bounds = {minX: -14.0, maxX: 14.0, minZ: -23.0, maxZ: 23.0};
   const ai = {
@@ -618,7 +628,7 @@ export function buildPyramidWorld(scene) {
   };
 
   if (headless) {
-    return {id: 'pyramid', bounds, spawns, solids, vents, ai};
+    return {id: 'pyramid', bounds, spawns, ffaSpawns, solids, vents, ai};
   }
 
   // =========================================================================
@@ -901,6 +911,7 @@ export function buildPyramidWorld(scene) {
     id: 'pyramid',
     bounds,
     spawns,
+    ffaSpawns,
     solids,
     vents,
     ai,

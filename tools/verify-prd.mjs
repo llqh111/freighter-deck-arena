@@ -1,0 +1,400 @@
+import * as T from '../three.module.js';
+import {buildWorld} from '../world.js';
+import {buildPyramidWorld} from '../pyramid-world.js';
+import {buildAlleyWorld} from '../alley-world.js';
+import {buildThunderVillaWorld} from '../thunder-villa-world.js';
+import {buildBreachWorld} from '../breach-world.js';
+import {createMatch, rankSoloUnits} from '../match.js';
+import {createCareerStore, CAREER_STORAGE_KEY} from '../career.js';
+import {createRivalTracker} from '../rivals.js';
+import {GUN_GAME_TIERS} from '../match-rules.js';
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+function makeMemoryStorage(initial = {}, throwOnWrite = false) {
+  const map = new Map(Object.entries(initial));
+  return {
+    getItem: k => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => {
+      if (throwOnWrite) throw new Error('QuotaExceededError');
+      map.set(k, String(v));
+    },
+    _dump: () => Object.fromEntries(map.entries())
+  };
+}
+
+function makeStubs(world) {
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(78, 1, 0.05, 120);
+  const fx = new Proxy({reset() {}}, {get: (t, k) => (k in t ? t[k] : () => {})});
+  const view = new Proxy({}, {get: () => () => {}});
+  return {scene, camera, world: {...world, fx}, view};
+}
+
+function runSim(world, opts, maxSeconds = 300, tickFn = null) {
+  const stubs = makeStubs(world);
+  const events = [];
+  const m = createMatch({...stubs, emit: (t, d) => events.push([t, d])});
+  m.start(opts);
+  const maxTicks = Math.ceil(maxSeconds * 60);
+  let ticks = 0;
+  while (m.state.phase !== 'ended' && ticks < maxTicks) {
+    if (tickFn) tickFn(m, ticks);
+    m.update(1 / 60);
+    ticks++;
+  }
+  return {match: m, events, ticks};
+}
+
+const worlds = {
+  ship: buildWorld(),
+  pyramid: buildPyramidWorld(),
+  alley: buildAlleyWorld(),
+  villa: buildThunderVillaWorld(),
+  breach: buildBreachWorld()
+};
+
+// A larger repeatable sample for the PRD's under-10% quick-death target.
+// Run separately with node tools/verify-prd.mjs --respawns.
+if (process.argv.includes('--respawns')) {
+  const random = Math.random;
+  const failures = [];
+  try {
+    for (const mode of ['ffa', 'gunGame']) {
+      for (const map of ['ship', 'pyramid', 'alley', 'villa']) {
+        let total = 0, quick = 0, games = 0;
+        while (total < 400 && games < 12) {
+          let seed = 300 + games++;
+          Math.random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+          const sim = runSim(worlds[map], {mode, map, players: 8, diff: 'normal', goal: mode === 'ffa' ? 15 : 10}, 301);
+          const result = sim.match.state.finalResult;
+          assert(result, mode + '@' + map + ' did not finish');
+          total += result.allRespawns;
+          quick += result.allQuickDeaths;
+          sim.match.dispose();
+        }
+        console.log(mode, map, games + ' games', quick + '/' + total, (100 * quick / total).toFixed(2) + '%');
+        if (total < 400 || quick * 10 >= total) failures.push(mode + '@' + map);
+      }
+    }
+  } finally {
+    Math.random = random;
+  }
+  assert(!failures.length, 'Respawn check failed: ' + failures.join(', '));
+  process.exit(0);
+}
+
+console.log('=== PRD 验收用例 09-01 ~ 11-02 ===');
+
+// 09-01: First match + rematch + reload persistence
+{
+  const mem = makeMemoryStorage();
+  const s1 = createCareerStore(mem);
+  const r1 = s1.settleMatch({
+    matchId: 'm-0901-1', startDate: '2026-12-12', mode: 'tdm', map: 'ship', diff: 'normal',
+    participants: 12, goal: 50, duration: 600, participated: true, outcome: 'win',
+    kills: 10, deaths: 4, headshots: 3, bestStreak: 4, isMvp: false, scoreText: '50 比 42'
+  });
+  const r2 = s1.settleMatch({
+    matchId: 'm-0901-2', startDate: '2026-12-12', mode: 'tdm', map: 'ship', diff: 'normal',
+    participants: 12, goal: 50, duration: 600, participated: true, outcome: 'loss',
+    kills: 7, deaths: 8, headshots: 1, bestStreak: 2, isMvp: false, scoreText: '44 比 50'
+  });
+  assert(r1.counted && r2.counted, '09-01 both matches should count');
+  const reloaded = createCareerStore(mem);
+  const prof = reloaded.getProfile();
+  assert(prof.recent.length === 2, `09-01 expected 2 records after reload, got ${prof.recent.length}`);
+  assert(prof.recent[0].goal === 50 && prof.recent[0].duration === 600, '09-01 match rules must persist');
+  assert(prof.recent[0].matchId !== prof.recent[1].matchId, '09-01 matchIds must differ');
+  console.log('[PASS] 09-01 首次开局、再战与刷新持久化');
+}
+
+// 09-02: XP cap, level progression, idempotent settlement
+{
+  const mem = makeMemoryStorage();
+  const store = createCareerStore(mem);
+  // Seed 270 XP (with daily cap exhausted on that test date so 09-02 isolates match XP 150 -> 420)
+  const seeded = createCareerStore(makeMemoryStorage({
+    [CAREER_STORAGE_KEY]: JSON.stringify({version: 1, xp: 270, overview: {matches: 1}, daily: {'2026-12-12': {claimedXp: 120}}})
+  }));
+  const summary = {
+    matchId: 'm-0902', startDate: '2026-12-12', mode: 'tdm', map: 'ship', diff: 'normal',
+    participants: 12, goal: 50, duration: 600, participated: true, outcome: 'win',
+    kills: 16, deaths: 5, headshots: 6, bestStreak: 5, isMvp: true
+  };
+  const res1 = seeded.settleMatch(summary);
+  const res2 = seeded.settleMatch(summary);
+  assert(res1.xp.matchTotal === 150, `09-02 expected 150 match XP, got ${res1.xp.matchTotal}`);
+  assert(res2.alreadySettled === true && res2.xp.total === 150, '09-02 duplicate settle must be idempotent');
+  const p = seeded.getProfile();
+  assert(p.xp === 420 && p.rank.level === 2 && p.rank.current === 120, `09-02 expected 420 XP / Lv.2 / 120/300, got ${p.xp} / Lv.${p.rank.level} / ${p.rank.current}`);
+  void store;
+  console.log('[PASS] 09-02 经验上限 150、升级 420 (Lv.2 120/300) 与幂等结算');
+}
+
+// 09-03: Unparticipated, aborted, storage failure, corrupt/newer version
+{
+  const mem = makeMemoryStorage();
+  const store = createCareerStore(mem);
+  const u = store.settleMatch({
+    matchId: 'm-unp', startDate: '2026-12-12', mode: 'tdm', map: 'ship', diff: 'normal',
+    participants: 12, goal: 50, duration: 600, participated: false, outcome: 'win', kills: 0, deaths: 0
+  });
+  const a = store.settleMatch({
+    matchId: 'm-abt', startDate: '2026-12-12', mode: 'tdm', map: 'ship', diff: 'normal',
+    participants: 12, goal: 50, duration: 600, participated: true, endReason: 'aborted', outcome: 'loss', kills: 3
+  });
+  assert(!u.counted && !a.counted, '09-03 unparticipated and aborted matches must not count');
+  assert(store.getProfile().overview.matches === 0, '09-03 overview matches must remain 0');
+
+  const debug = store.settleMatch({matchId:'debug', participated:true, debug:true});
+  assert(!debug.counted && store.getProfile().overview.matches === 0, '09-03 debug is excluded');
+  const blocked = makeMemoryStorage({}, true);
+  const sBlocked = createCareerStore(blocked);
+  const resB = sBlocked.settleMatch({
+    matchId: 'm-blk', startDate: '2026-12-12', mode: 'tdm', map: 'ship', diff: 'normal',
+    participants: 12, goal: 50, duration: 600, participated: true, outcome: 'win', kills: 5
+  });
+  assert(resB.counted && resB.storageWarning === '本次战绩暂未保存', '09-03 storage error should fallback to memory with warning');
+
+  const newerRaw = JSON.stringify({version: 99, xp: 9999});
+  const newerMem = makeMemoryStorage({[CAREER_STORAGE_KEY]: newerRaw});
+  const sNewer = createCareerStore(newerMem);
+  sNewer.settleMatch({
+    matchId: 'm-new', startDate: '2026-12-12', mode: 'tdm', map: 'ship', diff: 'normal',
+    participants: 12, goal: 50, duration: 600, participated: true, outcome: 'win', kills: 5
+  });
+  assert(newerMem._dump()[CAREER_STORAGE_KEY] === newerRaw, '09-03 higher-version stored data must remain untouched');
+  console.log('[PASS] 09-03 未参与/中退/存储失败/高版本旧档保护');
+}
+
+// 09-04: Per-config personal records strict surpass
+{
+  const store = createCareerStore(makeMemoryStorage());
+  const base = {startDate: '2026-12-12', mode: 'tdm', map: 'ship', diff: 'normal', participants: 12, goal: 50, duration: 600, participated: true, outcome: 'win', deaths: 3, bestStreak: 3};
+  const r1 = store.settleMatch({...base, matchId: 'r1', kills: 8});
+  const r2 = store.settleMatch({...base, matchId: 'r2', kills: 8});
+  const r3 = store.settleMatch({...base, matchId: 'r3', kills: 10});
+  const r4 = store.settleMatch({...base, matchId: 'r4', diff: 'hard', kills: 11});
+  assert(r1.newRecords.length === 0, '09-04 1st match sets baseline without alert');
+  assert(r2.newRecords.length === 0, '09-04 equal kills must not alert');
+  assert(r3.newRecords.length === 1 && r3.newRecords[0].value === 10 && r3.newRecords[0].prev === 8, '09-04 3rd match must alert new record 10 (prev 8)');
+  assert(r4.newRecords.length === 0, '09-04 different diff establishes separate baseline without alert');
+  console.log('[PASS] 09-04 同条件个人纪录严格超越判定');
+}
+
+// 10-01: 8-player FFA no-input bot combat -> uncounted; then with input -> counted by solo rank
+{
+  const sim1 = runSim(worlds.ship, {mode: 'ffa', players: 8, goal: 15, diff: 'normal'}, 300);
+  assert(sim1.match.state.phase === 'ended', '10-01 FFA should finish cleanly');
+  assert(sim1.match.state.solo === true, '10-01 state.solo should be true');
+  assert(sim1.match.state.finalResult.participated === false, '10-01 idle player should have participated=false');
+  assert(sim1.match.state.scoreboard.some(r => !r.isPlayer && r.score > 0), '10-01 bots must score against each other');
+  const store = createCareerStore(makeMemoryStorage());
+  assert(!store.settleMatch(sim1.match.state.finalResult).counted, '10-01 unparticipated FFA must not count');
+
+  const sim2 = runSim(worlds.ship, {mode: 'ffa', players: 8, goal: 10, diff: 'normal'}, 300, (m, i) => {
+    if (i === 10) m.input('forward', true);
+    if (i === 20) m.input('forward', false);
+  });
+  assert(sim2.match.state.finalResult.participated === true, '10-01 active player should have participated=true');
+  assert(store.settleMatch(sim2.match.state.finalResult).counted, '10-01 participated FFA should count');
+  console.log('[PASS] 10-01 8人 FFA 无操作与正常完赛');
+}
+
+// 10-02: FFA tie-breakers & all-zero match
+{
+  const ranked = rankSoloUnits([
+    {id: 1, name: 'A', score: 15, deaths: 7, reachedScoreAt: 100},
+    {id: 2, name: 'B', score: 15, deaths: 9, reachedScoreAt: 90},
+    {id: 3, name: 'C', score: 12, deaths: 5, reachedScoreAt: 80},
+    {id: 4, name: 'D', score: 12, deaths: 5, reachedScoreAt: 95},
+    {id: 5, name: 'E', score: 10, deaths: 4, reachedScoreAt: 50},
+    {id: 6, name: 'F', score: 10, deaths: 4, reachedScoreAt: 50}
+  ]);
+  assert(ranked[0].name === 'A' && ranked[0].rank === 1, '10-02 fewer deaths wins tie');
+  assert(ranked[1].name === 'B' && ranked[1].rank === 2, '10-02 second place');
+  assert(ranked[2].name === 'C' && ranked[2].rank === 3, '10-02 earlier reach beats same deaths');
+  assert(ranked[3].name === 'D' && ranked[3].rank === 4, '10-02 later reach is 4th');
+  assert(ranked[4].rank === 5 && ranked[5].rank === 5, '10-02 exact tie shares rank 5');
+
+  const zeros = rankSoloUnits([
+    {id: 0, name: 'P', score: 0, deaths: 0, reachedScoreAt: 5},
+    {id: 1, name: 'B1', score: 0, deaths: 0, reachedScoreAt: 1}
+  ]);
+  assert(zeros[0].rank === 1 && zeros[1].rank === 1, '10-02 zero score ignores reachedScoreAt and ties rank 1');
+  console.log('[PASS] 10-02 同分排序、并列占名次与全员零分判定');
+}
+
+// 10-03: Same-frame respawn non-overlapping + independent shield cleared pre-attack
+{
+  const stubs = makeStubs(worlds.ship);
+  const m = createMatch(stubs);
+  m.start({mode: 'ffa', players: 6, goal: 15, diff: 'normal'});
+  const p = m.state.player;
+  const b = m.state.actors[0];
+  p.alive = false; p.respawn = 0.001;
+  b.alive = false; b.respawn = 0.001;
+  m.update(1 / 60);
+  assert(p.alive && b.alive, '10-03 both units should respawn on same frame');
+  assert(Math.hypot(p.x - b.x, p.z - b.z) >= 1.3, '10-03 same-frame respawns must not overlap');
+  assert(p.shield > 1.0 && b.shield > 1.0, '10-03 both get 1.5s protection');
+  m.input('fire', true);
+  for (let i = 0; i < 10; i++) m.update(1 / 60);
+  m.input('fire', false);
+  assert(p.shield === 0 && b.shield > 0.5, '10-03 attacker loses protection immediately while other keeps theirs');
+  console.log('[PASS] 10-03 同帧复活防重叠与独立保护解除');
+}
+
+// 10-04 & 10-05: GunGame progression, death mid-tier, timeout leader without clear, bot completion
+{
+  // Full headless GunGame simulation verifying bot progression and completion or timeout leader
+  const ggSim = runSim(worlds.ship, {mode: 'gunGame', players: 8, diff: 'normal'}, 300);
+  assert(ggSim.match.state.phase === 'ended', '10-04/05 GunGame simulation should finish');
+  const maxTier = Math.max(...ggSim.match.state.scoreboard.map(r => r.tier));
+  assert(maxTier >= 2, `10-04 bots should advance through weapon tiers (reached tier ${maxTier})`);
+  assert(ggSim.match.state.inventory.length === 1 && ggSim.match.state.inventory[0].id === GUN_GAME_TIERS[0].weapon, '10-04 idle player stays at tier 1 mp5 single slot');
+
+  const stage = createMatch(makeStubs(worlds.ship));
+  stage.start({mode:'gunGame',players:8,diff:'normal'});
+  const player = stage.state.player;
+  Object.assign(player, {tier:4, tierKills:1, tierTotal:8, alive:false, respawn:0.001});
+  stage.update(1 / 60);
+  stage.hud();
+  assert(stage.state.tier === 5 && stage.state.tierKills === 1 && stage.state.tierTotal === 8 &&
+    stage.state.weapon === 'deagle', '10-04 death at 8 must restore tier 5 and its progress');
+  assert(ggSim.match.state.finalResult.someoneCleared && !ggSim.match.state.finalResult.cleared,
+    '10-05 verify a bot finished the final tier');
+  // Verify timeout leader without clear does NOT grant gungame_clear badge or fastestClearSec
+  const store = createCareerStore(makeMemoryStorage());
+  const ggTimeoutWin = store.settleMatch({
+    matchId: 'm-gg-to', startDate: '2026-12-12', mode: 'gunGame', map: 'ship', diff: 'normal',
+    participants: 8, goal: 10, duration: 300, participated: true, endReason: 'timeout',
+    outcome: 'win', isSoloFirst: true, rank: 1, kills: 8, deaths: 4, bestStreak: 3,
+    tierReached: 5, cleared: false, clearSec: null
+  });
+  assert(ggTimeoutWin.counted && !ggTimeoutWin.newBadges.some(b => b.id === 'gungame_clear'), '10-05 timeout win without clearing must NOT award gungame_clear');
+  assert(Object.values(store.getProfile().records)[0].fastestClearSec === null, '10-05 timeout win must NOT record fastestClearSec');
+  console.log('[PASS] 10-04 & 10-05 武器进阶阶表、超时领先胜出与电脑通关验证');
+}
+
+// 10-06: Pistol mode single slot, reserve refill after 2s, return to TDM preserves loadout
+{
+  const stubs = makeStubs(worlds.ship);
+  const m = createMatch(stubs);
+  m.start({mode: 'pistol', size: 4, goal: 30, diff: 'normal', primary: 'ak47', melee: 'karambit'});
+  assert(m.state.inventory.length === 1 && m.state.inventory[0].id === 'deagle', '10-06 pistol must have single deagle slot');
+  assert(m.input('primary', 'ak47') === null && m.input('melee', 'nepal') === null, '10-06 pistol rejects weapon swaps');
+  m.input('slot', 1); m.input('cycle', 1); m.input('wheelQuick', -1);
+  assert(m.state.slot === 0 && m.state.weapon === 'deagle', '10-06 slot/cycle/wheel stay on deagle');
+  // Drain ammo & reserve
+  m.state.inventory[0].ammo = 0;
+  m.state.inventory[0].reserve = 0;
+  for (let i = 0; i < 60; i++) m.update(1 / 60);
+  assert(m.state.ammoRefillIn > 0 && m.state.inventory[0].reserve === 0, '10-06 reserve waits 2s before refill');
+  for (let i = 0; i < 70; i++) m.update(1 / 60);
+  assert(m.state.inventory[0].reserve === 35 && m.state.ammo === 0, '10-06 reserve refills after 2s and still requires reload');
+  // Switch back to TDM with original primary/melee
+  m.start({mode: 'tdm', size: 6, goal: 50, diff: 'normal', primary: 'ak47', melee: 'karambit'});
+  assert(m.state.inventory.length === 4 && m.state.inventory[0].id === 'ak47' && m.state.inventory[2].id === 'karambit', '10-06 TDM restores 4-slot loadout');
+  console.log('[PASS] 10-06 手枪战单槽限制、耗尽 2s 补弹与返回团竞恢复');
+}
+
+// 10-07: Cross-midnight daily challenge attribution & single reward
+{
+  const store = createCareerStore(makeMemoryStorage());
+  const d1 = '2026-12-12';
+  const d2 = '2026-12-13';
+  // Check which mode task d1 has
+  const tasksD1 = store.getDailyState(d1).tasks;
+  const modeTask = tasksD1[2];
+  const sum = {
+    matchId: 'm-midnight', startDate: d1, endedAt: '2026-12-13T00:05:00.000Z',
+    mode: modeTask.modeHint || 'ffa', map: 'ship', diff: 'normal',
+    participants: 8, goal: 15, duration: 300, participated: true, outcome: 'win',
+    isSoloFirst: true, rank: 1, kills: 12, deaths: 3, bestStreak: 4, tierReached: 5, cleared: false
+  };
+  const r1 = store.settleMatch(sum);
+  const r2 = store.settleMatch(sum);
+  assert(r1.dailyCompleted.length >= 2 && r1.xp.dailyTotal > 0, '10-07 match at 23:59 settles against startDate tasks');
+  assert(r2.alreadySettled && r2.xp.dailyTotal === r1.xp.dailyTotal, '10-07 duplicate settle does not double grant');
+  assert(store.getDailyState(d2).claimedXp === 0, '10-07 next day daily tasks must remain untouched');
+  console.log('[PASS] 10-07 跨午夜每日任务归属开局日期与单次发奖');
+}
+
+// 11-01: Nemesis & revenge rules
+{
+  const tracker = createRivalTracker(true);
+  const botA = {botId: 'bot_09', name: '海鸥', icon: '⛵', style: 'roamer'};
+  const botB = {botId: 'bot_01', name: '飞鱼', icon: '⚡', style: 'aggressive'};
+  const k1 = tracker.onBotKillPlayer(botA, 10);
+  const k2 = tracker.onBotKillPlayer(botB, 20);
+  const k3 = tracker.onBotKillPlayer(botA, 30);
+  assert(!k1.isNemesis && !k2.isNemesis && k3.becameNemesis && k3.isNemesis, '11-01 Bot A becomes nemesis after 2 kills even with Bot B kill between');
+  const rev1 = tracker.onPlayerKillBot(botA, 40);
+  const rev2 = tracker.onPlayerKillBot(botA, 50);
+  assert(rev1.revenge === true && rev2.revenge === false, '11-01 1st kill triggers revenge, 2nd is normal kill');
+  assert(tracker.getRecord('bot_09').playerKills === 2 && tracker.getRecord('bot_09').botKills === 2, '11-01 total duel score 2:2 preserved');
+  assert(tracker.getRecord('bot_01').botKills === 1 && tracker.getRecord('bot_01').playerKills === 0, '11-01 Bot B record independent');
+  console.log('[PASS] 11-01 宿敌形成、复仇清除与总交手比分');
+}
+
+// 11-02: Rematch preserves roster & resets score/rivals; fresh start draws roster
+{
+  const stubs = makeStubs(worlds.ship);
+  const m = createMatch(stubs);
+  m.start({mode: 'ffa', players: 8, goal: 15, diff: 'normal'});
+  const roster1 = m.state.roster;
+  assert(roster1.length === 7, '11-02 8-player FFA has 7 bot personas');
+  m.start({mode: 'ffa', players: 8, goal: 15, diff: 'normal', roster: roster1});
+  const roster2 = m.state.roster;
+  assert(JSON.stringify(roster1.map(r => r.botId)) === JSON.stringify(roster2.map(r => r.botId)), '11-02 rematch preserves exact roster');
+  assert(m.state.rivals.length === 0 && m.state.scoreboard.every(r => r.score === 0), '11-02 rematch resets scores and rivals');
+  console.log('[PASS] 11-02 原班再战保留阵容且重置局内状态');
+}
+
+console.log('\n=== 12 组合全覆盖无头模拟 (3 模式 × 4 常规地图) ===');
+for (const mode of ['ffa', 'gunGame', 'pistol']) {
+  for (const mapId of ['ship', 'pyramid', 'alley', 'villa']) {
+    const opts = mode === 'pistol'
+      ? {mode, size: 4, goal: 30, diff: 'normal'}
+      : mode === 'ffa'
+        ? {mode, players: 8, goal: 15, diff: 'normal'}
+        : {mode, players: 8, diff: 'normal'};
+    const sim = runSim(worlds[mapId], opts, 300);
+    assert(sim.match.state.phase === 'ended' && sim.match.state.finalResult, `${mode}@${mapId} did not finish cleanly`);
+    const fr = sim.match.state.finalResult;
+    console.log(`[PASS] ${mode}@${mapId} · ${fr.scoreText} · ${fr.elapsedSec}s (${sim.ticks} ticks)`);
+  }
+}
+
+console.log('\n=== 人数极值与难度覆盖 (最小/最大人数 × 简单/魔王) ===');
+for (const [label, mapId, opts] of [
+  ['ffa-min-easy', 'ship', {mode: 'ffa', players: 6, goal: 10, diff: 'easy'}],
+  ['ffa-max-pro', 'villa', {mode: 'ffa', players: 10, goal: 20, diff: 'pro'}],
+  ['gg-min-easy', 'pyramid', {mode: 'gunGame', players: 6, diff: 'easy'}],
+  ['gg-max-pro', 'alley', {mode: 'gunGame', players: 10, diff: 'pro'}],
+  ['pistol-3v3-easy', 'alley', {mode: 'pistol', size: 3, goal: 20, diff: 'easy'}],
+  ['pistol-6v6-pro', 'ship', {mode: 'pistol', size: 6, goal: 50, diff: 'pro'}]
+]) {
+  const sim = runSim(worlds[mapId], opts, 300);
+  assert(sim.match.state.phase === 'ended', `${label} failed to end`);
+  console.log(`[PASS] ${label} · ${sim.match.state.finalResult.scoreText} · ${sim.match.state.finalResult.elapsedSec}s`);
+}
+
+console.log('\n=== 原有五模式回归 ===');
+for (const [mode, worldKey, opts] of [
+  ['tdm', 'ship', {mode: 'tdm', size: 6, goal: 30, diff: 'normal'}],
+  ['sniper', 'pyramid', {mode: 'sniper', size: 6, goal: 20, diff: 'normal'}],
+  ['knife', 'alley', {mode: 'knife', goal: 15, diff: 'normal'}],
+  ['duel', 'villa', {mode: 'duel', diff: 'normal'}],
+  ['breach', 'breach', {mode: 'breach', size: 5, goal: 4, diff: 'normal'}]
+]) {
+  const sim = runSim(worlds[worldKey], opts, mode === 'breach' ? 900 : 300);
+  assert(sim.match.state.phase === 'ended' && sim.match.state.finalResult, `regression ${mode} failed`);
+  console.log(`[PASS] regression ${mode}@${worldKey} · ${sim.match.state.finalResult.scoreText}`);
+}
+
+console.log('\nALL PRD & REGRESSION CHECKS PASSED');

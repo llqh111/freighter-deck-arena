@@ -11,7 +11,7 @@ function choiceButtons(legend,attr,options,current){
     '</fieldset>';
 }
 
-export function createDuelRoom({show,panel,notify,prefs,onPacket,onDisconnect}){
+export function createDuelRoom({show,panel,notify,prefs,onPacket,onDisconnect,onPlayOffline}){
   let socket,room,config,selectedAddress,generation=0;
   const send=message=>{
     if(socket?.readyState!==WebSocket.OPEN||socket.bufferedAmount>32768)return false;
@@ -45,7 +45,7 @@ export function createDuelRoom({show,panel,notify,prefs,onPacket,onDisconnect}){
         choiceButtons('潜伏者 AI 数量','cfg-bot1',[0,1,2,3,4,5].map(n=>[n,n+' AI']),cfg.bots[1])+
         choiceButtons('AI 难度','cfg-diff',[['easy','简单'],['normal','普通'],['hard','困难'],['hell','地狱'],...((cfg.diff==='pro'||(()=>{try{return localStorage.getItem('df-pro-unlocked')==='1';}catch{return false;}})())?[['pro','魔王']]:[])],cfg.diff)
       : '<p class="panelNote">对局配置：'+(mapNames[cfg.map]||cfg.map)+' · '+(modeNames[cfg.mode]||cfg.mode)+' · 目标 '+cfg.goal+' 杀 · AI 难度 '+(diffNames[cfg.diff]||cfg.diff)+'</p>';
-    show('duelRoom','MULTIPLAYER','联机好友房（支持 2v2 / 自定义 AI）',
+    show('duelRoom','MULTIPLAYER','局域网好友房（支持 2v2 / 自定义 AI）',
       '<p class="panelNote" id="duelStatus" role="status"></p>'+
       '<div class="row"><strong>保卫者 '+blueT+' 人</strong><span>'+blueH+' 真人 + '+cfg.bots[0]+' AI</span></div>'+
       '<div class="row"><strong>潜伏者 '+redT+' 人</strong><span>'+redH+' 真人 + '+cfg.bots[1]+' AI</span></div>'+
@@ -115,7 +115,7 @@ export function createDuelRoom({show,panel,notify,prefs,onPacket,onDisconnect}){
   }
   async function open(join=false){
     const id=++generation;
-    show('duelRoom','MULTIPLAYER','联机好友房','<p class="panelNote" role="status">正在检查好友房服务…</p>');
+    show('duelRoom','MULTIPLAYER','局域网好友房','<p class="panelNote" role="status">正在检查局域网好友房服务…</p>');
     try{
       if(location.protocol!=='http:'&&location.protocol!=='https:')throw Error();
       const response=await fetch('./duel-server.json',{cache:'no-store'});
@@ -123,8 +123,13 @@ export function createDuelRoom({show,panel,notify,prefs,onPacket,onDisconnect}){
       config=await response.json();
       if(config.game!=='deckfire-duel')throw Error();
     }catch{
-      if(id===generation)show('duelRoom','MULTIPLAYER','需要启动好友房服务',
-        '<p class="panelNote">在项目目录运行 <code>npm.cmd ci</code>，再运行 <code>npm.cmd start</code>。从服务器显示的网址打开游戏。</p>');
+      if(id===generation){
+        show('duelRoom','MULTIPLAYER','局域网好友房暂不可用',
+          '<p class="panelNote">当前为静态网页或未启动本地联机服务。如需与同局域网好友联机，请在项目目录运行 <code>npm.cmd ci</code> 再运行 <code>npm.cmd start</code>；也可直接点击下方先打人机。</p>'+
+          '<div class="actions"><button id="duelFallbackBot" class="primary" type="button">先打人机</button></div>');
+        const btn=panel.querySelector('#duelFallbackBot');
+        if(btn)btn.onclick=()=>onPlayOffline?.();
+      }
       return;
     }
     if(id!==generation)return;
