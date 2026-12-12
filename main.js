@@ -13,12 +13,23 @@ import {breachRules,sideName} from './breach-round.js';
 import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=2';
 import {AK_PRISM_FINISH,drawRifleBadge,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {createCareerStore,formatRatio,localDateKey} from './career.js';
+import {createBootController,createFpsAdvisor,createFrameSampler,getFrustrationOffer,selectGoalLine,selectSecondaryAction} from './v12-flow.js';
 
 const perfMetrics = globalThis.__DECKFIRE_PERF__ = {
   navStart: 0,
   readyAt: null,
-  firstInputAt: null
+  startClickAt: null,
+  lobbyThinkMs: null,
+  firstPlayableFrameAt: null,
+  firstInputAt: null,
+  firstInputPresentedAt: null,
+  stageTimings: {mapMs: null, assetsMs: null, readyingMs: null},
+  frameSample: null
 };
+const fpsAdvisor = createFpsAdvisor();
+const frameSampler = createFrameSampler(60000);
+let sessionCompletedMatches = 0;
+let rematchLocked = false;
 const careerStore = createCareerStore();
 const isOfflineBuild = Boolean(globalThis.__DECKFIRE_OFFLINE__ || location.protocol === 'file:');
 const deckAudio=createDeckAudio();
@@ -85,7 +96,7 @@ function icon(key){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 function setSound(){deckAudio.enable(sound && mode==='playing');match?.input('sound',sound);if(!sound)globalThis.speechSynthesis?.cancel();$('sound').innerHTML=icon(sound?'sound':'mute');$('sound').setAttribute('aria-label',sound?'关闭声音':'开启声音');$('sound').setAttribute('aria-pressed',String(sound));try{localStorage.setItem('df-sound',sound?'on':'off');}catch{}}
 $('options').innerHTML=icon('options');setSound();
 $('sound').onclick=()=>{sound=!sound;setSound();};
-function setMode(next){fireFingers.clear();mobileCrouch=false;document.querySelector('[data-touch=crouch]').setAttribute('aria-pressed','false');if(next!=='playing')globalThis.speechSynthesis?.cancel();if(next==='menu')$('notice').hidden=true;$('roster').hidden=true;mode=next;frameDirty=true;draggingMouse=false;touchLook=null;deckAudio.enable(sound && next==='playing');document.body.dataset.mode=mode;$('hud').hidden=mode==='menu';$('touch').hidden=!(coarse&&mode==='playing');}
+function setMode(next){fireFingers.clear();mobileCrouch=false;document.querySelector('[data-touch=crouch]').setAttribute('aria-pressed','false');if(next!=='playing'){fpsAdvisor.resetWindow();globalThis.speechSynthesis?.cancel();}if(next==='menu')$('notice').hidden=true;$('roster').hidden=true;mode=next;frameDirty=true;draggingMouse=false;touchLook=null;deckAudio.enable(sound && next==='playing');document.body.dataset.mode=mode;$('hud').hidden=mode==='menu';$('touch').hidden=!(coarse&&mode==='playing');}
 function showDialog(kind,sub,title,html){
   dialogKind=kind;panel.dataset.dialog=kind;$('panelSub').textContent=sub;$('panelTitle').textContent=title;$('panelContent').innerHTML=html;
   if(!panel.open)panel.showModal();
@@ -589,7 +600,7 @@ function lock(){
 }
 function release(){if(document.pointerLockElement)document.exitPointerLock();}
 function closePanel(){stopRebind();if(panel.open)panel.close();dialogKind='';}
-function resetFeedback(){clearAnnouncement();deckAudio.reset();$('feed').replaceChildren();$('notice').hidden=true;}
+function resetFeedback(){clearAnnouncement();clearCombatOverlays();deckAudio.reset();$('feed').replaceChildren();$('notice').hidden=true;}
 let firstHintTimer=0, firstHintActive=false;
 function dismissFirstHint(){
   if(!firstHintActive)return;
@@ -608,6 +619,16 @@ function showFirstHint(){
 }
 function start(extraOpts={}){
   const opts=extraOpts&&extraOpts.type?{}:(extraOpts||{});
+  const now=performance.now();
+  if(perfMetrics.startClickAt===null){
+    perfMetrics.startClickAt=now;
+    if(perfMetrics.readyAt!==null)perfMetrics.lobbyThinkMs=Number((now-perfMetrics.readyAt).toFixed(1));
+  }
+  perfMetrics.firstPlayableFrameAt=null;
+  perfMetrics.firstInputAt=null;
+  perfMetrics.firstInputPresentedAt=null;
+  fpsAdvisor.resetWindow();
+  frameSampler.start();
   switchMap(currentMap().id);
   resetFeedback();closePanel();setMode('playing');setSound();
   const sz=currentPlayersCount();
@@ -667,7 +688,26 @@ const duelRoom=createDuelRoom({
   }
 });
 function resume(){closePanel();setMode('playing');match.resume();canvas.focus();lock();}
-function toMenu(){dismissFirstHint();duelRoom.leave();stopOnlineMatch();localMatch?.clearScene();closePanel();release();setMode('menu');switchMap(currentMap().id);drawMap($('chart'),null,true);summary();}
+function toMenu(){dismissFirstHint();resetFeedback();duelRoom.leave();stopOnlineMatch();localMatch?.clearScene();closePanel();release();setMode('menu');switchMap(currentMap().id);drawMap($('chart'),null,true);summary();}
+function renderFpsAdviceBanner(){
+  const prompt=fpsAdvisor.consumePrompt(prefs.quality);
+  if(!prompt)return '';
+  return '<div class="fpsAdvice" id="fpsAdvice" data-target-quality="'+prompt.targetQuality+'"><span>'+prompt.message+'</span><div class="fpsAdviceBtns"><button id="acceptLowerQuality" type="button" class="secondary">切换为'+prompt.targetLabel+'画质</button><button id="dismissLowerQuality" type="button" class="secondary">暂不调整</button></div></div>';
+}
+function bindFpsAdviceBanner(){
+  const box=$('fpsAdvice');
+  if(!box)return;
+  const target=box.dataset.targetQuality||'low';
+  const accept=$('acceptLowerQuality');
+  const dismissBtn=$('dismissLowerQuality');
+  if(accept)accept.onclick=()=>{
+    prefs.quality=target;
+    applyPref('quality');
+    box.remove();
+    notify('已切换为'+(target==='low'?'流畅':'均衡')+'画质');
+  };
+  if(dismissBtn)dismissBtn.onclick=()=>{box.remove();};
+}
 function pauseUI(){
   if(mode!=='playing'&&mode!=='paused')return;
   match.pause();setMode('paused');release();
@@ -676,18 +716,30 @@ function pauseUI(){
   const swapLabel=m==='knife'||m==='sniper'?'更换近战武器':'更换主武器/近战';
   const botSwap=m==='duel'&&!onlineMatch;
   const swapButton=noLoadout?'':'<button id="inLoadout" class="secondary">'+swapLabel+'</button>';
-  showDialog('pause','MATCH MENU',onlineMatch?'好友对局进行中':'对局已暂停','<div class="actions"><button id="resume" class="primary">继续对局</button>'+swapButton+(botSwap?'<button id="inBotWeapon" class="secondary">电脑武器</button>':'')+'<button id="inCrosshair" class="secondary">自定义准星</button><button id="inBoard" class="secondary">查看战绩</button><button id="inSettings" class="secondary">设置与操作</button><button id="leave" class="secondary">返回甲板首页</button></div>');
+  const fpsBanner=renderFpsAdviceBanner();
+  showDialog('pause','MATCH MENU',onlineMatch?'好友对局进行中':'对局已暂停',fpsBanner+'<div class="actions"><button id="resume" class="primary">继续对局</button>'+swapButton+(botSwap?'<button id="inBotWeapon" class="secondary">电脑武器</button>':'')+'<button id="inCrosshair" class="secondary">自定义准星</button><button id="inBoard" class="secondary">查看战绩</button><button id="inSettings" class="secondary">设置与操作</button><button id="leave" class="secondary">返回甲板首页</button></div>');
+  bindFpsAdviceBanner();
   if(swapButton)$('inLoadout').onclick=()=>armory(true);
   if(botSwap)$('inBotWeapon').onclick=botWeapon;$('inCrosshair').onclick=crosshairStudio;$('inBoard').onclick=()=>showDialog('board','SCOREBOARD',match.state.solo?'个人排行':'团队战绩',board(match.state));$('resume').onclick=resume;$('inSettings').onclick=settings;$('leave').onclick=toMenu;
 }
 function dismiss(){if(dialogKind==='duelRoom'){duelRoom.leave();closePanel();return;}if(dialogKind==='duelEnter'){resume();return;}if(dialogKind==='loadout'){resume();return;}if(dialogKind==='end'){if(onlineMatch)duelRoom.lobby();else toMenu();return;}if(dialogKind==='pause'){resume();return;}closePanel();if(mode==='paused')pauseUI();}
 $('closePanel').onclick=dismiss;panel.oncancel=e=>{e.preventDefault();dismiss();};
 $('deploy').onclick=chooseOpponent;$('pauseHud').onclick=pauseUI;
-let calloutAnimation,hitAnimation,breachBannerAnim;
+let calloutAnimation,hitAnimation,damageAnimation,bearingAnimation,breachBannerAnim;
+let activeHitPriority=0,activeHitUntil=0,wasPlayerAlive=true;
+function clearCombatOverlays(){
+  hitAnimation?.cancel();hitAnimation=null;
+  damageAnimation?.cancel();damageAnimation=null;
+  bearingAnimation?.cancel();bearingAnimation=null;
+  activeHitPriority=0;activeHitUntil=0;lastBearing=null;
+  const hitEl=$('hit');if(hitEl){hitEl.classList.remove('head','kill');hitEl.style.opacity='0';}
+  const dmgEl=$('damage');if(dmgEl){dmgEl.style.opacity='0';}
+  const bearEl=$('bearing');if(bearEl){bearEl.hidden=true;}
+}
 function clearAnnouncement(){
-  calloutAnimation?.cancel();
+  calloutAnimation?.cancel();calloutAnimation=null;
   $('callout').hidden=true;
-  breachBannerAnim?.cancel();
+  breachBannerAnim?.cancel();breachBannerAnim=null;
   $('breachBanner').hidden=true;
 }
 function showBreachBanner(sub,title,note='',tone='',ms=2400){
@@ -1008,7 +1060,11 @@ function hudEvent(type,data){
       $('slotRack').innerHTML=data.inventory.map((w,i)=>'<button data-slot="'+i+'" class="'+(data.slot===i?'selected':'')+'" aria-label="'+(round&&i===3?'烟雾弹':names[w.id])+'"'+(round&&i===3&&!w.ammo?' disabled':'')+'><b>'+(i+1)+'</b>'+weaponIcon(w.id)+'</button>').join('');
     }
     if(!$('roster').hidden){const html=board(data);if(html!==boardKey){boardKey=html;$('roster').innerHTML=html;}}
-    if(lastBearing!==null)$('bearing').style.transform='translate(-50%,-50%) rotate('+(data.player.yaw-lastBearing)+'rad)';
+    if(!wasPlayerAlive&&data.alive){
+      clearCombatOverlays();
+    }
+    wasPlayerAlive=!!data.alive;
+    if(lastBearing!==null&&!$('bearing').hidden)$('bearing').style.transform='translate(-50%,-50%) rotate('+(data.player.yaw-lastBearing)+'rad)';
     if(data.hp!==lastHpPct){lastHpPct=data.hp;hpBarFill.style.width=data.hp+'%';}
     const lowAmmo=data.alive&&data.maxAmmo>1&&data.ammo<=Math.max(1,Math.ceil(data.maxAmmo*.25));
     ammoBox?.classList.toggle('lowammo',lowAmmo);
@@ -1031,18 +1087,52 @@ function hudEvent(type,data){
   }else if(type==='hit'||type==='hurt'){
     if(type==='hit'){
       announceHit(data);
-      const e=$('hit');
-      e.classList.toggle('head',!!data.head);e.classList.toggle('kill',!!data.kill);
-      const pop=data.kill?1.52:data.head?1.32:1.18;
-      hitAnimation?.cancel();
-      hitAnimation=e.animate([
-        {opacity:1,transform:'translate(-50%,-50%) rotate(45deg) scale('+pop+')'},
-        {opacity:1,transform:'translate(-50%,-50%) rotate(45deg) scale(1)',offset:.35},
-        {opacity:0,transform:'translate(-50%,-50%) rotate(45deg) scale(.92)'}
-      ],{duration:data.kill?280:data.head?210:165,fill:'forwards'});
+      const now=performance.now();
+      const prio=data.kill?3:data.head?2:1;
+      // PRD v1.2 §4.1: Only one center hit feedback at a time; kill takes priority over hit.
+      if(!(now<activeHitUntil&&prio<activeHitPriority)){
+        const dur=data.kill?280:data.head?210:165;
+        const e=$('hit');
+        e.classList.toggle('head',!!data.head);e.classList.toggle('kill',!!data.kill);
+        const pop=data.kill?1.52:data.head?1.32:1.18;
+        hitAnimation?.cancel();
+        activeHitPriority=prio;
+        activeHitUntil=now+dur;
+        const anim=e.animate([
+          {opacity:1,transform:'translate(-50%,-50%) rotate(45deg) scale('+pop+')'},
+          {opacity:1,transform:'translate(-50%,-50%) rotate(45deg) scale(1)',offset:.35},
+          {opacity:0,transform:'translate(-50%,-50%) rotate(45deg) scale(.92)'}
+        ],{duration:dur,fill:'forwards'});
+        hitAnimation=anim;
+        anim.onfinish=()=>{
+          if(hitAnimation!==anim)return;
+          hitAnimation=null;activeHitPriority=0;activeHitUntil=0;
+          e.classList.remove('head','kill');e.style.opacity='0';
+        };
+      }
     }else{
-      if(Number.isFinite(data.bearing)){lastBearing=data.bearing;$('bearing').hidden=false;$('bearing').animate([{opacity:1},{opacity:0}],{duration:850,fill:'forwards'});}
-      $('damage').animate([{opacity:1},{opacity:0}],{duration:300});
+      // PRD v1.2 §4.1: Refresh directional indicator to latest valid bearing; cap intensity; no stacked flashes.
+      if(Number.isFinite(data.bearing)){
+        lastBearing=data.bearing;
+        const bearEl=$('bearing');
+        bearEl.hidden=false;
+        bearingAnimation?.cancel();
+        const bAnim=bearEl.animate([{opacity:1},{opacity:0}],{duration:850,fill:'forwards'});
+        bearingAnimation=bAnim;
+        bAnim.onfinish=()=>{
+          if(bearingAnimation!==bAnim)return;
+          bearingAnimation=null;lastBearing=null;bearEl.hidden=true;
+        };
+      }
+      const dmgEl=$('damage');
+      const peak=Math.min(1,0.45+(Number(data.damage)||20)/90);
+      damageAnimation?.cancel();
+      const dAnim=dmgEl.animate([{opacity:peak},{opacity:0}],{duration:300,fill:'forwards'});
+      damageAnimation=dAnim;
+      dAnim.onfinish=()=>{
+        if(damageAnimation!==dAnim)return;
+        damageAnimation=null;dmgEl.style.opacity='0';
+      };
     }
   }else if(type==='feed'){
     const line=document.createElement('div');const who=document.createElement('b');
@@ -1052,116 +1142,179 @@ function hudEvent(type,data){
   }else if(type==='end'){
     dismissFirstHint();
     setMode('ended');release();
+    rematchLocked=false;
     const res=data.finalResult;
     const solo=!!data.solo;
     const [b,r]=data.score;
     const win=res?res.outcome==='win':(data.score[data.team]>data.score[1-data.team]);
     const draw=res?res.outcome==='draw':(b===r);
     const receipt=(!onlineMatch&&res)?careerStore.settleMatch(res):null;
+    if(!onlineMatch&&res?.participated)sessionCompletedMatches+=1;
+    const isFirstMatchOfSession=!onlineMatch&&Boolean(res?.participated)&&sessionCompletedMatches===1;
     const knife=data.mode==='knife';
     const accuracy=knife?'挥刀命中 '+data.hits+' / '+data.attempts+'（'+data.accuracy+'%）':data.headshots+' 爆头 · 命中率 '+data.accuracy+'%';
     const rounds=data.breach?'<ol class="breachHistory">'+data.breach.history.map(({number,attack,winner,reason})=>'<li class="'+(winner===0?'bWin':'rWin')+'"><b>R'+number+'</b><span>'+(winner===0?'蓝队':'红队')+'（'+sideName[+(attack===winner)]+'）</span><span>'+breachResults[reason]+'</span></li>').join('')+'</ol>':'';
     const currentTitle=receipt?.counted?careerStore.getProfile().equippedTitleName:'';
     const justUnlocked=!onlineMatch&&receipt?.counted&&win&&prefs.diff==='hell'&&unlockPro();
-    const unlockBanner=justUnlocked?'<div class="proUnlock"><strong>隐藏难度已解锁：魔王（职业哥）</strong><span>你征服了地狱难度，现可在对局配置或下方直接挑战魔王 AI</span></div>':'';
-    let headline, subLabel, topSummary='';
+    const frustrationOffer=getFrustrationOffer({
+      isFirstMatchOfSession,
+      online:!!onlineMatch,
+      participated:Boolean(res?.participated),
+      mode:data.mode,
+      diff:data.diff||prefs.diff,
+      outcome:res?.outcome||(win?'win':draw?'draw':'loss'),
+      maxZeroKillDeathStreak:res?.maxZeroKillDeathStreak||0
+    });
+    const modeTitle=data.breach?(data.breach.size+'v'+data.breach.size+' 单点爆破'):knife?'刀战':data.mode==='duel'?'单挑 1v1':data.mode==='sniper'?'狙击对决':data.mode==='pistol'?'手枪战':data.mode==='ffa'?'个人竞技':data.mode==='gunGame'?'武器进阶':'团队竞技';
+    const mapTitle=mapNames[data.map]||data.map;
+    const diffTitle=diffNames[data.diff]||data.diff;
+    const partLabel=solo?(data.participants+' 人'):data.mode==='duel'?'1v1':((data.participants/2)+'v'+(data.participants/2));
+    const subLabel=mapTitle+' · '+modeTitle+' · '+diffTitle+' · '+partLabel+(currentTitle?' · '+currentTitle:'');
+
+    let headline='', resultLeft='', resultRight='';
     if(solo){
-      subLabel=(data.mode==='gunGame'?'武器进阶':'个人竞技 FFA')+' · '+(mapNames[data.map]||data.map)+' · '+data.participants+' 人 · '+(diffNames[data.diff]||data.diff);
+      const myScore=(data.scoreboard||[]).find(x=>x.isPlayer)?.score??0;
       if(data.mode==='gunGame'){
-        if(res?.endReason==='timeout'&&!res?.someoneCleared&&win)headline='时间到，进度领先获胜';
-        else headline=win?'进阶通关胜利':draw?'并列第一 · 平局':('第 '+data.rank+' 名');
-        const remainKills=Math.max(0,10-(data.tierTotal||0));
-        topSummary='<div class="result"><span>第 '+data.tier+'/6 阶</span> · <b>第 '+data.rank+' 名</b></div>'+
-          '<div class="row"><span>'+(res?.cleared?('通关用时 '+res.clearSec+'s'):('距通关还差 '+remainKills+' 次'))+'</span><b>'+(res?.elapsedSec??0)+'s</b></div>';
+        if(res?.endReason==='timeout'&&!res?.someoneCleared&&win)headline='时间到 · 进度领先获胜';
+        else headline=win?'进阶通关胜利':draw?'并列第 1 名':'第 '+data.rank+' 名 / '+data.participants+' 人';
+        resultLeft='第 '+(data.tier||1)+'/6 阶 · 第 '+data.rank+' 名';
+        resultRight=res?.cleared?('通关 '+res.clearSec+'s'):('进度 '+(data.tierTotal||0)+'/10');
       }else{
-        headline=win?'独占第一 · 胜利':draw?'并列第一 · 平局':('第 '+data.rank+' 名');
-        const myScore=(data.scoreboard||[]).find(x=>x.isPlayer)?.score??0;
-        const gapStr=soloGapText(data);
-        topSummary='<div class="result"><span>#'+data.rank+'</span> · <b>'+myScore+' 分</b></div>'+
-          '<div class="row"><span>'+gapStr+(data.tieNote&&data.tieNote!=='完全并列'?' · '+data.tieNote:'')+'</span><b>榜首 '+data.leaderScore+' 分</b></div>';
+        headline=win?'独占第 1 名 · 胜利':draw?'并列第 1 名':'第 '+data.rank+' 名 / '+data.participants+' 人';
+        resultLeft='第 '+data.rank+' 名 / '+data.participants+' 人';
+        resultRight='本局 '+myScore+' 分';
       }
     }else{
-      const modeTitle=data.breach?(data.breach.size+'v'+data.breach.size+' 单点爆破'):knife?'3v3 刀战':data.mode==='duel'?'单挑 1v1':data.mode==='sniper'?'狙击对决':data.mode==='pistol'?'手枪战':'团队竞技';
-      subLabel=modeTitle+' · '+(mapNames[data.map]||data.map)+' · '+(diffNames[data.diff]||data.diff);
       headline=draw?'双方平局':win?'我方胜利':'对方胜利';
-      const mvp=data.mode==='duel'?null:[...data.scoreboard].sort((a,b)=>(b.kills*2-b.deaths+b.headshots)-(a.kills*2-a.deaths+a.headshots))[0];
-      const shareText=res&&data.mode!=='duel'?' · 占全队击杀 '+(res.teamKillShare==null?'—':res.teamKillShare+'%'):'';
-      topSummary='<div class="result"><span>'+(data.score[data.team]??b)+'</span> 比 <b>'+(data.score[1-data.team]??r)+'</b></div>'+
-        (mvp?'<div class="row"><span>'+(mvp.isPlayer?'你是本场 MVP':'MVP '+mvp.name)+' · '+mvp.kills+' 击杀</span><b>'+accuracy+shareText+'</b></div>':'');
+      resultLeft=(data.score[data.team]??b)+' 比 '+(data.score[1-data.team]??r);
+      resultRight=res?.isMvp?'本场 MVP':(res?.mvpName?('MVP '+res.mvpName):'');
     }
 
-    if(currentTitle)subLabel+='　称号 '+currentTitle;
-    let careerHtml='';
+    const dailyState=!onlineMatch?careerStore.getDailyState(res?.startDate||localDateKey()):null;
+    const goalLine=selectGoalLine({res,data,receipt,dailyState});
+    const perfLine=data.kills+' 击杀 · '+data.deaths+' 阵亡 · 最高 '+(data.bestStreak||0)+' 连杀';
+
+    let summaryStrip='';
     if(receipt){
       if(!receipt.counted){
-        careerHtml='<div class="settleCard warn">'+(res.debug?'调试对局':'本局未参与')+'，不计生涯（无经验与纪录变化）</div>';
+        summaryStrip='<div class="settleStrip warn">'+(res.debug?'调试对局':'本局未参与')+'，不计入生涯</div>';
       }else{
-        const cards=[];
-        if(res?.topRival){
-          cards.push('<div class="settleCard">宿敌交手：你与 '+res.topRival.name+' '+res.topRival.playerKills+' 比 '+res.topRival.botKills+(res.revenges>0?'（本局复仇 '+res.revenges+' 次）':'')+'</div>');
+        const bits=['<strong>经验 +'+receipt.xp.total+'</strong>'];
+        if(receipt.newBadges.length)bits.push('<span>新勋章 '+receipt.newBadges[0].name+'</span>');
+        else if(dailyState?.tasks?.length){
+          const doneN=dailyState.tasks.filter(t=>t.done).length;
+          bits.push('<span>今日挑战 '+doneN+'/'+dailyState.tasks.length+'</span>');
         }
-        if(data.mode==='gunGame'&&res?.tierDurations?.length){
-          let maxSec=-1,slowestIdx=-1;
-          res.tierDurations.forEach((td,i)=>{if(td.sec!=null&&td.sec>maxSec){maxSec=td.sec;slowestIdx=i;}});
-          cards.push('<div class="settleCard"><strong>各阶用时</strong><div class="tierTimes">'+res.tierDurations.map((td,i)=>'<span class="'+(i===slowestIdx?'slowest':'')+'">'+td.tier+'阶 '+td.label+' '+(td.sec!=null?(td.sec+'s'):'未完成')+(i===slowestIdx?' · 最慢':'')+'</span>').join('')+'</div></div>');
-        }
-        if(receipt.newRecords.length){
-          const rec=receipt.newRecords[0];
-          cards.push('<div class="settleCard">个人新纪录　'+rec.label+' '+rec.value+(rec.prev!=null?'（上次 '+rec.prev+'）':'')+'</div>');
-        }
-        if(receipt.newBadges.length){
-          const bg=receipt.newBadges[0];
-          cards.push('<div class="settleCard badge">新增勋章　'+bg.name+'（已解锁同名称号）</div>');
-        }
-        if(receipt.dailyCompleted.length){
-          cards.push('<div class="settleCard">今日挑战完成：'+receipt.dailyCompleted.map(d=>d.title+' +'+d.xp).join(' · ')+'</div>');
-        }
-        const xp=receipt.xp;
-        const rk=receipt.rankAfter;
-        const pct=rk.maxLevel?100:Math.round(rk.current/rk.needed*100);
-        cards.push(
-          '<div class="settleCard">'+
-            '<strong>经验 +'+xp.total+'</strong> <span class="subNote">完赛 '+xp.completion+' + 胜利 '+xp.win+' + 击杀 '+xp.kills+(xp.bonus?(' + MVP/第一 '+xp.bonus):'')+(xp.dailyTotal?(' + 每日 '+xp.dailyTotal):'')+'</span>'+
-            '<div class="xpBar"><i style="width:'+pct+'%"></i></div>'+
-            '<span class="subNote">'+rk.rank+' Lv.'+rk.level+'　'+rk.progressText+'</span>'+
-          '</div>'
-        );
-        if(receipt.storageWarning)cards.push('<div class="settleCard warn">'+receipt.storageWarning+'</div>');
-        careerHtml='<div class="settleBox">'+cards.join('')+'</div>';
+        if(receipt.rankUp)bits.push('<span>晋升 '+receipt.rankAfter.rank+'</span>');
+        else if(receipt.levelUp)bits.push('<span>升至 Lv.'+receipt.rankAfter.level+'</span>');
+        summaryStrip='<div class="settleStrip">'+bits.join('<i class="dot">·</i>')+'</div>';
       }
     }
+    const storageWarnHtml=receipt?.storageWarning?'<div class="settleWarn" role="alert">'+receipt.storageWarning+'</div>':'';
+    const unlockBanner=justUnlocked?'<div class="proUnlock"><strong>隐藏难度已解锁：魔王（职业哥）</strong><span>可在下方直接挑战魔王 AI</span></div>':'';
+    const fpsBanner=renderFpsAdviceBanner();
 
-    const extraRecords=receipt?.newRecords?.slice(1)||[];
-    const extraBadges=receipt?.newBadges?.slice(1)||[];
+    const firstScreenHtml=
+      '<div class="settleHero">'+
+        '<div class="settleScoreRow"><strong>'+resultLeft+'</strong>'+(resultRight?'<b>'+resultRight+'</b>':'')+'</div>'+
+        '<div class="settlePerfRow">'+perfLine+'</div>'+
+        (goalLine?'<div class="settleGoalRow">'+goalLine+'</div>':'')+
+      '</div>'+
+      summaryStrip+
+      storageWarnHtml+
+      unlockBanner+
+      fpsBanner;
+
+    // Build detailed drawer content (everything secondary lives inside "查看完整战绩")
+    const detailCards=[];
+    if(receipt?.counted){
+      const xp=receipt.xp, rk=receipt.rankAfter;
+      const pct=rk.maxLevel?100:Math.round(rk.current/rk.needed*100);
+      detailCards.push(
+        '<div class="settleCard">'+
+          '<strong>经验 +'+xp.total+'</strong> <span class="subNote">完赛 '+xp.completion+' + 胜利 '+xp.win+' + 击杀 '+xp.kills+(xp.bonus?(' + MVP/第一 '+xp.bonus):'')+(xp.dailyTotal?(' + 每日 '+xp.dailyTotal):'')+'</span>'+
+          '<div class="xpBar"><i style="width:'+pct+'%"></i></div>'+
+          '<span class="subNote">'+rk.rank+' Lv.'+rk.level+'　'+rk.progressText+'</span>'+
+        '</div>'
+      );
+      if(res?.topRival){
+        detailCards.push('<div class="settleCard">宿敌交手：你与 '+res.topRival.name+' '+res.topRival.playerKills+' 比 '+res.topRival.botKills+(res.revenges>0?'（本局复仇 '+res.revenges+' 次）':'')+'</div>');
+      }
+      if(data.mode==='gunGame'&&res?.tierDurations?.length){
+        let maxSec=-1,slowestIdx=-1;
+        res.tierDurations.forEach((td,i)=>{if(td.sec!=null&&td.sec>maxSec){maxSec=td.sec;slowestIdx=i;}});
+        detailCards.push('<div class="settleCard"><strong>各阶用时</strong><div class="tierTimes">'+res.tierDurations.map((td,i)=>'<span class="'+(i===slowestIdx?'slowest':'')+'">'+td.tier+'阶 '+td.label+' '+(td.sec!=null?(td.sec+'s'):'未完成')+(i===slowestIdx?' · 最慢':'')+'</span>').join('')+'</div></div>');
+      }
+      if(receipt.newRecords.length){
+        detailCards.push('<div class="settleCard">个人新纪录：'+receipt.newRecords.map(rec=>rec.label+' '+rec.value+(rec.prev!=null?'（上次 '+rec.prev+'）':'')).join(' · ')+'</div>');
+      }
+      if(receipt.newBadges.length){
+        detailCards.push('<div class="settleCard badge">新增勋章：'+receipt.newBadges.map(bg=>bg.name).join('、')+'（已解锁同名称号）</div>');
+      }
+      if(receipt.dailyCompleted.length){
+        detailCards.push('<div class="settleCard">今日挑战完成：'+receipt.dailyCompleted.map(d=>d.title+' +'+d.xp).join(' · ')+'</div>');
+      }
+    }
     const detailsHtml=
-      '<details class="fullStatsDrawer"><summary>查看完整战绩</summary>'+
-      (extraRecords.length?'<p class="panelNote">更多新纪录：'+extraRecords.map(x=>x.label+' '+x.value).join('、')+'</p>':'')+
-      (extraBadges.length?'<p class="panelNote">更多新勋章：'+extraBadges.map(x=>x.name).join('、')+'</p>':'')+
-      '<p class="panelNote">你的战绩　'+data.kills+' 击杀 · '+data.deaths+' 阵亡 · '+accuracy+'</p>'+
+      '<details class="fullStatsDrawer"><summary>查看完整战绩 ▾</summary>'+
+      (detailCards.length?'<div class="settleBox">'+detailCards.join('')+'</div>':'')+
+      rounds+
+      '<p class="panelNote">个人明细　'+data.kills+' 击杀 · '+data.deaths+' 阵亡 · '+accuracy+'</p>'+
       board(data)+
+      '<div id="finalDeathReport"></div>'+
       '</details>';
 
     const rivalRematch=!onlineMatch&&isRivalMode(data.mode);
     const mapChoices=mapOrder.filter(m=>m!==(res?.map||prefs.map));
-    const canSwapMap=!onlineMatch&&!justUnlocked&&data.mode!=='breach'&&mapChoices.length>0;
+    const secondaryAct=selectSecondaryAction({
+      online:!!onlineMatch,
+      mode:data.mode,
+      justUnlockedPro:justUnlocked,
+      frustrationOffer,
+      canSwapMap:mapChoices.length>0
+    });
     const actionButtons=
-      '<div class="actions">'+
+      '<div class="actions settleActions">'+
         '<button id="again" class="primary">'+(onlineMatch?'返回好友房':rivalRematch?'再来一局 · 原班再战':'再来一局')+'</button>'+
-        (justUnlocked?'<button id="tryPro" class="secondary proBtn">挑战魔王</button>':(canSwapMap?'<button id="swapMap" class="secondary">随机换图</button>':''))+
+        (secondaryAct?'<button id="'+secondaryAct.id+'" class="'+secondaryAct.className+'">'+secondaryAct.label+'</button>':'')+
         '<button id="home" class="secondary">返回大厅</button>'+
       '</div>';
 
-    showDialog('end',subLabel,headline,topSummary+unlockBanner+rounds+careerHtml+detailsHtml+'<div id="finalDeathReport"></div>'+actionButtons);
+    showDialog('end',subLabel,headline,firstScreenHtml+detailsHtml+actionButtons);
+    bindFpsAdviceBanner();
     const finalReport=$('finalDeathReport');
     if(finalReport&&!data.alive)renderDeathReport(finalReport,data.deathReport);
-    if(justUnlocked)$('tryPro').onclick=()=>{prefs.diff=hiddenDiff[0];save();summary();start(rivalRematch?{roster:res?.roster}:undefined);};
-    if(canSwapMap&&$('swapMap'))$('swapMap').onclick=()=>{
-      const next=mapChoices[Math.floor(Math.random()*mapChoices.length)];
-      prefs.map=next;applyPref('map');start();
+
+    const runActionLocked=fn=>{
+      if(rematchLocked)return;
+      rematchLocked=true;
+      const btns=[...panel.querySelectorAll('.settleActions button')];
+      for(const btn of btns)btn.disabled=true;
+      try{
+        fn();
+      }catch(err){
+        console.error(err);
+        rematchLocked=false;
+        for(const btn of btns)btn.disabled=false;
+        notify('启动对局失败，已保留当前结算，请重试');
+      }
     };
-    if(onlineMatch){$('again').onclick=duelRoom.lobby;}
-    else $('again').onclick=()=>start(rivalRematch?{roster:res?.roster}:undefined);
-    $('home').onclick=toMenu;
+
+    if(secondaryAct&&$(secondaryAct.id)){
+      if(secondaryAct.kind==='pro'){
+        $(secondaryAct.id).onclick=()=>runActionLocked(()=>{prefs.diff=hiddenDiff[0];save();summary();start(rivalRematch?{roster:res?.roster}:undefined);});
+      }else if(secondaryAct.kind==='stepDown'){
+        $(secondaryAct.id).onclick=()=>runActionLocked(()=>{prefs.diff=secondaryAct.targetDiff;save();summary();start(rivalRematch?{roster:res?.roster}:undefined);});
+      }else if(secondaryAct.kind==='swapMap'){
+        $(secondaryAct.id).onclick=()=>runActionLocked(()=>{
+          const next=mapChoices[Math.floor(Math.random()*mapChoices.length)];
+          prefs.map=next;applyPref('map');start();
+        });
+      }
+    }
+    if(onlineMatch){$('again').onclick=()=>runActionLocked(()=>duelRoom.lobby());}
+    else $('again').onclick=()=>runActionLocked(()=>start(rivalRematch?{roster:res?.roster}:undefined));
+    $('home').onclick=()=>runActionLocked(()=>toMenu());
     summary();
   }
 }
@@ -1334,8 +1487,8 @@ document.addEventListener('pointerlockchange',()=>{
   if(hadLock&&!active&&mode==='playing')pauseUI();
   hadLock=active;lockPending=false;
 });
-addEventListener('blur',()=>{if(mode==='playing')pauseUI();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pauseUI();});
+addEventListener('blur',()=>{fpsAdvisor.resetWindow();if(mode==='playing')pauseUI();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){fpsAdvisor.resetWindow();if(mode==='playing')pauseUI();}});
 const stick=$('stick');let stickId=null;
 function stickMove(e){const r=stick.getBoundingClientRect(),dx=(e.clientX-r.left)/r.width*2-1,dy=(e.clientY-r.top)/r.height*2-1;
   dismissFirstHint();
@@ -1392,6 +1545,15 @@ function render(time){
     renderer.clear();renderer.render(scene,fly);
   }else{
     if(mode==='playing'){
+      const dtMs=delta*1000;
+      const nowMs=performance.now();
+      if(perfMetrics.firstPlayableFrameAt===null)perfMetrics.firstPlayableFrameAt=nowMs;
+      if(perfMetrics.firstInputAt!==null&&perfMetrics.firstInputPresentedAt===null)perfMetrics.firstInputPresentedAt=nowMs;
+      if(delta>0){
+        fpsAdvisor.recordFrame(dtMs,{playing:true,hidden:document.hidden,quality:prefs.quality});
+        frameSampler.record(dtMs,{playing:true,hidden:document.hidden});
+        perfMetrics.frameSample=frameSampler.summary();
+      }
       if(match.state.breach){
         // Keep the round timer responsive when a frame is slow while keeping
         // movement and grenade collisions on the engine's existing small steps.
@@ -1540,17 +1702,68 @@ function updateKarambitDebugBadge(){
   kdRefs.loop.textContent=cfg.loopMode==='loop'?'持续循环':'单次循环';
   kdRefs.trail.textContent=cfg.showTrail?'刀光:开':'刀光:关';
 }
+const bootController=createBootController({
+  slowMs:8000,
+  onChange(st){
+    const slowBtn=$('slowRetryLow');
+    if(st.stage==='map'||st.stage==='assets'||st.stage==='readying'){
+      $('deploy').disabled=true;
+      put('deployLabel',st.stageLabel);
+      put('readyText',st.slow?'加载较慢，可用流畅画质重试':st.stageLabel);
+      if(slowBtn)slowBtn.hidden=!st.slow;
+    }else if(st.stage==='ready'){
+      if(slowBtn)slowBtn.hidden=true;
+      $('deploy').disabled=false;
+      summary();
+      put('readyText',currentMap().readyText);
+    }else if(st.stage==='failed'){
+      if(slowBtn)slowBtn.hidden=true;
+      $('deploy').disabled=true;
+      put('deployLabel','无法载入');
+      put('readyText',st.unsupportedReason?'浏览器不支持 3D 渲染':(st.failedStageLabel+'失败'));
+    }
+  }
+});
+if($('slowRetryLow'))$('slowRetryLow').onclick=()=>{
+  prefs.quality='low';save();summary();closePanel();init();
+};
+function hasWebGLSupport(){
+  try{
+    if(typeof WebGLRenderingContext==='undefined'&&typeof WebGL2RenderingContext==='undefined')return false;
+    const probe=document.createElement('canvas');
+    return Boolean(probe.getContext('webgl2')||probe.getContext('webgl')||probe.getContext('experimental-webgl'));
+  }catch{return false;}
+}
+const nextPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
 async function init(){
+  const gen=bootController.beginAttempt();
+  const t0=performance.now();
   try{
     if(!renderer){
+      if(!hasWebGLSupport()){
+        const err=new Error('WEBGL_UNSUPPORTED');
+        err.unsupported=true;
+        throw err;
+      }
       renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});renderer.autoClear=false;
       renderer.toneMapping=T.AgXToneMapping;renderer.toneMappingExposure=1.06;
       renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
     }
+    await nextPaint();
+    if(!bootController.isCurrent(gen))return;
+    localMatch?.dispose();
+    world?.dispose?.();
+    scene.clear();
+    world=currentMap().build(scene);
+    deckAudio.setSurface(world.id);
+    const tMap=performance.now();
+    perfMetrics.stageTimings.mapMs=Number((tMap-t0).toFixed(1));
+    if(!bootController.setStage(gen,'assets'))return;
+    await nextPaint();
+    if(!bootController.isCurrent(gen))return;
     const initialLoad=[prefs.mode==='sniper'?'awm':prefs.mode==='pistol'?'deagle':prefs.mode==='gunGame'?'mp5':prefs.primary,'deagle'];
     if(['karambit','m9'].includes(prefs.melee))initialLoad.push(prefs.melee);
-    world=currentMap().build(scene);view=createViewModel(deckAudio.sfx,initialLoad);view.initEnv?.(renderer);
-    deckAudio.setSurface(world.id);
+    view=createViewModel(deckAudio.sfx,initialLoad);view.initEnv?.(renderer);
     const dbgParam=new URLSearchParams(location.search).get('debug');
     if(dbgParam==='karambit'||dbgParam==='karambit-notrail')view.karambitConfig.showGizmos=true;
     if(dbgParam==='karambit-notrail')view.karambitConfig.showTrail=false;
@@ -1570,7 +1783,7 @@ async function init(){
       const shotName=params.get('shot');
       const inspectSize=Number(params.get('size'));
       if([3,4,6,8].includes(inspectSize))prefs.size=inspectSize;
-      if(!shotName){
+      if(!shotName&&!inspectBadge){
         inspectBadge=document.createElement('div');
         inspectBadge.id='inspectBadge';
         inspectBadge.style.cssText='position:fixed;left:12px;bottom:86px;z-index:9999;background:rgba(10,16,20,.82);color:#f3d27a;font:600 12px/1.4 Consolas,monospace;padding:5px 9px;border:1px solid #f3d27a55;border-radius:3px;pointer-events:none;';
@@ -1590,11 +1803,17 @@ async function init(){
         startMatch:()=>start()
       };
     }
-    match=localMatch=createMatch({scene,camera,world,view,emit:hudEvent});for(const key of ['quality','tod','vol','fov','akFinish','m4Finish','awmFinish','mp5Finish','deagleFinish','butterflyFinish','m9Finish','kunaiFinish','karambitFinish'])applyPref(key);setSound();resize();
     await view.readyFor(initialLoad);
+    if(!bootController.isCurrent(gen))return;
+    const tAssets=performance.now();
+    perfMetrics.stageTimings.assetsMs=Number((tAssets-tMap).toFixed(1));
+    if(!bootController.setStage(gen,'readying'))return;
+    match=localMatch=createMatch({scene,camera,world,view,emit:hudEvent});for(const key of ['quality','tod','vol','fov','akFinish','m4Finish','awmFinish','mp5Finish','deagleFinish','butterflyFinish','m9Finish','kunaiFinish','karambitFinish'])applyPref(key);setSound();resize();
     prewarm();
+    if(!bootController.isCurrent(gen))return;
     render(performance.now());drawMap($('chart'),null,true);renderer.setAnimationLoop(render);
-    $('deploy').disabled=false;summary();$('readyText').textContent=currentMap().readyText;
+    perfMetrics.stageTimings.readyingMs=Number((performance.now()-tAssets).toFixed(1));
+    bootController.complete(gen);
     if(perfMetrics.readyAt===null)perfMetrics.readyAt=performance.now();
     if(!init.resizeBound){addEventListener('resize',resize);init.resizeBound=true;}
     if(localMapInspect){
@@ -1633,15 +1852,28 @@ async function init(){
     }
     if(invited)duelRoom.open(true);
   }catch(e){
+    if(!bootController.isCurrent(gen))return;
     console.error(e);
-    $('deployLabel').textContent='无法载入';
-    $('readyText').textContent='3D 场景未能启动';
-    showDialog('initError','RECOVERY','场景加载失败',
-      '<p class="panelNote">无法启动 3D 画面，已保留你的全部对局与装备配置。可以重试或以低画质重试。</p>'+
-      '<div class="actions"><button id="retryInit" class="primary">重试</button><button id="retryLowInit" class="secondary">低画质重试</button></div>');
-    const rBtn=$('retryInit'), lBtn=$('retryLowInit');
-    if(rBtn)rBtn.onclick=()=>{closePanel();init();};
-    if(lBtn)lBtn.onclick=()=>{prefs.quality='low';save();summary();closePanel();init();};
+    const unsupported=Boolean(e?.unsupported)||!hasWebGLSupport()||/webgl/i.test(String(e?.message||e));
+    bootController.fail(gen,{
+      unsupported,
+      reason:unsupported?'当前浏览器或显卡驱动未启用 WebGL，无法渲染 3D 场景。请开启硬件加速或更换支持 WebGL 的浏览器后再打开。':''
+    });
+    const st=bootController.getState();
+    if(unsupported){
+      showDialog('initError','RECOVERY','浏览器不支持 3D 渲染',
+        '<p class="panelNote">'+st.unsupportedReason+'</p>'+
+        '<p class="panelNote">你的本地设置与生涯记录已保留，不会丢失。</p>'+
+        '<div class="actions"><button id="closeUnsupported" class="secondary">知道了</button></div>');
+      if($('closeUnsupported'))$('closeUnsupported').onclick=closePanel;
+    }else{
+      showDialog('initError','RECOVERY','场景加载失败',
+        '<p class="panelNote">失败阶段：<strong>'+st.failedStageLabel+'</strong>。已保留你的全部对局与装备配置，可直接重试或切换流畅画质重试。</p>'+
+        '<div class="actions"><button id="retryInit" class="primary">重试</button><button id="retryLowInit" class="secondary">用流畅画质重试</button></div>');
+      const rBtn=$('retryInit'), lBtn=$('retryLowInit');
+      if(rBtn)rBtn.onclick=()=>{closePanel();init();};
+      if(lBtn)lBtn.onclick=()=>{prefs.quality='low';save();summary();closePanel();init();};
+    }
   }
 }
 init();

@@ -422,6 +422,7 @@ export function createCareerStore(storage = safeBrowserStorage()) {
     // Personal records under exact same configuration
     const recKey = computeRecordKey(summary);
     const existingRec = profile.records[recKey];
+    const recordBefore = existingRec ? {...existingRec} : null;
     const newRecords = [];
     if (!existingRec) {
       profile.records[recKey] = {
@@ -569,6 +570,7 @@ export function createCareerStore(storage = safeBrowserStorage()) {
       },
       newBadges,
       newRecords,
+      recordBefore,
       dailyCompleted,
       rankBefore,
       rankAfter,

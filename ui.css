@@ -481,3 +481,35 @@ body[data-mode=menu]{--edge:clamp(24px,5vw,100px);--top:clamp(76px,12vh,118px);-
   .shade{background:linear-gradient(90deg,#071523ed,#081826a3),linear-gradient(0deg,#0b1925aa,transparent)}
   #mast .brand small,#mast .brand i{display:none}
 }
+
+/* v1.2 Startup slow-retry, FPS advisor, and compact post-match first screen */
+.inlineRetry{margin-left:10px;padding:3px 9px;border:1px solid var(--gold);border-radius:3px;background:#262012;color:var(--gold);font-size:12px;cursor:pointer}
+.inlineRetry:hover{background:#3a2f18}
+.fpsAdvice{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0;padding:8px 11px;border-left:3px solid var(--gold);background:#251f12d9;font-size:13px;color:#f5ead2}
+.fpsAdviceBtns{display:flex;gap:6px}
+.fpsAdviceBtns button{padding:5px 10px;font-size:12px}
+.settleHero{display:grid;gap:6px;padding:10px 12px;margin:4px 0 8px;background:#ffffff09;border-left:3px solid var(--gold)}
+.settleScoreRow{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:20px;line-height:1.25}
+.settleScoreRow strong{color:#fff;font-weight:700}
+.settleScoreRow b{color:var(--gold);font-size:16px}
+.settlePerfRow{font-size:13.5px;color:#d6e0dc;letter-spacing:.02em}
+.settleGoalRow{font-size:13.5px;color:var(--ice);font-weight:600;padding-top:2px}
+.settleStrip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 10px;margin:6px 0;background:#ffffff08;font-size:13px;color:#d8e3e0}
+.settleStrip strong{color:var(--gold)}
+.settleStrip .dot{font-style:normal;opacity:.45}
+.settleStrip.warn,.settleWarn{margin:6px 0;padding:7px 10px;border-left:3px solid var(--red);background:#3c1a18b0;color:#ffd9d2;font-size:13px}
+.settleActions{margin-top:10px}
+dialog#panel[data-dialog="end"] .settleActions{position:sticky;bottom:0;padding-top:6px;background:#17242a;z-index:2}
+dialog#panel[data-dialog="end"] .fullStatsDrawer{margin-top:6px;padding-top:6px}
+dialog#panel[data-dialog="end"] .fullStatsDrawer summary{cursor:pointer;font-size:13px;color:#c7d8d4;user-select:none}
+@media (max-height:460px){
+  dialog#panel[data-dialog="end"]{padding:10px 14px;max-height:94vh}
+  dialog#panel[data-dialog="end"] .dialogHead{margin-bottom:4px;padding-bottom:4px}
+  dialog#panel[data-dialog="end"] h2{font-size:18px}
+  dialog#panel[data-dialog="end"] .settleHero{padding:6px 10px;gap:3px;margin:2px 0 5px}
+  dialog#panel[data-dialog="end"] .settleScoreRow{font-size:16px}
+  dialog#panel[data-dialog="end"] .settlePerfRow,dialog#panel[data-dialog="end"] .settleGoalRow,dialog#panel[data-dialog="end"] .settleStrip{font-size:12px}
+  dialog#panel[data-dialog="end"] .proUnlock,dialog#panel[data-dialog="end"] .fpsAdvice,dialog#panel[data-dialog="end"] .settleWarn{margin:4px 0;padding:5px 9px;font-size:12px}
+  dialog#panel[data-dialog="end"] .settleActions{margin-top:6px;gap:6px;padding-bottom:2px}
+  dialog#panel[data-dialog="end"] .settleActions button{padding:7px 11px;font-size:13px}
+}

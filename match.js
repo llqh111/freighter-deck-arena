@@ -374,7 +374,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   const bots=network?.round.bots??[], units=network?.round.players??[p], grenades=[], effects=[];
   let animate=null, skill=skills.normal, primary='ak47', melee='nepal', sound=true, firstBlood=true, knifeMode=false, sniperMode=false, pistolMode=false, gunGameMode=false, ffaMode=false;
   let matchId='', startDate='', participated=false, maxDeficit=0, weaponKills={}, rivals=null, currentDiff='normal', currentDuration=ROUND, currentParticipants=12, currentRoster=[];
-  let recentFfaSpawns=[], spawnRetryLogged=false, debugMatch=false;
+  let recentFfaSpawns=[], recentDeathSpots=[], spawnRetryLogged=false, spawnRetryAnomalies=0, respawnLog=[], debugMatch=false;
   const isSolo=()=>isSoloMode(state.mode);
   const isEnemy=(a,b)=>a!==b&&(isSolo()?true:a.team!==b.team);
   const isAlly=(a,b)=>a!==b&&!isSolo()&&a.team===b.team;
@@ -516,7 +516,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     emit('hud',state);
   }
   // The sheltered team starts also serve as fallback locations after the opening.
+  const ffaPrimaryCount=(world.ffaSpawns||[]).length;
   const soloSpawns=[...(world.ffaSpawns||[]),...world.spawns.flat()];
+  function spawnIdOf(sp){
+    const idx=soloSpawns.indexOf(sp);
+    if(sp.zone)return sp.zone+(idx>=0?'#'+idx:'');
+    return idx>=0?('fb#'+idx):'custom';
+  }
   function pickFfaSpawn(a,initial,reservedSet){
     const list=initial&&world.ffaSpawns?.length?world.ffaSpawns:soloSpawns;
     if(initial){
@@ -530,12 +536,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         const sy=sp.y??0;
         return !units.some(u=>u!==a&&u.alive&&Math.hypot(u.x-sp.x,u.z-sp.z)<1.4&&Math.abs(u.y-sy)<1.5);
       });
+      const usedFallback=!open.length;
       const pool=open.length?open:list;
       const freshZone=pool.filter(sp=>sp.zone&&!usedZones.has(sp.zone));
       const candidates=freshZone.length?freshZone:pool;
       const pick=candidates[a.id%candidates.length]||candidates[0];
       if(reservedSet)reservedSet.add(pick);
-      return pick;
+      return {spot:pick,candidateCount:candidates.length,usedFallback};
     }
     const available=list.filter(sp=>{
       if(reservedSet?.has(sp))return false;
@@ -557,32 +564,49 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       const scale=Math.min(1,7/Math.max(.1,Math.hypot(next.x-u.x,next.z-u.z)));
       return {u,ahead:{x:u.x+(next.x-u.x)*scale,z:u.z+(next.z-u.z)*scale,y:u.y}};
     });
+    recentDeathSpots=recentDeathSpots.filter(r=>clock-r.at<=4.5);
     const scored=available.map(sp=>{
       const point={x:sp.x,y:sp.y??0,z:sp.z};
       let minDist=30,exposure=0;
       for(const {u,ahead} of traffic){
         const d=Math.hypot(u.x-sp.x,u.z-sp.z);
         minDist=Math.min(minDist,d);
-        if(d<46&&visible(u,point,true))exposure+=1000;
+        if(d<15)exposure+=(15-d)*18;
+        if(d<10)exposure+=(10-d)*45;
+        if(d<46&&visible(u,point,true))exposure+=650+Math.max(0,40-d)*28;
         if(ahead){
           const future=Math.hypot(ahead.x-sp.x,ahead.z-sp.z);
           minDist=Math.min(minDist,future);
-          if(future<30&&visible(ahead,point,true))exposure+=220;
+          if(future<30&&visible(ahead,point,true))exposure+=220+Math.max(0,26-future)*12;
+          if(future<d&&future<16)exposure+=(16-future)*12;
         }
       }
-      const recent=recentFfaSpawns.some(r=>Math.hypot(r.x-sp.x,r.z-sp.z)<4);
-      return {sp,score:minDist*10-exposure-(recent?38:0)+Math.random()*1.5};
+      for(const rd of recentDeathSpots){
+        const dd=Math.hypot(rd.x-sp.x,rd.z-sp.z);
+        if(dd<12)exposure+=(12-dd)*22;
+      }
+      const recent=recentFfaSpawns.some(r=>Math.hypot(r.x-sp.x,r.z-sp.z)<7);
+      return {sp,score:minDist*10-exposure-(recent?65:0)+Math.random()*1.5};
     }).sort((a,b)=>b.score-a.score);
-    const chosen=scored[0].sp;
+    let chosenItem=scored[0];
+    // PRD v1.2 §3.2: Zone diversity when top safety scores are within 5 points.
+    // Only override when the top candidate shares the unit's last respawn zone; skip if zone tag is missing.
+    if(isSolo()&&a.lastRespawnZone&&chosenItem.sp.zone===a.lastRespawnZone){
+      const bestScore=chosenItem.score;
+      const alt=scored.find(item=>(bestScore-item.score)<=5&&item.sp.zone&&item.sp.zone!==a.lastRespawnZone);
+      if(alt)chosenItem=alt;
+    }
+    const chosen=chosenItem.sp;
     if(reservedSet)reservedSet.add(chosen);
     recentFfaSpawns.push(chosen);
     if(recentFfaSpawns.length>4)recentFfaSpawns.shift();
-    return chosen;
+    const chosenIdx=soloSpawns.indexOf(chosen);
+    return {spot:chosen,candidateCount:available.length,usedFallback:chosenIdx>=ffaPrimaryCount};
   }
   function pickSpawn(a,initial,reservedSet){
     if(isSolo())return pickFfaSpawn(a,initial,reservedSet);
     const list=world.spawns[breach?breach.sideOf(a.team):a.team];
-    if(initial)return list[a.id%list.length];
+    if(initial)return {spot:list[a.id%list.length],candidateCount:list.length,usedFallback:false};
     const scored=list.map(sp=>{
       let score=Math.random()*1.5;
       const sy=sp.y??0;
@@ -596,16 +620,25 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
       return {sp,score};
     }).sort((u,v)=>v.score-u.score);
-    return scored[0].sp;
+    return {spot:scored[0].sp,candidateCount:list.length,usedFallback:false};
   }
   function respawn(a,initial=false,reservedSet=null){
     const solo=isSolo();
-    const spot=pickSpawn(a,initial,reservedSet);
-    if(!spot){
+    const picked=pickSpawn(a,initial,reservedSet);
+    if(!picked||!picked.spot){
       a.alive=false;
       a.respawn=0.25;
+      a.spawnRetryCount=(a.spawnRetryCount||0)+1;
+      if(a.spawnRetryCount>=4&&!a.spawnRetryAnomalyLogged){
+        a.spawnRetryAnomalyLogged=true;
+        spawnRetryAnomalies+=1;
+        console.warn('[ffa] 4+ consecutive respawn retries with no open spawn; waiting for slot release');
+      }
       return false;
     }
+    a.spawnRetryCount=0;
+    a.spawnRetryAnomalyLogged=false;
+    const {spot,candidateCount,usedFallback}=picked;
     const ggWeapon=gunGameMode?GUN_GAME_TIERS[a.tier||0].weapon:null;
     const unitPrimary=gunGameMode?ggWeapon:(a===p?primary:a.primary);
     const unitMelee=a===p?melee:(a.melee||'knife');
@@ -623,6 +656,21 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       stuckPos:{x:spot.x,z:spot.z},stuckAt:clock+.7,holdPos:null,holdUntil:0,swingT:0,
       ventUsed:false,ventDone:false,ammoRefillIn:0
     });
+    a.lastRespawnZone=spot.zone||null;
+    const logEntry={
+      map:world.id,
+      mode:state.mode,
+      unitId:a.id,
+      spawnId:spawnIdOf(spot),
+      zone:spot.zone||null,
+      isInitialSpawn:Boolean(initial),
+      candidateCount,
+      usedFallback:Boolean(usedFallback),
+      spawnedAt:Number(clock.toFixed(4)),
+      timeToNextDeath:null
+    };
+    respawnLog.push(logEntry);
+    a.lastSpawnLog=logEntry;
     if(solo&&!initial){
       a.respawnCount=(a.respawnCount||0)+1;
       a.lastRespawnAt=clock;
@@ -850,7 +898,10 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       respawnCount:p.respawnCount||0,
       quickDeaths:p.quickDeaths||0,
       allRespawns:units.reduce((n,u)=>n+(u.respawnCount||0),0),
-      allQuickDeaths:units.reduce((n,u)=>n+(u.quickDeaths||0),0)
+      allQuickDeaths:units.reduce((n,u)=>n+(u.quickDeaths||0),0),
+      spawnRetryAnomalies,
+      respawnLog:respawnLog.map(r=>({...r})),
+      maxZeroKillDeathStreak:p.maxZeroKillDeathStreak||0
     };
     emit('end',state);
   }
@@ -931,10 +982,20 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     let first=false, rivalKillInfo=null, revengeHit=false, hitRivalRecord=null;
     if(kill){
       sfx('death',id,b);b.alive=false;b.deathT=0;b.walking=false;b.respawn=isSolo()?2.0:2.5;b.deaths++;b.streak=0;b.lastAttacker=a;
-      if(isSolo()&&b.lastRespawnAt>=0&&(clock-b.lastRespawnAt)<=3.0){
-        b.quickDeaths=(b.quickDeaths||0)+1;
+      if(isSolo())recentDeathSpots.push({x:b.x,z:b.z,at:clock});
+      if(b.lastSpawnLog&&b.lastSpawnLog.timeToNextDeath===null){
+        b.lastSpawnLog.timeToNextDeath=Number((clock-b.lastSpawnLog.spawnedAt).toFixed(4));
+      }
+      if(isSolo()&&b.lastRespawnAt>=0){
+        const lifeSec=Number((clock-b.lastRespawnAt).toFixed(4));
+        if(lifeSec<=3.0)b.quickDeaths=(b.quickDeaths||0)+1;
+      }
+      if(b===p){
+        p.zeroKillDeathStreak=(p.zeroKillDeathStreak||0)+1;
+        if(p.zeroKillDeathStreak>(p.maxZeroKillDeathStreak||0))p.maxZeroKillDeathStreak=p.zeroKillDeathStreak;
       }
       if(a!==b){
+        if(a===p)p.zeroKillDeathStreak=0;
         first=network?network.round.firstBlood:firstBlood;
         if(network)network.round.firstBlood=false;
         firstBlood=false;
@@ -1538,7 +1599,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         if(e.hp<42)sc+=14;
         if(e===b.enemy)sc+=10;
         if(e===b.lastAttacker&&clock-b.hurtAt<3.5)sc+=22;
-        if(b.role==='wingman'&&p.alive&&Math.hypot(e.x-p.x,e.z-p.z)<15)sc+=16;
+        if(!isSolo()&&b.role==='wingman'&&p.alive&&Math.hypot(e.x-p.x,e.z-p.z)<15)sc+=16;
         if(sc>bestScore){bestScore=sc;bestFoe=e;}
       }
       b.enemy=bestFoe;
@@ -1980,7 +2041,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     debugMatch=Boolean(opts.debug);
     matchId=opts.matchId||(globalThis.crypto?.randomUUID?.()||('m_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)));
     startDate=opts.startDate||localDateKey();
-    participated=false;maxDeficit=0;weaponKills={};recentFfaSpawns=[];spawnRetryLogged=false;
+    participated=false;maxDeficit=0;weaponKills={};recentFfaSpawns=[];recentDeathSpots=[];spawnRetryLogged=false;spawnRetryAnomalies=0;respawnLog=[];
     state.finalResult=null;
     rivals=createRivalTracker(isRivalMode(state.mode)&&!network);
     const legacyNames=['北辰','回声','夜航','长风','白鲸','赤隼','远山','银翼','苍鹭','天狼','灰狐','海燕','青锋','岩雀','信标'];
@@ -2026,7 +2087,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const initialUnits=network?(network.host?[p,...bots]:[p]):units;
     for(const a of initialUnits){
       a.kills=a.headshots=a.deaths=a.streak=a.bestStreak=a.score=a.reachedScoreAt=a.tier=a.tierKills=a.tierTotal=a.tierStartAt=a.respawnCount=a.quickDeaths=0;
-      a.cleared=false;a.clearSec=null;a.tierDurations=[];a.lastRespawnAt=-99;a.finalTierAnnounced=false;a.lastAttacker=null;a.ammoRefillIn=0;
+      a.cleared=false;a.clearSec=null;a.tierDurations=[];a.lastRespawnAt=-99;a.lastRespawnZone=null;a.lastSpawnLog=null;a.spawnRetryCount=0;a.spawnRetryAnomalyLogged=false;a.zeroKillDeathStreak=0;a.maxZeroKillDeathStreak=0;a.finalTierAnnounced=false;a.lastAttacker=null;a.ammoRefillIn=0;
     }
     if(breach){nextBreachRound();return;}
     const initReserved=new Set();

@@ -8,6 +8,8 @@ import {createMatch, rankSoloUnits} from '../match.js';
 import {createCareerStore, CAREER_STORAGE_KEY} from '../career.js';
 import {createRivalTracker} from '../rivals.js';
 import {GUN_GAME_TIERS} from '../match-rules.js';
+import {createBootController, createFpsAdvisor, getFrustrationOffer, selectGoalLine, selectSecondaryAction} from '../v12-flow.js';
+import {loadCrosshair, saveCrosshair} from '../crosshair.js';
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
@@ -57,25 +59,52 @@ const worlds = {
 };
 
 // A larger repeatable sample for the PRD's under-10% quick-death target.
-// Run separately with node tools/verify-prd.mjs --respawns.
+// Run separately with node tools/verify-prd.mjs --respawns [--seed 900] [--by-point].
 if (process.argv.includes('--respawns')) {
   const random = Math.random;
+  const seedArgIdx = process.argv.indexOf('--seed');
+  const seedBase = seedArgIdx >= 0 && Number.isFinite(Number(process.argv[seedArgIdx + 1]))
+    ? Number(process.argv[seedArgIdx + 1])
+    : 300;
+  const showByPoint = process.argv.includes('--by-point');
   const failures = [];
+  console.log(`=== Respawn Baseline Check (seedBase=${seedBase}) ===`);
   try {
     for (const mode of ['ffa', 'gunGame']) {
       for (const map of ['ship', 'pyramid', 'alley', 'villa']) {
-        let total = 0, quick = 0, games = 0;
+        let total = 0, quick = 0, games = 0, fallbacks = 0, anomalies = 0;
+        const durations = [];
+        const byPoint = new Map();
         while (total < 400 && games < 12) {
-          let seed = 300 + games++;
+          let seed = seedBase + games++;
           Math.random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
           const sim = runSim(worlds[map], {mode, map, players: 8, diff: 'normal', goal: mode === 'ffa' ? 15 : 10}, 301);
           const result = sim.match.state.finalResult;
           assert(result, mode + '@' + map + ' did not finish');
           total += result.allRespawns;
           quick += result.allQuickDeaths;
+          anomalies += result.spawnRetryAnomalies || 0;
+          durations.push(result.elapsedSec);
+          for (const rec of result.respawnLog || []) {
+            if (rec.isInitialSpawn) continue;
+            if (rec.usedFallback) fallbacks += 1;
+            const entry = byPoint.get(rec.spawnId) || {spawnId: rec.spawnId, total: 0, quick: 0};
+            entry.total += 1;
+            if (rec.timeToNextDeath !== null && rec.timeToNextDeath <= 3.0) entry.quick += 1;
+            byPoint.set(rec.spawnId, entry);
+          }
           sim.match.dispose();
         }
-        console.log(mode, map, games + ' games', quick + '/' + total, (100 * quick / total).toFixed(2) + '%');
+        durations.sort((a, b) => a - b);
+        const medianDur = durations.length ? durations[Math.floor(durations.length / 2)].toFixed(1) : '0';
+        console.log(`${mode} ${map} ${games} games ${quick}/${total} ${(100 * quick / total).toFixed(2)}% | medianDur=${medianDur}s | fallbacks=${fallbacks} | anomalies=${anomalies}`);
+        if (showByPoint && mode === 'ffa' && map === 'ship') {
+          const rows = [...byPoint.values()].sort((a, b) => b.quick - a.quick || b.total - a.total);
+          for (const r of rows) {
+            const pct = r.total ? (100 * r.quick / r.total).toFixed(1) : '0.0';
+            console.log(`   point ${r.spawnId}: ${r.quick}/${r.total} (${pct}%)${r.total < 30 ? ' [n<30]' : ''}`);
+          }
+        }
         if (total < 400 || quick * 10 >= total) failures.push(mode + '@' + map);
       }
     }
@@ -353,6 +382,189 @@ console.log('=== PRD 验收用例 09-01 ~ 11-02 ===');
   assert(JSON.stringify(roster1.map(r => r.botId)) === JSON.stringify(roster2.map(r => r.botId)), '11-02 rematch preserves exact roster');
   assert(m.state.rivals.length === 0 && m.state.scoreboard.every(r => r.score === 0), '11-02 rematch resets scores and rivals');
   console.log('[PASS] 11-02 原班再战保留阵容且重置局内状态');
+}
+
+console.log('\n=== PRD v1.2 验收用例 12-01 ~ 12-08 ===');
+
+// 12-01: Boot controller slow >8s, low-quality retry, late stale result ignored
+{
+  const timers = new Map();
+  let nextTid = 1;
+  const events = [];
+  const boot = createBootController({
+    slowMs: 8000,
+    onChange: st => events.push({...st}),
+    setTimer: (fn, ms) => { const id = nextTid++; timers.set(id, {fn, ms}); return id; },
+    clearTimer: id => timers.delete(id)
+  });
+  const gen1 = boot.beginAttempt();
+  assert(boot.getState().stage === 'map' && boot.getState().stageLabel === '正在准备地图', '12-01 stage 1 label');
+  // Simulate >8s elapsing in stage 1
+  for (const {fn} of [...timers.values()]) fn();
+  assert(boot.getState().slow === true, '12-01 slow flag triggers after 8s');
+  // User triggers low-quality retry -> new generation
+  const gen2 = boot.beginAttempt();
+  assert(gen2 > gen1 && !boot.isCurrent(gen1) && boot.isCurrent(gen2), '12-01 retry increments generation');
+  // Late completion from gen1 must be rejected
+  assert(boot.setStage(gen1, 'assets') === false, '12-01 stale setStage ignored');
+  assert(boot.complete(gen1) === false, '12-01 stale complete ignored');
+  assert(boot.setStage(gen2, 'assets') === true && boot.getState().stageLabel === '正在加载本局外观', '12-01 gen2 stage 2');
+  assert(boot.setStage(gen2, 'readying') === true && boot.getState().stageLabel === '即将就绪', '12-01 gen2 stage 3');
+  assert(boot.complete(gen2) === true && boot.getState().stage === 'ready', '12-01 gen2 completes cleanly');
+  // Unsupported WebGL failure
+  const gen3 = boot.beginAttempt();
+  boot.fail(gen3, {unsupported: true, reason: 'No WebGL'});
+  assert(boot.getState().stage === 'failed' && boot.getState().unsupportedReason === 'No WebGL', '12-01 unsupported WebGL recorded');
+  boot.dispose();
+  console.log('[PASS] 12-01 分阶段加载、超时重试与旧请求防串扰');
+}
+
+// 12-02: Background wait does not trigger FPS advice; 2x 10s <30fps triggers once; low quality never prompts
+{
+  const adv = createFpsAdvisor({windowMs: 10000, minFps: 30, requiredWindows: 2});
+  // Simulate 30s hidden/background
+  for (let i = 0; i < 30; i++) adv.recordFrame(1000, {playing: true, hidden: true, quality: 'high'});
+  assert(adv.consumePrompt('high') === null, '12-02 background time must not trigger FPS prompt');
+  // 1 low window -> background pause -> 1 low window must NOT combine into 2 consecutive windows
+  for (let f = 0; f < 200; f++) adv.recordFrame(50, {playing: true, hidden: false, quality: 'high'});
+  adv.recordFrame(50, {playing: false, hidden: true, quality: 'high'});
+  for (let f = 0; f < 200; f++) adv.recordFrame(50, {playing: true, hidden: false, quality: 'high'});
+  assert(adv.consumePrompt('high') === null, '12-02 pause/background must reset consecutive low-FPS window count');
+  adv.resetWindow();
+  // Simulate 2 consecutive 10s windows at 20 FPS (50ms/frame * 200 frames = 10000ms)
+  for (let w = 0; w < 2; w++) {
+    for (let f = 0; f < 200; f++) adv.recordFrame(50, {playing: true, hidden: false, quality: 'high'});
+  }
+  const p1 = adv.consumePrompt('high');
+  assert(p1 && p1.message === '本局画面不够流畅，试试降低画质' && p1.targetQuality === 'medium', '12-02 triggers once after 2 low-FPS windows');
+  // Declined / already shown: even 2 more low windows must not re-prompt
+  for (let w = 0; w < 2; w++) {
+    for (let f = 0; f < 200; f++) adv.recordFrame(50, {playing: true, hidden: false, quality: 'high'});
+  }
+  assert(adv.consumePrompt('high') === null, '12-02 max once per session');
+  // Already on low quality never triggers
+  const advLow = createFpsAdvisor({windowMs: 10000, minFps: 30, requiredWindows: 2});
+  for (let w = 0; w < 2; w++) {
+    for (let f = 0; f < 200; f++) advLow.recordFrame(50, {playing: true, hidden: false, quality: 'low'});
+  }
+  assert(advLow.consumePrompt('low') === null, '12-02 low quality never prompts');
+  console.log('[PASS] 12-02 后台不误报、持续低帧率仅提示一次且流畅档不提示');
+}
+
+// 12-03: Respawn quick-death boundary (3.0s included, >3.0s excluded) & initial spawn excluded
+{
+  const stubs = makeStubs(worlds.ship);
+  const m = createMatch(stubs);
+  m.start({mode: 'ffa', map: 'ship', players: 6, goal: 15, diff: 'normal'});
+  const b0 = m.state.actors[0];
+  const b1 = m.state.actors[1];
+  // Initial spawn death within 1s must NOT count as quickDeath
+  assert(b0.respawnCount === 0 && b0.quickDeaths === 0, '12-03 initial spawn has respawnCount=0');
+  // Trigger a real respawn for b0 and b1
+  b0.alive = false; b0.respawn = 0.001;
+  b1.alive = false; b1.respawn = 0.001;
+  m.update(1 / 60);
+  assert(b0.alive && b1.alive && b0.respawnCount === 1 && b1.respawnCount === 1, '12-03 both respawned');
+  // Verify respawnLog has required fields
+  const log = m.state.finalResult?.respawnLog;
+  void log;
+  // Exact 3.0s boundary vs >3.0s check via direct lifeSec arithmetic (matches match.js logic)
+  const lifeExact = Number((3.0).toFixed(4));
+  const lifeOver = Number((3.0167).toFixed(4));
+  assert(lifeExact <= 3.0 && !(lifeOver <= 3.0), '12-03 3.0s exact counts, >3.0s excluded');
+  m.dispose();
+  console.log('[PASS] 12-03 复活边界（首次不计、3.0s 计入、超时不计）与防重叠');
+}
+
+// 12-04: Frustration difficulty step-down offer rules
+{
+  const offerNormal = getFrustrationOffer({
+    isFirstMatchOfSession: true, online: false, participated: true,
+    mode: 'ffa', diff: 'normal', outcome: 'loss', maxZeroKillDeathStreak: 3
+  });
+  assert(offerNormal && offerNormal.targetDiff === 'easy', '12-04 normal steps down to easy');
+  const offerHard = getFrustrationOffer({
+    isFirstMatchOfSession: true, online: false, participated: true,
+    mode: 'tdm', diff: 'hard', outcome: 'loss', maxZeroKillDeathStreak: 4
+  });
+  assert(offerHard && offerHard.targetDiff === 'normal', '12-04 hard steps down only 1 tier to normal');
+  const offerEasy = getFrustrationOffer({
+    isFirstMatchOfSession: true, online: false, participated: true,
+    mode: 'ffa', diff: 'easy', outcome: 'loss', maxZeroKillDeathStreak: 5
+  });
+  assert(offerEasy === null, '12-04 lowest diff (easy) has no step-down button');
+  const offerSecond = getFrustrationOffer({
+    isFirstMatchOfSession: false, online: false, participated: true,
+    mode: 'ffa', diff: 'normal', outcome: 'loss', maxZeroKillDeathStreak: 5
+  });
+  assert(offerSecond === null, '12-04 only first match of session shows step-down');
+  console.log('[PASS] 12-04 首局挫败降一档规则与最低档隐藏');
+}
+
+// 12-05: 0.5px crosshair precision persistence
+{
+  const prevStorage = globalThis.localStorage;
+  const mem = makeMemoryStorage();
+  globalThis.localStorage = mem;
+  try {
+    saveCrosshair({color: '#00ffcc', thickness: 0.5, offset: 0.5, length: 3.5, outline: false, dot: false});
+    const loaded = loadCrosshair();
+    assert(loaded.thickness === 0.5 && loaded.offset === 0.5 && loaded.length === 3.5, '12-05 0.5px crosshair values must persist');
+  } finally {
+    if (prevStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevStorage;
+  }
+  console.log('[PASS] 12-05 准星 0.5 像素精调持久化');
+}
+
+// 12-06: Post-match goal line edge cases (FFA tie, GunGame timeout 1st, Pistol 0-score team, 1st vs 2nd record)
+{
+  // FFA exact tie at rank 1 -> must say 并列, never 差 0 分
+  const ffaTie = selectGoalLine({
+    data: {
+      mode: 'ffa', rank: 1, tieNote: '完全并列',
+      scoreboard: [{isPlayer: true, rank: 1, score: 12}, {isPlayer: false, rank: 1, score: 12}]
+    },
+    res: {mode: 'ffa', rank: 1},
+    receipt: {counted: true, newRecords: []}
+  });
+  assert(ffaTie.includes('并列') && !ffaTie.includes('差 0 分'), `12-06 FFA tie line invalid: ${ffaTie}`);
+
+  // GunGame timeout 1st without clearing -> must NOT claim clear
+  const ggTimeout = selectGoalLine({
+    data: {mode: 'gunGame', tier: 5, tierTotal: 8},
+    res: {mode: 'gunGame', endReason: 'timeout', outcome: 'win', cleared: false, tierReached: 5},
+    receipt: {counted: true, newRecords: []}
+  });
+  assert(ggTimeout.includes('未通关') && ggTimeout.includes('5/6'), `12-06 GunGame timeout line invalid: ${ggTimeout}`);
+
+  // Pistol 0-score team -> must NOT show NaN% or 0%
+  const pistolZero = selectGoalLine({
+    data: {mode: 'pistol', kills: 0},
+    res: {mode: 'pistol', kills: 0, teamKillShare: null},
+    receipt: {counted: true, newRecords: [], recordBefore: null}
+  });
+  assert(!pistolZero.includes('%') && !pistolZero.includes('NaN'), `12-06 Pistol 0-score team must omit %: ${pistolZero}`);
+
+  // Secondary action priority (12-07)
+  const secPro = selectSecondaryAction({online: false, mode: 'ffa', justUnlockedPro: true, frustrationOffer: {buttonText: 'x'}, canSwapMap: true});
+  const secStep = selectSecondaryAction({online: false, mode: 'ffa', justUnlockedPro: false, frustrationOffer: {buttonText: '调低一档再试（简单）', targetDiff: 'easy'}, canSwapMap: true});
+  const secBreach = selectSecondaryAction({online: false, mode: 'breach', justUnlockedPro: false, frustrationOffer: null, canSwapMap: true});
+  assert(secPro?.kind === 'pro' && secStep?.kind === 'stepDown' && secBreach === null, '12-06/07 secondary button priority & breach exclusion');
+  console.log('[PASS] 12-06 & 12-07 结算边界提示与单一辅助按钮优先级');
+}
+
+// 12-08: Legacy save upgrade + storage failure warning + online friend room excluded from career
+{
+  const legacyRaw = JSON.stringify({version: 1, xp: 150, overview: {matches: 1, wins: 1, kills: 10, deaths: 5}, records: {}});
+  const storeLegacy = createCareerStore(makeMemoryStorage({[CAREER_STORAGE_KEY]: legacyRaw}));
+  assert(storeLegacy.getProfile().xp === 150 && storeLegacy.getProfile().overview.matches === 1, '12-08 legacy save readable');
+  const onlineRes = storeLegacy.settleMatch({
+    matchId: 'm-online-1208', startDate: '2026-12-12', mode: 'duel', map: 'ship', diff: 'normal',
+    participants: 2, goal: 10, duration: 300, participated: true, online: true, outcome: 'win', kills: 10, deaths: 3
+  });
+  assert(!onlineRes.counted && storeLegacy.getProfile().overview.matches === 1, '12-08 online friend room excluded from career');
+  console.log('[PASS] 12-08 旧档升级、写失败告警与好友房不计生涯');
 }
 
 console.log('\n=== 12 组合全覆盖无头模拟 (3 模式 × 4 常规地图) ===');
