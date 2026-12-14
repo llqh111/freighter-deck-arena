@@ -2,9 +2,9 @@ import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,melee
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=8';
 import {createMatch} from './match.js?v=78';
-import {createViewModel} from './viewmodel.js?v=97';
+import {createViewModel} from './viewmodel.js?v=98';
 import {isMelee,melees} from './arsenal.js?v=38';
-import {createDeckAudio} from './deck-audio.js?v=67';
+import {createDeckAudio} from './deck-audio.js?v=68';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';
 import {createDuelClient} from './duel-client.js?v=57';
 import {createDuelRoom,invited} from './duel-room.js?v=27';
@@ -1761,7 +1761,7 @@ async function init(){
     if(!bootController.isCurrent(gen))return;
     const initialLoad=[prefs.mode==='sniper'?'awm':prefs.mode==='pistol'?'deagle':prefs.mode==='gunGame'?'mp5':prefs.primary,'deagle'];
     if(['karambit','m9'].includes(prefs.melee))initialLoad.push(prefs.melee);
-    view=createViewModel(deckAudio.sfx,initialLoad);view.initEnv?.(renderer);
+    view=createViewModel(deckAudio.sfx,initialLoad,deckAudio.stopBladeSounds);view.initEnv?.(renderer);
     const dbgParam=new URLSearchParams(location.search).get('debug');
     if(dbgParam==='karambit'||dbgParam==='karambit-notrail')view.karambitConfig.showGizmos=true;
     if(dbgParam==='karambit-notrail')view.karambitConfig.showTrail=false;

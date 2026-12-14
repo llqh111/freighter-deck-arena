@@ -101,7 +101,7 @@ const clips = {
     key(.165,          [-.010,  .032, -.012,  .04, -.02,  .16,  2.96, .96, .88,  .00]),
     key(.260,          [ .012,  .042, -.020,  .12,  .12, -.10,  1.05, .74, .58,  .00], 'karambitFlick', .70),
     key(.335,          [ .006,  .018, -.010,  .08,  .08, -.12,  0.16, .24, .16,  .00]),
-    key(drawCatchTime, [-.005, -.016,  .010, -.10, -.06,  .11, -.145, .00, .00,  .96]),
+    key(drawCatchTime, [-.005, -.016,  .010, -.10, -.06,  .11, -.145, .00, .00,  .96], 'karambitCatch', .77),
     key(.475,          [ .002,  .005, -.003,  .03,  .02, -.04,  0.032, .00, .02, -.24]),
     key(.595,          [-.001, -.002,  .001, -.01, -.01,  .01, -.008, .00, .00,  .04]),
     key(.720,          idle)
@@ -116,7 +116,7 @@ const clips = {
     key(.062, [-.014,  .044, -.022, -.12,  .14, -.16, -.96,      .94, .88,  0], 'karambitFlick', .74),
     key(.178, [-.028,  .078, -.038, -.18,  .22, -.24, -3.78,     .98, .90,  0], 'karambitSpin', .72),
     key(.290, [-.012,  .036, -.018, -.04,  .08, -.04, -6.04,     .38, .22,  0]),
-    key(.342, [ .008, -.015,  .010,  .08, -.04,  .09, -tau+.13,  .00, .00, .82]),
+    key(.342, [ .008, -.015,  .010,  .08, -.04,  .09, -tau+.13,  .00, .00, .82], 'karambitCatch', .62),
     key(.405, [-.002,  .004, -.002, -.02,  .01, -.03, -tau-.02,  .00, .02, -.16]),
     key(.460, [0, 0, 0, 0, 0, 0, -tau, 0, 0, 0])
   ],
@@ -125,7 +125,7 @@ const clips = {
     key(.066, [ .016,  .042, -.020, -.10, -.12,  .18,  .98,      .92, .86,  0], 'karambitFlick', .72),
     key(.188, [-.020,  .080, -.038, -.16,  .20, -.18,  3.86,     .98, .90,  0], 'karambitSpin', .74),
     key(.305, [-.010,  .034, -.016, -.04,  .06,  .04,  6.06,     .36, .20,  0]),
-    key(.358, [ .006, -.015,  .010,  .08, -.03, -.08,  tau-.13,  .00, .00, .82]),
+    key(.358, [ .006, -.015,  .010,  .08, -.03, -.08,  tau-.13,  .00, .00, .82], 'karambitCatch', .65),
     key(.422, [-.002,  .004, -.002, -.02,  .01,  .02,  tau+.02,  .00, .02, -.16]),
     key(.480, [0, 0, 0, 0, 0, 0, tau, 0, 0, 0])
   ],
@@ -250,7 +250,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
   let state = 'idle'; // 'idle' | 'equip' | 'inspectIntro' | 'inspectLoop' | 'inspectOutro' | 'attack' | 'holster' | 'spin'
   let phaseLabel = 'IDLE';
   let clip = null, time = 0, section = 0, springOmega = 48;
-  let contactAt = 0, contactFrame = false, backhand = false, spinAlt = false, queued = null, rebound = 0;
+  let contactAt = 0, contactFrame = false, backhand = false, spinAlt = false, rebound = 0;
   let quickGrip = false;
 
   // Deterministic inspect timeline trackers
@@ -473,6 +473,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
   function snapshotLive() {
     return {
       pose: Float64Array.from(pose),
+      velocity: Float64Array.from(velocity, (v, i) => v + offV[i]),
       fingers: Float64Array.from(fingers),
       pivot: pivotPos.clone(),
       handQ: handQuat.clone(),
@@ -481,12 +482,15 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
   }
 
   function applyInertialization(snap, transition) {
+    const continuing = state === 'spin' || state === 'inspectIntro' || state === 'inspectOutro';
     if (transition > 0) {
       springOmega = 4 / transition;
       for (let j = 0; j < pose.length; j++) {
         const diff = snap.pose[j] - raw[j];
         offX[j] = j === 6 ? Math.atan2(Math.sin(diff), Math.cos(diff)) : diff;
-        offV[j] = velocity[j] * 0.5;
+        // Carry the outgoing movement through a cut. The outro already has a spin tangent.
+        offV[j] = continuing && !(j === 6 && state === 'inspectOutro')
+          ? snap.velocity[j] - velocity[j] : velocity[j] * .5;
       }
       for (let f = 0; f < 5; f++) { fOffX[f] = snap.fingers[f] - rawFingers[f]; fOffV[f] = 0; }
       pOffX[0] = snap.pivot.x - rawPivot.x; pOffX[1] = snap.pivot.y - rawPivot.y; pOffX[2] = snap.pivot.z - rawPivot.z;
@@ -530,7 +534,6 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     clip = clips[name];
     time = section = contactAt = 0;
     contactFrame = quickGrip = false;
-    queued = null;
     KARAMBIT_INSPECT_CONFIG.paused = false;
     sampleClip(clip, 0, 0, raw, velocity);
     applyClipRaw();
@@ -541,7 +544,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     const snap = snapshotLive();
     state = 'inspectIntro';
     clip = null;
-    contactAt = 0; contactFrame = false; queued = null;
+    contactAt = 0; contactFrame = false;
     introClock = 0; loopTime = 0; loopCycles = 0; cycleAngleOffsetDeg = 0; lastKfIdx = -1;
     KARAMBIT_INSPECT_CONFIG.paused = false;
     evalIntro(0);
@@ -553,7 +556,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     const snap = snapshotLive();
     state = 'inspectOutro';
     clip = null;
-    contactAt = 0; contactFrame = false; queued = null;
+    contactAt = 0; contactFrame = false;
     KARAMBIT_INSPECT_CONFIG.paused = false;
     outroTime = 0;
     outroStartPos[0] = pose[0]; outroStartPos[1] = pose[1]; outroStartPos[2] = pose[2];
@@ -587,7 +590,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     const maxT = loopDuration();
     state = 'inspectLoop';
     clip = null;
-    contactAt = 0; contactFrame = false; queued = null;
+    contactAt = 0; contactFrame = false;
     loopTime = T.MathUtils.clamp(tSec, 0, maxT);
     cycleAngleOffsetDeg = 0;
     KARAMBIT_INSPECT_CONFIG.paused = pause;
@@ -596,6 +599,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     pOffX.fill(0); pOffV.fill(0);
     handRotOffX.fill(0); handRotOffV.fill(0);
     wristRotOffX.fill(0); wristRotOffV.fill(0);
+    velocity.fill(0); handAngVel.fill(0); wristAngVel.fill(0);
     lastKfIdx = evalKeyframesAt(loopTime);
     spinAxis.copy(rawSpinAxis);
     compose(0);
@@ -611,24 +615,21 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
 
   function spin() {
     if (contactAt) return;
-    if (state === 'equip' && time < .22) { queued = 'spin'; return; }
     if (state === 'spin' && time < .16) return;
     const next = spinAlt ? 'spinB' : 'spinA';
     spinAlt = !spinAlt;
-    startClip(next, 'spin', .066);
+    startClip(next, 'spin', state === 'idle' ? .066 : .096);
+    return true;
   }
 
   function inspect() {
     if (state === 'inspectIntro' || state === 'inspectLoop') {
       startInspectOutro(.075);
-      return;
+      return true;
     }
     if (contactAt) return;
-    if (state === 'equip' && time < .26) {
-      queued = queued === 'inspect' ? null : 'inspect';
-      return;
-    }
-    startInspectIntro(.072);
+    startInspectIntro(state === 'idle' ? .072 : .096);
+    return true;
   }
 
   function attack(kind) {
@@ -656,7 +657,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     clip = null; time = section = contactAt = rebound = 0;
     introClock = loopTime = loopCycles = cycleAngleOffsetDeg = outroTime = curSpinVelDegS = 0;
     lastKfIdx = -1;
-    backhand = spinAlt = contactFrame = quickGrip = false; queued = null;
+    backhand = spinAlt = contactFrame = quickGrip = false;
     KARAMBIT_INSPECT_CONFIG.paused = false;
     pose.fill(0); raw.fill(0); velocity.fill(0); offX.fill(0); offV.fill(0);
     fingers.fill(0); rawFingers.fill(0); fOffX.fill(0); fOffV.fill(0);
@@ -742,6 +743,8 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
       playInspectCues(kfIdx);
       if (idt > 1e-6) for (let j = 0; j < pose.length; j++) velocity[j] = (raw[j] - prevRawPose[j]) / idt;
     } else if (state === 'inspectOutro') {
+      const catchAt = Math.max(.18, cfg.outroDur) * .66;
+      if (outroTime < catchAt && outroTime + idt >= catchAt) emit('karambitCatch', .56);
       outroTime += idt;
       const done = evalOutro(outroTime);
       if (idt > 1e-6) for (let j = 0; j < pose.length; j++) velocity[j] = (raw[j] - prevRawPose[j]) / idt;
@@ -761,20 +764,12 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
       while (clip[section + 1] && time >= clip[section + 1].time) {
         const frame = clip[++section];
         if (frame.cue) emit(frame.cue, frame.volume);
-        const end = !clip[section + 1];
-        const afterDraw = queued && state === 'equip' && frame.time === drawCatchTime;
-        if (!end && !afterDraw) continue;
+        if (clip[section + 1]) continue;
         const carry = time - frame.time;
         sampleClip(clip, section - 1, frame.time, raw, velocity);
         applyClipRaw();
         compose(Math.max(0, dt - carry));
         dt = carry;
-        const nextAction = queued; queued = null;
-        if (nextAction === 'inspect') { startInspectIntro(.072); introClock = carry; break; }
-        if (nextAction === 'spin') {
-          const sName = spinAlt ? 'spinB' : 'spinA'; spinAlt = !spinAlt;
-          startClip(sName, 'spin', .066); time = carry; break;
-        }
         if (state === 'holster') { time = frame.time; break; }
         clip = null; state = 'idle'; phaseLabel = 'IDLE';
         raw.fill(0); velocity.fill(0); rawFingers.fill(0);
@@ -817,6 +812,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     holster,
     inspect,
     spin,
+    fidget: spin,
     attack,
     contact,
     scrubTo,

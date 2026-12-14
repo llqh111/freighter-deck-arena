@@ -1,7 +1,8 @@
 // Original synthesized foley. The existing swish/latch recordings provide a second, quiet layer.
 export const classicLayers={
-  classicDraw:{asset:'swish',offset:.018,mix:.28},
-  classicCatch:{asset:'latch',offset:.048,mix:.38},
+  classicDraw:{asset:'swish',offset:.018,mix:.46},
+  classicSheen:{asset:'swish',offset:.012,mix:.39},
+  classicCatch:{asset:'latch',offset:.043,mix:.45},
   classicLightAir:{asset:'swish',offset:.043,mix:.40},
   classicHeavyAir:{asset:'swish',offset:.036,mix:.46}
 };

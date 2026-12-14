@@ -3,10 +3,10 @@ import {buildGlbGuns} from './gun-models.js?v=18';
 import {createGunMotion} from './gun-motion.js?v=4';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {isMelee} from './arsenal.js?v=37';
-import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=27';
-import {createButterflyMotion} from './butterfly-motion.js?v=25';
+import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=28';
+import {createButterflyMotion} from './butterfly-motion.js?v=26';
 import {buildBayonet} from './bayonet-model.js?v=8';
-import {createBayonetMotion} from './bayonet-motion.js?v=12';
+import {createBayonetMotion} from './bayonet-motion.js?v=13';
 import {buildKunai} from './kunai-model.js?v=2';
 import {kunaiMotionProfile} from './kunai-motion.js?v=2';
 import {buildClassicBlades} from './classic-blades.js?v=2';
@@ -101,7 +101,7 @@ const PIVOT_TABLE = [
   [ 0.000, -0.013, -0.002]
 ];
 
-export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
+export function createViewModel(playMotionSound = () => {}, initialLoad = [], stopBladeSounds = () => {}) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(48, 1, .015, 5);
   const rig = new T.Group();
@@ -280,12 +280,23 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
   const glbGuns=buildGlbGuns(parts,initialLoad);
   Object.assign(arsenal,glbGuns.guns);
   for (const entry of Object.values(arsenal)){rig.add(entry.root);entry.root.visible=false;}
+  // One pending notch, consumed at the next catch. Y or a slot change takes precedence.
+  let rolling=false, rollBuffer=0;
+  function bladeCue(weapon,kind,volume,pan=.12){
+    if(kind.endsWith('Catch'))rolling=false;
+    const handling=!/(?:Cut|Slash|Thrust|LightAir|HeavyAir)$/.test(kind);
+    playMotionSound({kind,weapon,volume,pan,handling});
+  }
+  function interruptHandling(){
+    rolling=false;rollBuffer=0;
+    stopBladeSounds();
+  }
   const fixedBlades=Object.entries({m9:buildBayonet(parts),kunai:buildKunai(parts),...buildClassicBlades(parts)}).map(([weapon,model])=>{
     model.root.visible=false;
     scene.add(model.root);
     const classic=classicMotionProfiles[weapon];
     const profile=weapon==='kunai'?kunaiMotionProfile:classic;
-    const motion=createBayonetMotion((cue,volume)=>playMotionSound({kind:cue,weapon,volume,pan:.12}),profile);
+    const motion=createBayonetMotion((cue,volume)=>bladeCue(weapon,cue,volume),profile);
     const entry={root:model.root,mag:new T.Group(),hand:new T.Group(),hipX:.22,hipY:-.20,hipZ:-.60,sight:.11,
       model,motion,classic,crouch:0,guard:0};
     arsenal[weapon]=entry;
@@ -314,10 +325,10 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
   const butterflyMotion=createButterflyMotion((cue,spinSpeed=0)=>{
     const base=butterflyCueGain[cue]??.72;
     const boost=cue==='butterflySpin'?Math.min(.18,spinSpeed*.007):0;
-    playMotionSound({kind:cue,weapon:'butterfly',volume:Math.min(.95,base+boost),pan:.13});
+    bladeCue('butterfly',cue,Math.min(.95,base+boost),.13);
   });
   const karambitMotion=createKarambitMotion(
-    (cue,volume)=>playMotionSound({kind:cue,weapon:'karambit',volume,pan:.13}),
+    (cue,volume)=>bladeCue('karambit',cue,volume,.13),
     ()=>Math.min(.17,Math.max(0,16/9-aspect)*.21)
   );
   const gunMotion=createGunMotion(playMotionSound);
@@ -334,6 +345,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
     const raw=String(value?.id || value || '').toLowerCase().replace(/[-_ ]/g,'');
     const next=({grenade:'he',deserteagle:'deagle',ak:'ak47',m4:'m4a1',kukri:'nepal',kris:'malay'})[raw]||raw;
     if(!arsenal[next])return;
+    interruptHandling();
     if(current.resetTrail)current.resetTrail();
     if(current.motion&&next!==id){current.model.resetTrail();current.motion.holster();}
     else current.root.visible=false;
@@ -345,6 +357,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
     butterflyMotion.reset();karambitMotion.reset();karambitFraming=0;
     if(current.isGlbGun){draw=0;glbGuns.readyFor?.([id]);gunMotion.equip(id);}
     else{gunMotion.stopInspect();}
+    if(isMelee(id))bladeCue(id,'bladeCloth',.56);
     if(id==='karambit'){draw=0;karambitMotion.draw();}
     if(current.motion){draw=0;current.model.resetTrail();current.motion.equip();}
     if(id==='butterfly'){
@@ -356,16 +369,21 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
     }
     flash.visible=false;flash.position.set(0,current.muzzleY??(id==='deagle'?.065:.045),current.muzzle??-.5);
   }
+  function bladeMotion(){
+    return current.motion || (id==='karambit'?karambitMotion:id==='butterfly'?butterflyMotion:null);
+  }
+  function startRoll(chained=false){
+    const motion=bladeMotion();
+    if(!motion?.fidget())return;
+    if(!chained)interruptHandling();
+    rolling=true;rollBuffer=0;
+    bladeCue(id,'bladeCloth',chained?.24:.39);
+  }
   function flourish(){
-    if(current.motion)current.motion.flourish();
-    else if(id==='karambit')karambitMotion.spin();
-    else if(id==='butterfly')butterflyMotion.flourish();
+    if(rolling){rollBuffer=.16;return;}
+    startRoll();
   }
-  function fidget(){
-    if(current.motion)current.motion.fidget();
-    else if(id==='karambit')karambitMotion.spin();
-    else if(id==='butterfly')butterflyMotion.fidget();
-  }
+  function fidget(){startRoll();}
   function reload(duration) {
     if(id==='he'||isMelee(id)||loading>=0)return;
     loadDuration=Number.isFinite(duration)?Math.max(.30,duration):({awm:3.0,deagle:1.8,mp5:1.75,ak47:2.35,m4a1:2.15})[id];
@@ -373,6 +391,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
     gunMotion.interruptDraw();gunMotion.stopInspect();
   }
   function shoot(action='primary',frameTime=0){
+    if(isMelee(id))interruptHandling();
     if(current.motion){current.motion.attack(action,frameTime);return;}
     if(id==='karambit'){karambitMotion.attack(action==='heavy'?'heavy':'light');return;}
     if(id==='butterfly'){
@@ -779,6 +798,12 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
     // Once magnified, the HUD supplies the full-field AWM reticle immediately like CS AWP.
     if(!current.motion)current.root.visible=!(id==='awm'&&values.aiming&&loading<0);
     for(const entry of fixedBlades)updateFixedBlade(entry,dt,values);
+    if(values.alive===false){
+      if(melee)interruptHandling();
+    }else if(rollBuffer>0){
+      rollBuffer=Math.max(0,rollBuffer-dt);
+      if(!rolling&&rollBuffer>0)startRoll(true);
+    }
   }
   update(0);
   return {scene,camera,get ready(){return Promise.all([arsenal.karambit.karambit.ready,arsenal.m9.model.ready,glbGuns.ready]);},
@@ -803,13 +828,14 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
       else if(id==='butterfly')butterflyMotion.contact(hitKind);
     },
     inspect(){
-      if(current.motion)current.motion.inspect();
-      else if(id==='karambit')karambitMotion.inspect();
-      else if(id==='butterfly')butterflyMotion.inspect();
-      else if(current.isGlbGun&&loading<0&&gesture>=.98)gunMotion.inspect();
+      const motion=bladeMotion();
+      if(motion){
+        if(motion.inspect()){interruptHandling();bladeCue(id,'bladeCloth',.42);}
+      }else if(current.isGlbGun&&loading<0&&gesture>=.98)gunMotion.inspect();
       else if(loading<0&&gesture>=.98)inspectT=0;
     },
     holster(){
+      interruptHandling();
       if(current.motion)current.motion.holster();
       else if(id==='karambit')karambitMotion.holster();
     },

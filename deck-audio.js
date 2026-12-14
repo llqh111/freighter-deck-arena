@@ -1,7 +1,7 @@
 import {isMelee} from './arsenal.js?v=37';
 import {bayonetSounds,bayonetLayers,bayonetSample} from './bayonet-audio.js?v=4';
 import {kunaiSounds,kunaiLayers,kunaiSample} from './kunai-audio.js?v=1';
-import {classicCueNames,classicLayers,classicSound} from './classic-blade-audio.js?v=1';
+import {classicCueNames,classicLayers,classicSound} from './classic-blade-audio.js?v=2';
 import {AK_PRISM_FINISH, M4_CHAMPIONS_FINISH, M4_GHOST_FINISH} from './rifle-finishes.js';
 import {makeRifleFinishCue, rifleFinishFoley} from './rifle-finish-audio.js';
 
@@ -222,12 +222,23 @@ const bladeMotionSounds = {
   // Inspect-only sheen: the near-silent ridge roll between showcase beats.
   butterflySheen: {asset: 'swish', offset: .012, mix: .14, pitch: 3640, ring: .062, duration: .26},
   karambitSpin: {asset: 'swish', offset: .036, mix: .44, pitch: 2740, ring: .088, duration: .142},
-  karambitRing: {asset: 'swish', offset: .028, mix: .20, pitch: 3320, ring: .082, duration: .25},
+  karambitRing: {asset: 'swish', offset: .021, mix: .12, pitch: 3320, ring: .082, duration: .164},
   karambitFlick: {asset: 'swish', offset: .031, mix: .42, pitch: 2380, ring: .072, duration: .108},
-  karambitCatch: {asset: 'latch', offset: .048, mix: .56, pitch: 2640, ring: .22, duration: .118},
+  karambitCatch: {asset: 'latch', offset: .043, mix: .38, pitch: 2640, ring: .22, duration: .118},
   karambitCut: {asset: 'swish', offset: .034, mix: .64, pitch: 1680, ring: .13, duration: .152}
 };
 
+// Pitch and colour of the close-up recording. Keep the synthesized accents
+// at their own tuning, especially the three classic profiles.
+const handlingTone = {
+  knife:     {rate: 1.00, cutoff:  9800, cloth: .93},
+  nepal:     {rate:  .84, cutoff:  6800, cloth: 1.12},
+  malay:     {rate: 1.13, cutoff: 10700, cloth: .80},
+  m9:        {rate:  .88, cutoff:  7400, cloth: 1.08},
+  kunai:     {rate: 1.19, cutoff: 11600, cloth: .76},
+  butterfly: {rate: 1.05, cutoff: 12800, cloth: .88},
+  karambit:  {rate: 1.09, cutoff:  8900, cloth: .92}
+};
 const bladeFeedbackDurations = {bladeGrip: .066, bladeFlesh: .125, bladeWall: .18};
 const gunFoleyDurations = {
   gunCloth: .14,
@@ -490,6 +501,18 @@ export function createDeckAudio() {
   let mp5Finish = 'overdrive';
   let deagleFinish = 'singularity';
   const playing = new Set();
+  const handlingVoices = new Map();
+
+  function stopBladeSounds() {
+    if (!handlingVoices.size) return;
+    const now = context.currentTime;
+    for (const [source, gain] of handlingVoices) {
+      gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(0, now, .004);
+      source.stop(now + .022);
+    }
+    handlingVoices.clear();
+  }
 
   function pickRealStep() {
     if (!samples) return null;
@@ -728,6 +751,23 @@ export function createDeckAudio() {
   }
 
   function sampleFor(kind, weapon = '', head = false) {
+    if (kind === 'bladeCloth') {
+      if (samples.bladeCloth) return samples.bladeCloth;
+      // A short glove rub followed by a quieter sleeve rustle.
+      const alpha = hz => 1 - Math.exp(-2 * Math.PI * hz / context.sampleRate);
+      const a = alpha(260), b = alpha(1480), c = alpha(5100);
+      let seed = 3721, lo = 0, mid = 0, hi = 0;
+      return samples.bladeCloth = makeSample(.125, t => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const noise = seed / 2147483648 - 1;
+        lo += a * (noise - lo);
+        mid += b * (noise - mid);
+        hi += c * (noise - hi);
+        const rub = Math.exp(-(((t - .019) / .016) ** 2));
+        const fold = Math.exp(-(((t - .061) / .028) ** 2));
+        return (mid - lo) * (.55 * rub + .33 * fold) + (hi - mid) * (.21 * rub + .06 * fold);
+      });
+    }
     const key = kind + weapon + (head ? 'Head' : '');
     if (samples[key]) return samples[key];
     if(Object.hasOwn(bayonetSounds,kind)){
@@ -843,10 +883,10 @@ export function createDeckAudio() {
           return Math.max(-.9, Math.min(.9, whip + ringTick + shimmer));
         }
         if (kind === 'karambitRing') {
-          // Hypnotic CS2 continuous finger-ring whir: silky air vortex + delicate crystalline steel hum
+          // A brief shimmer that leaves room between consecutive rotations.
           const swell = Math.sin(Math.PI * u);
-          const air = (midBand * .16 + highBand * .14) * swell * swell;
-          const hum = (.068 * Math.sin(tau * 3320 * t) + .036 * Math.sin(tau * 5180 * t) + .018 * Math.sin(tau * 7360 * t)) * swell;
+          const air = (midBand * .21 + highBand * .082) * swell * swell;
+          const hum = (.039 * Math.sin(tau * (2930 - 165 * u) * t) + .017 * Math.sin(tau * 4720 * t)) * Math.exp(-25 * t);
           return Math.max(-.84, Math.min(.84, air + hum));
         }
         if (kind === 'karambitCut') {
@@ -1152,6 +1192,7 @@ export function createDeckAudio() {
     () => sampleFor('clang'), () => sampleFor('timber'),
     () => sampleFor('equip', 'nepal'), () => sampleFor('equip', 'malay'), () => sampleFor('equip', 'knife'),
     () => sampleFor('light', 'nepal'), () => sampleFor('heavy', 'nepal'),
+    () => sampleFor('bladeCloth'),
     ...Object.keys(bladeMotionSounds).map(kind => () => sampleFor(kind, kind.startsWith('karambit') ? 'karambit' : 'butterfly')),
     ...['karambit', 'butterfly'].flatMap(weapon => [
       ...Object.keys(bladeFeedbackDurations).map(kind => () => sampleFor(kind, weapon)),
@@ -1231,7 +1272,7 @@ export function createDeckAudio() {
     return Math.max(1100, Math.min(18500, hz));
   }
 
-  function play(buffer, level = 1, pan = 0, offset = 0, rate = 1, lowpassHz = 0) {
+  function play(buffer, level = 1, pan = 0, offset = 0, rate = 1, lowpassHz = 0, handling = false) {
     if (!enabled || context?.state !== 'running' || !buffer) return;
     if (level < .025) return;
     if (playing.size >= 40 && level < .35) return;
@@ -1253,9 +1294,19 @@ export function createDeckAudio() {
     if (stereo) { stereo.pan.value = pan; gain.connect(stereo); stereo.connect(master); }
     else gain.connect(master);
     playing.add(source);
+    if (handling) {
+      handlingVoices.set(source, gain.gain);
+      // Enter trimmed recordings smoothly even if the cut is off a zero crossing.
+      if (offset > 0) {
+        const now = context.currentTime;
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(level, now + .002);
+      }
+    }
     source.onended = () => {
       source.disconnect(); filter?.disconnect(); gain.disconnect(); stereo?.disconnect();
       playing.delete(source);
+      handlingVoices.delete(source);
     };
     source.start(0, offset);
   }
@@ -1269,6 +1320,7 @@ export function createDeckAudio() {
       source.disconnect();
     }
     playing.clear();
+    handlingVoices.clear();
   }
 
   function enable(value) {
@@ -1447,7 +1499,7 @@ export function createDeckAudio() {
     }
   }
 
-  function sfx({kind, weapon = '', volume: level = 1, pan = 0, head = false, dist = 0, behind = 0, local = false}) {
+  function sfx({kind, weapon = '', volume: level = 1, pan = 0, head = false, dist = 0, behind = 0, local = false, handling = false}) {
     if (!enabled || !samples) return;
     if (level < .025) return;
     const spread = Math.max(-1, Math.min(1, pan));
@@ -1732,6 +1784,21 @@ export function createDeckAudio() {
       }
     }
     const motion = bladeMotionSounds[kind] || bayonetLayers[kind] || kunaiLayers[kind] || classicLayers[kind];
+    const tone = handling && handlingTone[weapon];
+    if (tone) {
+      const jitter = .976 + Math.random() * .048;
+      const cloth = kind === 'bladeCloth';
+      if (kind.startsWith('classic')) level *= weapon === 'malay' ? 1.22 : weapon === 'knife' ? 1.12 : 1;
+      if (kind.startsWith('kunai')) level *= .88;
+      if (motion) {
+        // The recorded click peaks at 48 ms. Leave a few ms for the fade-in.
+        const offset = motion.asset === 'latch' ? .043 : Math.min(.028, motion.offset);
+        play(samples[motion.asset], level * motion.mix, spread, offset, tone.rate * jitter, tone.cutoff, true);
+      }
+      play(sampleFor(kind, weapon, head), level * (cloth ? tone.cloth : 1), spread, 0,
+        jitter * (cloth ? tone.rate : 1), tone.cutoff, true);
+      return;
+    }
     const varied = motion || bladeFeedbackDurations[kind] || Object.hasOwn(bayonetSounds,kind) || Object.hasOwn(kunaiSounds,kind) || classicCueNames.includes(kind) || kind === 'gunCloth' || kind === 'gunSpinWhoosh';
     const rate = varied ? .965 + Math.random() * .075 : 1;
     if (motion) play(samples[motion.asset], level * motion.mix, spread, motion.offset, rate);
@@ -1767,5 +1834,5 @@ export function createDeckAudio() {
     surface = (mapId === 'pyramid' || mapId === 'breach' || mapId === 'alley' || mapId === 'villa') ? 'stone' : 'deck';
   }
 
-  return {enable, prime, step, cue, reset, sfx, setVolume, setAkFinish, setM4Finish, setAwmFinish, setMp5Finish, setDeagleFinish, setSurface};
+  return {enable, prime, step, cue, reset, sfx, stopBladeSounds, setVolume, setAkFinish, setM4Finish, setAwmFinish, setMp5Finish, setDeagleFinish, setSurface};
 }

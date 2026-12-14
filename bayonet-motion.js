@@ -52,7 +52,7 @@ const clips = {
     kf(0.072, [-0.058, -0.055, -0.045], [0.22, 0.16, -0.28], [-1.42, -0.32, 0.22], {lift: 0.028, open: 0.92, thumb: 0.90, sup: 0.10}),
     kf(0.148, [-0.142, 0.022, -0.135], [0.58, -0.18, -0.04], [-3.52, -0.52, 0.20], {lift: 0.036, open: 0.98, thumb: 0.94, sup: 0.12}, 'm9Flip', 0.94),
     kf(0.232, [-0.078, 0.028, -0.078], [0.76, 0.36, -0.10], [-5.48, -0.24, -0.04], {lift: 0.016, open: 0.62, thumb: 0.56, sup: 0.08}),
-    kf(drawCatchTimes.equip, [0.005, -0.018, 0.010], [0.24, 0.88, 1.24], [-TAU, 0.00, 0.04], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.02, kick: 0.92}),
+    kf(drawCatchTimes.equip, [0.005, -0.018, 0.010], [0.24, 0.88, 1.24], [-TAU, 0.00, 0.04], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.02, kick: 0.92}, 'm9Catch', 0.78),
     kf(0.415, [-0.002, 0.006, -0.004], [0.38, 0.96, 1.42], [-TAU, 0.00, -0.01], {lift: 0.000, open: 0.02, thumb: 0.02, sup: 0.00, kick: -0.22}),
     kf(0.545, [0.001, -0.002, 0.001], [0.34, 0.93, 1.37], [-TAU, 0.00, 0.00], {lift: 0.000, open: 0.00, thumb: 0.00, sup: 0.00, kick: 0.04}),
     kf(0.700, REST_POS, REST_ROT, [-TAU, 0, 0])
@@ -64,7 +64,7 @@ const clips = {
     kf(0.090, [-0.068, -0.028, -0.055], [0.30, 0.14, -0.26], [-1.56, -0.36, 0.26], {lift: 0.044, open: 0.94, thumb: 0.92, sup: 0.12}),
     kf(0.195, [-0.148, 0.026, -0.142], [0.56, -0.20, -0.04], [-3.84, -0.48, 0.34], {lift: 0.048, open: 0.98, thumb: 0.94, sup: 0.14}, 'm9Flip', 0.95),
     kf(0.285, [-0.082, 0.028, -0.082], [0.74, 0.38, -0.10], [-5.66, -0.20, 0.12], {lift: 0.022, open: 0.64, thumb: 0.58, sup: 0.08}),
-    kf(drawCatchTimes.rareEquip, [0.007, -0.024, 0.014], [0.22, 0.86, 1.20], [-TAU, 0.00, 0.05], {lift: 0.000, open: -0.14, thumb: -0.12, sup: 0.02, kick: 1.10}),
+    kf(drawCatchTimes.rareEquip, [0.007, -0.024, 0.014], [0.22, 0.86, 1.20], [-TAU, 0.00, 0.05], {lift: 0.000, open: -0.14, thumb: -0.12, sup: 0.02, kick: 1.10}, 'm9Catch', 0.86),
     kf(0.495, [-0.004, 0.008, -0.005], [0.39, 0.97, 1.43], [-TAU, 0.00, -0.02], {lift: 0.000, open: 0.02, thumb: 0.02, sup: 0.00, kick: -0.26}),
     kf(0.655, [0.001, -0.002, 0.001], [0.34, 0.93, 1.37], [-TAU, 0.00, 0.00], {lift: 0.000, open: 0.00, thumb: 0.00, sup: 0.00, kick: 0.04}),
     kf(0.840, REST_POS, REST_ROT, [-TAU, 0, 0])
@@ -86,7 +86,7 @@ const clips = {
     kf(1.300, [-0.036, 0.028, -0.034], [0.56, 1.14, 0.84], [0.00, -0.06, 2.86], {open: -0.04, thumb: -0.02, sup: 0.016, kick: 0.24}, 'm9Sheen', 0.50),
     kf(1.740, [-0.032, 0.030, -0.032], [0.58, 1.10, 0.92], [0.00, -0.04, 3.04], {open: -0.06, thumb: -0.04, sup: 0.014}),
     kf(2.010, [-0.018, 0.020, -0.022], [0.46, 1.02, 1.16], [-0.08, 0.04, 5.52], {lift: 0.010, open: 0.48, thumb: 0.40, sup: 0.008}, 'm9Flip', 0.58),
-    kf(2.180, [0.005, -0.010, 0.006], [0.28, 0.88, 1.28], [0.00, 0.00, TAU], {open: -0.08, thumb: -0.06, sup: 0.002, kick: 0.44}),
+    kf(2.180, [0.005, -0.010, 0.006], [0.28, 0.88, 1.28], [0.00, 0.00, TAU], {open: -0.08, thumb: -0.06, sup: 0.002, kick: 0.44}, 'm9Catch', 0.48),
     kf(2.310, [-0.001, 0.003, -0.002], [0.37, 0.96, 1.41], [0.00, 0.00, TAU], {open: 0.00, thumb: 0.00, sup: 0.000, kick: -0.10}),
     kf(2.480, REST_POS, REST_ROT, [0, 0, TAU])
   ],
@@ -97,12 +97,12 @@ const clips = {
     kf(0.110, [-0.048, 0.016, -0.048], [0.48, 0.62, 0.42], [0.18, 0.04, 0.08], {lift: 0.018, open: 0.78, thumb: 0.72, sup: 0.014}, 'm9Unsheath', 0.62),
     kf(0.280, [-0.118, 0.036, -0.118], [0.58, 0.14, 0.12], [-2.75, -0.32, 0.20], {lift: 0.048, open: 0.96, thumb: 0.92, sup: 0.026}, 'm9Flip', 0.84),
     kf(0.455, [-0.096, 0.034, -0.096], [0.64, 0.48, 0.32], [-5.28, -0.14, 0.06], {lift: 0.024, open: 0.72, thumb: 0.66, sup: 0.028}),
-    kf(0.575, [-0.030, 0.022, -0.024], [0.32, 0.98, 1.12], [-TAU, 0.00, -0.10], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.024, kick: 0.88}),
+    kf(0.575, [-0.030, 0.022, -0.024], [0.32, 0.98, 1.12], [-TAU, 0.00, -0.10], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.024, kick: 0.88}, 'm9Catch', 0.76),
     // Clean mid-frame bevel & sawback light sweep after the crisp catch
     kf(1.060, [-0.026, 0.034, -0.024], [0.38, 1.18, 1.06], [-TAU, 0.04, -0.14], {open: -0.04, thumb: -0.02, sup: 0.030, kick: -0.16}, 'm9Sheen', 0.56),
     kf(1.580, [-0.034, 0.032, -0.028], [0.54, 1.16, 0.82], [-TAU, -0.04, 0.76], {open: 0.08, thumb: 0.06, sup: 0.022}, 'm9Sheen', 0.44),
     kf(2.040, [-0.024, 0.024, -0.022], [0.46, 1.06, 1.14], [-TAU, 0.02, 0.24], {open: 0.04, thumb: 0.02, sup: 0.014}),
-    kf(2.340, [-0.008, 0.010, -0.008], [0.32, 0.92, 1.32], [-TAU, 0.00, 0.02], {open: -0.04, thumb: -0.03, sup: 0.004, kick: 0.26}),
+    kf(2.340, [-0.008, 0.010, -0.008], [0.32, 0.92, 1.32], [-TAU, 0.00, 0.02], {open: -0.04, thumb: -0.03, sup: 0.004, kick: 0.26}, 'm9Catch', 0.39),
     kf(2.760, REST_POS, REST_ROT, [-TAU, 0, 0])
   ],
 
@@ -111,7 +111,7 @@ const clips = {
     IDLE,
     kf(0.085, [-0.072, 0.028, -0.068], [0.52, 0.28, 0.16], [-1.72, -0.24, 0.14], {lift: 0.024, open: 0.92, thumb: 0.88, sup: 0.012}, 'm9Flip', 0.80),
     kf(0.205, [-0.118, 0.036, -0.112], [0.62, 0.12, 0.14], [-4.38, -0.34, -0.06], {lift: 0.022, open: 0.96, thumb: 0.90, sup: 0.018}),
-    kf(0.325, [0.005, -0.014, 0.009], [0.24, 0.88, 1.24], [-TAU, 0.00, 0.03], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.004, kick: 0.72}),
+    kf(0.325, [0.005, -0.014, 0.009], [0.24, 0.88, 1.24], [-TAU, 0.00, 0.03], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.004, kick: 0.72}, 'm9Catch', 0.63),
     kf(0.415, [-0.002, 0.004, -0.002], [0.38, 0.96, 1.42], [-TAU, 0.00, -0.01], {open: 0.02, thumb: 0.02, kick: -0.16}),
     kf(0.500, REST_POS, REST_ROT, [-TAU, 0, 0])
   ],
@@ -121,7 +121,7 @@ const clips = {
     IDLE,
     kf(0.090, [-0.078, 0.028, -0.072], [0.46, 0.36, 0.26], [1.68, -0.22, 0.36], {lift: 0.022, open: 0.92, thumb: 0.88, sup: 0.014}, 'm9Spin', 0.78),
     kf(0.215, [-0.118, 0.038, -0.110], [0.54, 0.24, 0.22], [4.32, -0.28, 0.28], {lift: 0.020, open: 0.96, thumb: 0.92, sup: 0.018}),
-    kf(0.340, [0.004, -0.012, 0.008], [0.26, 0.88, 1.26], [TAU, 0.00, -0.03], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.004, kick: 0.66}),
+    kf(0.340, [0.004, -0.012, 0.008], [0.26, 0.88, 1.26], [TAU, 0.00, -0.03], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.004, kick: 0.66}, 'm9Catch', 0.61),
     kf(0.430, [-0.001, 0.004, -0.002], [0.38, 0.96, 1.41], [TAU, 0.00, 0.01], {open: 0.02, thumb: 0.02, kick: -0.14}),
     kf(0.520, REST_POS, REST_ROT, [TAU, 0, 0])
   ],
@@ -131,7 +131,7 @@ const clips = {
     IDLE,
     kf(0.092, [-0.068, 0.022, -0.066], [0.52, 0.32, 0.22], [-1.45, -0.24, 0.24], {lift: 0.030, open: 0.90, thumb: 0.86, sup: 0.014}, 'm9Unsheath', 0.68),
     kf(0.230, [-0.120, 0.038, -0.114], [0.60, 0.14, 0.16], [-3.98, -0.32, 0.26], {lift: 0.048, open: 0.98, thumb: 0.94, sup: 0.024}, 'm9Flip', 0.84),
-    kf(0.375, [0.006, -0.018, 0.011], [0.22, 0.86, 1.22], [-TAU, 0.00, 0.04], {lift: 0.000, open: -0.14, thumb: -0.12, sup: 0.006, kick: 0.90}),
+    kf(0.375, [0.006, -0.018, 0.011], [0.22, 0.86, 1.22], [-TAU, 0.00, 0.04], {lift: 0.000, open: -0.14, thumb: -0.12, sup: 0.006, kick: 0.90}, 'm9Catch', 0.73),
     kf(0.475, [-0.002, 0.005, -0.003], [0.38, 0.96, 1.42], [-TAU, 0.00, -0.01], {open: 0.02, thumb: 0.02, kick: -0.20}),
     kf(0.580, REST_POS, REST_ROT, [-TAU, 0, 0])
   ],
@@ -237,7 +237,7 @@ export function createBayonetMotion(play = () => {}, profile) {
 
   let clip = null, clipName = '', time = 0, section = 0, springOmega = 48;
   let visible = false, inspectAlt = false, comboStep = 0, comboWindow = 0;
-  let reverse = false, lastSwing = Infinity, inspectQueued = false;
+  let reverse = false, lastSwing = Infinity;
   let contactAt = 0, contactFrame = false, quickGrip = false, impact = 0, firstFrame = 0;
 
   function begin(name, blendHalfLife = 0.068) {
@@ -268,7 +268,6 @@ export function createBayonetMotion(play = () => {}, profile) {
     clipName = name;
     time = 0;
     section = 0;
-    inspectQueued = false;
     if (nextClip[0]?.cue) play(nextClip[0].cue, nextClip[0].volume);
   }
 
@@ -284,7 +283,7 @@ export function createBayonetMotion(play = () => {}, profile) {
     clip = null;
     clipName = '';
     time = section = contactAt = impact = 0;
-    visible = reverse = contactFrame = quickGrip = inspectQueued = false;
+    visible = reverse = contactFrame = quickGrip = false;
     comboStep = comboWindow = 0;
     lastSwing = Infinity;
     pose.set(idle.subarray(1, CHANNELS + 1));
@@ -303,7 +302,6 @@ export function createBayonetMotion(play = () => {}, profile) {
 
   function equip() {
     const wasVisible = visible;
-    inspectQueued = false;
     contactAt = 0;
     contactFrame = quickGrip = reverse = false;
     impact = 0;
@@ -320,7 +318,6 @@ export function createBayonetMotion(play = () => {}, profile) {
 
   function holster() {
     if (!visible || clipName === 'holster') return;
-    inspectQueued = false;
     impact = 0;
     begin('holster', 0.065);
   }
@@ -329,36 +326,30 @@ export function createBayonetMotion(play = () => {}, profile) {
     if (!visible || clipName === 'holster') return;
     if (profile && contactAt) return;
     if ((clipName === 'light' || clipName === 'backhand' || clipName === 'heavy') && time < 0.16) return;
-    if (clipName.startsWith('fidget') && time < 0.14) return;
+    if (clipName.startsWith('fidget') && time < 0.10) return;
     if (comboWindow <= 0) comboStep = 0;
     const names = ['fidget1', 'fidget2', 'fidget3'];
     const pick = names[comboStep % names.length];
     comboStep = (comboStep + 1) % names.length;
     comboWindow = 1.15;
-    begin(pick, 0.064);
+    begin(pick, clip ? 0.094 : 0.066);
+    return true;
   }
 
   function inspect() {
     if (!visible || clipName === 'holster') return;
     if (profile && contactAt) return;
-    if (clipName === 'equip' || clipName === 'rareEquip') {
-      if (profile || time < 0.22) { inspectQueued = true; return; }
-      fidget();
-      return;
-    }
     if ((clipName === 'light' || clipName === 'backhand' || clipName === 'heavy') && time < 0.16) return;
-    if (clip) {
-      if (time >= 0.14) fidget();
-      return;
-    }
+    if (clipName === 'inspect' || clipName === 'rareInspect') return fidget();
     const rare = inspectAlt || !profile && Math.random() < 0.34;
     inspectAlt = !inspectAlt;
-    begin(rare ? 'rareInspect' : 'inspect', 0.075);
+    // Blend immediately from the live pose, including unfinished draws and fidgets.
+    begin(rare ? 'rareInspect' : 'inspect', clip ? 0.11 : 0.075);
+    return true;
   }
 
   function attack(kind, frameTime = 0) {
     if (!visible) visible = true;
-    inspectQueued = false;
     if (lastSwing > 0.85) reverse = false;
     const catchT = catchTimes[clipName];
     const grip = Boolean(catchT && time < catchT);
@@ -417,10 +408,8 @@ export function createBayonetMotion(play = () => {}, profile) {
           reset();
           return;
         }
-        const startInspect = inspectQueued;
         clip = null;
         clipName = '';
-        inspectQueued = false;
         for (let i = 0; i < CHANNELS; i++) {
           if (ROT_MASK[i]) pose[i] = wrapPi(pose[i]);
         }
@@ -431,7 +420,6 @@ export function createBayonetMotion(play = () => {}, profile) {
           offV[i] = vel[i];
         }
         springOmega = 42;
-        if (startInspect) inspect();
       } else {
         evalClipAt(clip, time, section, rawPose, rawVel);
       }
@@ -496,7 +484,7 @@ export function createBayonetMotion(play = () => {}, profile) {
     holster,
     inspect,
     fidget,
-    flourish() { fidget(); },
+    flourish() { return fidget(); },
     attack,
     contact,
     update
