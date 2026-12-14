@@ -25,14 +25,16 @@ export const KARAMBIT_INSPECT_CONFIG = {
 };
 
 // 30 fps reference. Frames 15-28 play once, then 29-84 repeat. Positions are
-// ring coordinates in the 16:9 viewport, measured from the top left, plus depth.
+// ring coordinates in the 16:9 viewport, measured from the top left.
 // Roll steers the hand in screen space, twist turns it palm-up, yaw tilts the
 // rotation plane. Spin is continuous in the hand's frame, including palm flips.
-function inspectKey(frame, phase, x, y, depth, roll, twist, yaw, spin, open, thumb, cue, tangent) {
-  const height = 2 * depth * Math.tan(24 * deg2rad);
+function inspectKey(frame, phase, x, y, roll, twist, yaw, spin, open, thumb, cue, tangent) {
+  // Stay on the idle plane (hipZ = -.585, 48 degree vertical FOV).
+  // Leave space for the outer arc at the right and bottom edges.
+  const height = 2 * .585 * Math.tan(24 * deg2rad);
   return {
     time: (frame - 15) / 30, refTime: frame / 30, phase,
-    armPos: [(x - .5) * height * 16 / 9 - .098, (.5 - y) * height + .142, .585 - depth],
+    armPos: [(x - .5) * .82 * height * 16 / 9 - .098, (.52 - y) * height + .142, 0],
     armRot: [0, 0, (x - .76) * 1.6],
     wristRot: [twist * deg2rad, yaw * deg2rad, roll * deg2rad],
     fingers: [0, open, open * .96, open * .9, thumb],
@@ -43,44 +45,44 @@ function inspectKey(frame, phase, x, y, depth, roll, twist, yaw, spin, open, thu
 
 export const KARAMBIT_KEYFRAMES = [
   // Open the palm, sweep across it and close briefly before the repeating figure.
-  inspectKey(15, '向左探腕',    .706, .730, .465,  -73,  146,   20,   74, 0.70, 0.72, null, 820),
-  inspectKey(16, '掌心外翻',    .687, .655, .435,  -67,  170,   15,  119, 0.84, 0.88, 'karambitFlick'),
-  inspectKey(17, '挑起',        .700, .578, .415,  -72,  178,   18,  205, 0.98, 1.00),
-  inspectKey(19, '越掌',        .705, .590, .405,  -76,  179,   13,  331, 1.00, 1.00),
-  inspectKey(21, '扣指',        .732, .616, .425, -112,  166,    7,  360, 0.15, 0.30, 'karambitRing', 0),
-  inspectKey(23, '短停',        .741, .646, .425, -114,  166,    8,  360, 0.02, 0.12, null, 0),
-  inspectKey(25, '沉腕',        .722, .734, .445,  -97,  150,    8,  360, 0.08, 0.23, null, 0),
-  inspectKey(27, '送掌',        .654, .636, .480, -106,  154,    4,  369, 0.86, 0.84),
-  inspectKey(29, '上翻',        .681, .580, .480, -113,  160,    3,  513, 1.00, 1.00, 'karambitSpin', 1710),
-  inspectKey(31, '绕向右侧',    .736, .600, .480, -110,  158,    3,  549, 0.82, 0.85),
-  inspectKey(33, '右下回落',    .803, .722, .530,  -95,  163,   11,  680, 0.43, 0.62),
-  inspectKey(36, '收指蓄势',    .840, .772, .540,  -88,  170,    9,  699, 0.22, 0.45, null, 0),
-  inspectKey(38, '向外展开',    .872, .716, .530,  -84,  173,    6,  665, 0.26, 0.58),
-  inspectKey(40, '提腕',        .819, .506, .530,  -78,  165,    6,  599, 0.26, 0.74, 'karambitFlick'),
-  inspectKey(41, '反向起弧',    .759, .558, .510,  -55,  163,   18,  532, 0.30, 0.66),
-  inspectKey(43, '横扫左侧',    .729, .674, .510,  -47,  156,   24,  499, 0.31, 0.54),
-  inspectKey(45, '绕过下缘',    .756, .680, .500,  -48,  155,   24,  398, 0.32, 0.50),
-  inspectKey(46, '向右上挑',    .775, .657, .480,  -60,  157,   11,  363, 0.24, 0.45),
-  inspectKey(47, '立起',        .787, .600, .470,  -69,  149,   16,  245, 0.18, 0.42, 'karambitRing'),
-  inspectKey(49, '悬停',        .812, .585, .460,  -87,  135,    0,  225, 0.27, 0.55, null, 0),
-  inspectKey(51, '翻转手腕',    .828, .660, .470,  -72,   84,  -19,  281, 0.62, 0.77),
-  inspectKey(53, '下摆',        .821, .726, .480,  -53,   28,    9,  310, 0.89, 0.95),
-  inspectKey(55, '掌下带回',    .853, .726, .490,  -44,    3,    7,  309, 1.00, 1.00, 'karambitSpin'),
-  inspectKey(57, '翻至手背',    .843, .611, .465,  -48,  -20,    7,  439, 1.00, 1.00),
-  inspectKey(59, '快转一',      .816, .569, .465,  -45,  -27,    1,  484, 1.00, 1.00),
-  inspectKey(61, '扫过左缘',    .761, .615, .455,  -46,  -25,    0,  621, 1.00, 1.00),
-  inspectKey(63, '掠过掌后',    .753, .627, .465,  -43,  -28,   -1,  747, 1.00, 1.00, 'karambitRing'),
-  inspectKey(65, '快转二',      .762, .615, .465,  -43,  -23,   -5,  807, 1.00, 1.00),
-  inspectKey(68, '向左展开',    .778, .605, .455,  -44,  -25,    1,  917, 1.00, 1.00),
-  inspectKey(70, '掠过掌后',    .763, .611, .455,  -45,  -24,   -3, 1084, 1.00, 1.00, 'karambitRing'),
-  inspectKey(72, '快转三',      .756, .574, .455,  -45,  -24,    1, 1206, 1.00, 1.00),
-  inspectKey(74, '压腕',        .724, .595, .455,  -42,  -22,    1, 1270, 1.00, 1.00),
-  inspectKey(76, '手背平推',    .720, .662, .465,  -28,  -28,    1, 1433, 1.00, 1.00),
-  inspectKey(79, '指间停刀',    .689, .694, .475,  -19,  -18,    2, 1450, 1.00, 1.00, null, 0),
-  inspectKey(81, '回摆',        .708, .633, .475,  -15,  -18,    1, 1454, 1.00, 1.00, null, 0),
-  inspectKey(83, '收腕翻掌',    .718, .620, .500,  -50,   70,    8, 1436, 0.91, 0.98),
-  inspectKey(84, '掌心接转',    .657, .641, .500,  -95,  127,   18, 1478, 0.97, 1.00),
-  inspectKey(85, '上翻',        .681, .580, .480, -113,  160,    3, 1593, 1.00, 1.00, null, 1710)
+  inspectKey(15, '向左探腕',    .706, .680,  -73,  146,   20,   74, 0.70, 0.72, null, 820),
+  inspectKey(16, '掌心外翻',    .687, .655,  -67,  170,   15,  119, 0.84, 0.88, 'karambitFlick'),
+  inspectKey(17, '挑起',        .700, .578,  -72,  178,   18,  205, 0.98, 1.00),
+  inspectKey(19, '越掌',        .705, .590,  -76,  179,   13,  331, 1.00, 1.00),
+  inspectKey(21, '扣指',        .732, .616, -112,  166,    7,  360, 0.15, 0.30, 'karambitRing', 0),
+  inspectKey(23, '短停',        .741, .646, -114,  166,    8,  360, 0.02, 0.12, null, 0),
+  inspectKey(25, '沉腕',        .722, .734,  -97,  150,    8,  360, 0.08, 0.23, null, 0),
+  inspectKey(27, '送掌',        .654, .636, -106,  154,    4,  369, 0.86, 0.84),
+  inspectKey(29, '上翻',        .681, .580, -113,  160,    3,  513, 1.00, 1.00, 'karambitSpin', 1710),
+  inspectKey(31, '绕向右侧',    .736, .600, -110,  158,    3,  549, 0.82, 0.85),
+  inspectKey(33, '右下回落',    .803, .722,  -95,  163,   11,  680, 0.43, 0.62),
+  inspectKey(36, '收指蓄势',    .840, .772,  -88,  170,    9,  699, 0.22, 0.45, null, 0),
+  inspectKey(38, '向外展开',    .872, .716,  -84,  173,    6,  665, 0.26, 0.58),
+  inspectKey(40, '提腕',        .819, .506,  -78,  165,    6,  599, 0.26, 0.74, 'karambitFlick'),
+  inspectKey(41, '反向起弧',    .759, .558,  -55,  163,   18,  532, 0.30, 0.66),
+  inspectKey(43, '横扫左侧',    .729, .674,  -47,  156,   24,  499, 0.31, 0.54),
+  inspectKey(45, '绕过下缘',    .756, .680,  -48,  155,   24,  398, 0.32, 0.50),
+  inspectKey(46, '向右上挑',    .775, .657,  -60,  157,   11,  363, 0.24, 0.45),
+  inspectKey(47, '立起',        .787, .600,  -69,  149,   16,  245, 0.18, 0.42, 'karambitRing'),
+  inspectKey(49, '悬停',        .812, .585,  -87,  135,    0,  225, 0.27, 0.55, null, 0),
+  inspectKey(51, '翻转手腕',    .828, .660,  -72,   84,  -19,  281, 0.62, 0.77),
+  inspectKey(53, '下摆',        .821, .726,  -53,   28,    9,  310, 0.89, 0.95),
+  inspectKey(55, '掌下带回',    .853, .726,  -44,    3,    7,  309, 1.00, 1.00, 'karambitSpin'),
+  inspectKey(57, '翻至手背',    .843, .611,  -48,  -20,    7,  439, 1.00, 1.00),
+  inspectKey(59, '快转一',      .816, .569,  -45,  -27,    1,  484, 1.00, 1.00),
+  inspectKey(61, '扫过左缘',    .761, .615,  -46,  -25,    0,  621, 1.00, 1.00),
+  inspectKey(63, '掠过掌后',    .753, .627,  -43,  -28,   -1,  747, 1.00, 1.00, 'karambitRing'),
+  inspectKey(65, '快转二',      .762, .615,  -43,  -23,   -5,  807, 1.00, 1.00),
+  inspectKey(68, '向左展开',    .778, .605,  -44,  -25,    1,  917, 1.00, 1.00),
+  inspectKey(70, '掠过掌后',    .763, .611,  -45,  -24,   -3, 1084, 1.00, 1.00, 'karambitRing'),
+  inspectKey(72, '快转三',      .756, .574,  -45,  -24,    1, 1206, 1.00, 1.00),
+  inspectKey(74, '压腕',        .724, .595,  -42,  -22,    1, 1270, 1.00, 1.00),
+  inspectKey(76, '手背平推',    .720, .662,  -28,  -28,    1, 1433, 1.00, 1.00),
+  inspectKey(79, '指间停刀',    .689, .694,  -19,  -18,    2, 1450, 1.00, 1.00, null, 0),
+  inspectKey(81, '回摆',        .708, .633,  -15,  -18,    1, 1454, 1.00, 1.00, null, 0),
+  inspectKey(83, '收腕翻掌',    .718, .620,  -50,   70,    8, 1436, 0.91, 0.98),
+  inspectKey(84, '掌心接转',    .657, .641,  -95,  127,   18, 1478, 0.97, 1.00),
+  inspectKey(85, '上翻',        .681, .580, -113,  160,    3, 1593, 1.00, 1.00, null, 1710)
 ];
 
 export const karambitContactTime = { light: .105, heavy: .162 };
@@ -214,7 +216,7 @@ function autoSpinTangent(kfs, idx) {
   return (next.unwrappedSpinAngle - prev.unwrappedSpinAngle) / Math.max(1e-4, next.time - prev.time);
 }
 
-export function createKarambitMotion(emit = () => {}) {
+export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
   // Exported live evaluated pose channels
   const pose = new Float64Array(idle.length); // [x, y, z, rx, ry, rz, unwrappedSpinRad, avgFinger, thumb, camKick]
   const fingers = new Float64Array(5);        // [index, middle, ring, pinky, thumb]
@@ -302,6 +304,8 @@ export function createKarambitMotion(emit = () => {}) {
       slopeA * (b[channel][k] - prevA[channel][k]) + slopeB * (nextB[channel][k] - prevB[channel][k]);
 
     for (let k = 0; k < 3; k++) raw[k] = sample('armPos', k);
+    // Narrow viewports shift the track sideways, never away from the camera.
+    raw[0] -= inspectInset();
 
     // 2. Forearm rotation via C1 Catmull-Rom -> Quaternion
     for (let k = 0; k < 3; k++) _rotScratch[k] = sample('armRot', k);
@@ -351,7 +355,7 @@ export function createKarambitMotion(emit = () => {}) {
     const eu = smoothStep(u);
     const k0 = KARAMBIT_KEYFRAMES[0];
 
-    raw[0] = lerp(0, k0.armPos[0], eu);
+    raw[0] = lerp(0, k0.armPos[0] - inspectInset(), eu);
     raw[1] = lerp(0, k0.armPos[1], eu);
     raw[2] = lerp(0, k0.armPos[2], eu);
 

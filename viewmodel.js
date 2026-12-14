@@ -3,7 +3,7 @@ import {buildGlbGuns} from './gun-models.js?v=18';
 import {createGunMotion} from './gun-motion.js?v=4';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {isMelee} from './arsenal.js?v=37';
-import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=26';
+import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=27';
 import {createButterflyMotion} from './butterfly-motion.js?v=25';
 import {buildBayonet} from './bayonet-model.js?v=8';
 import {createBayonetMotion} from './bayonet-motion.js?v=12';
@@ -316,7 +316,10 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
     const boost=cue==='butterflySpin'?Math.min(.18,spinSpeed*.007):0;
     playMotionSound({kind:cue,weapon:'butterfly',volume:Math.min(.95,base+boost),pan:.13});
   });
-  const karambitMotion=createKarambitMotion((cue,volume)=>playMotionSound({kind:cue,weapon:'karambit',volume,pan:.13}));
+  const karambitMotion=createKarambitMotion(
+    (cue,volume)=>playMotionSound({kind:cue,weapon:'karambit',volume,pan:.13}),
+    ()=>Math.min(.17,Math.max(0,16/9-aspect)*.21)
+  );
   const gunMotion=createGunMotion(playMotionSound);
   const sleeveDirection=new T.Vector3(),wristUp=new T.Vector3(0,1,0);
   const wristSocket=new T.Vector3(.049,-.046,.102);
@@ -702,9 +705,6 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
         [mx,my,mz]=karambitMotion.pose;
         karambitTrail=karambitMotion.inspectTrail;
         karambitFraming=ease(karambitFraming,Number(karambitTrail!==null),dt,18);
-        // The track positions the ring. Pull it in on narrower viewports.
-        mx-=karambitFraming*Math.max(0,16/9-aspect)*.137;
-        mz-=karambitFraming*Math.max(0,1.24-aspect)*.38;
         const part=current.karambit;
         if(part.leftRig)part.leftRig.visible=false;
         // Keep the grip fixed to the ring and bring the cuff to the animated wrist.
