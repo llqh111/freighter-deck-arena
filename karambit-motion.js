@@ -1,5 +1,4 @@
-// First-person karambit flourish. The hand stays threaded through the ring while the wrist, arm,
-// fingers and blade spin follow independent curves. The last pose closes the loop at 0.14 s.
+// First-person karambit motion. The ring stays fixed to the index finger.
 import * as T from './three.module.js';
 
 const tau = 2 * Math.PI;
@@ -12,12 +11,12 @@ const smoothStep = t => t * t * (3 - 2 * t);
 
 // --- Exposed Tunable Config & Debug Controls ---
 export const KARAMBIT_INSPECT_CONFIG = {
-  introDur: 0.17,
+  introDur: 2 / 30,
   outroDur: 0.38,         // Outro natural catch -> Idle
   // Inspect-only timing preserves the combat contact frames.
-  inspectSpeed: 1.24,
+  inspectSpeed: 1,
   loopMode: 'loop',       // 'loop' (continuous complex flourish + fast spin) | 'single' (play 1 cycle then Outro)
-  loopWrapTime: 0.14,
+  loopWrapTime: (29 - 15) / 30,
   slowMo: false,          // 0.2x slow-motion toggle
   slowMoScale: 0.2,
   paused: false,          // Pause playback for frame-by-frame inspection
@@ -25,124 +24,63 @@ export const KARAMBIT_INSPECT_CONFIG = {
   showTrail: true         // Toggle blade trail VFX (set false to audit pure hand+knife motion!)
 };
 
-// AAA Valorant Reaver Karambit Multi-Phase Choreography (0.00s -> 2.44s, wraps seamlessly to 0.14s with exact -3 turns = -1080°):
-// 1. Snappy open-palm whip launch -> 2. Crisp finger-catch beat (with camKick) -> 3. Intimate side-blade sheen showcase ->
-// 4. Low-right windup -> 5. Explosive reverse big left-arc flourish -> 6. Palm-flip detonation into high-speed continuous spin!
+// 30 fps reference. Frames 15-28 play once, then 29-84 repeat. Positions are
+// ring coordinates in the 16:9 viewport, measured from the top left, plus depth.
+// Roll steers the hand in screen space, twist turns it palm-up, yaw tilts the
+// rotation plane. Spin is continuous in the hand's frame, including palm flips.
+function inspectKey(frame, phase, x, y, depth, roll, twist, yaw, spin, open, thumb, cue, tangent) {
+  const height = 2 * depth * Math.tan(24 * deg2rad);
+  return {
+    time: (frame - 15) / 30, refTime: frame / 30, phase,
+    armPos: [(x - .5) * height * 16 / 9 - .098, (.5 - y) * height + .142, .585 - depth],
+    armRot: [0, 0, (x - .76) * 1.6],
+    wristRot: [twist * deg2rad, yaw * deg2rad, roll * deg2rad],
+    fingers: [0, open, open * .96, open * .9, thumb],
+    pivotPos: [0, 0, 0], spinAxis: [0, 0, 1], unwrappedSpinAngle: spin,
+    inTangent: tangent, outTangent: tangent, cue, volume: .68
+  };
+}
+
 export const KARAMBIT_KEYFRAMES = [
-  {
-    time: 0.00, refTime: 1.80, phase: '松指蓄势起转',
-    armPos: [-.014, .012, -.006], armRot: [.05, .10, -.08], wristRot: [.08, -.02, -.06],
-    fingers: [0, .38, .34, .30, .42], pivotPos: [0, 0, 0], leftPose: 0.18, kick: 0.00,
-    unwrappedSpinAngle: -55, spinAxis: [0, 0, 1],
-    inTangent: -680, outTangent: -680
-  },
-  {
-    time: 0.14, refTime: 1.94, phase: '展掌左上翻起',
-    armPos: [.008, .052, -.020], armRot: [.11, .16, -.10], wristRot: [.14, .18, -.12],
-    fingers: [0, .92, .90, .88, .86], pivotPos: [0, 0, 0], leftPose: 0.44, kick: 0.08,
-    unwrappedSpinAngle: -195, spinAxis: [.02, -.03, 1],
-    inTangent: -1380, outTangent: -1380, cue: 'karambitSpin', volume: 0.72
-  },
-  {
-    time: 0.28, refTime: 2.08, phase: '刀背越掌顶转右下',
-    armPos: [.022, .072, -.028], armRot: [.13, .20, -.06], wristRot: [.16, .22, -.08],
-    fingers: [0, .96, .94, .90, .88], pivotPos: [0, 0, 0], leftPose: 0.54, kick: 0.00,
-    unwrappedSpinAngle: -395, spinAxis: [.04, -.04, 1],
-    inTangent: -1120, outTangent: -1120
-  },
-  {
-    time: 0.42, refTime: 2.22, phase: '指环轻接停顿',
-    armPos: [.016, .048, -.022], armRot: [.08, .12, -.16], wristRot: [.06, .08, -.12],
-    fingers: [0, .14, .12, .10, .18], pivotPos: [0, 0, 0], leftPose: 0.50, kick: 0.52,
-    unwrappedSpinAngle: -470, spinAxis: [.03, -.02, 1],
-    inTangent: 0, outTangent: 0
-  },
-  {
-    time: 0.54, refTime: 2.34, phase: '缓过接刀',
-    armPos: [.014, .044, -.016], armRot: [.07, .11, -.18], wristRot: [.05, .06, -.08],
-    fingers: [0, .18, .16, .14, .22], pivotPos: [0, 0, 0], leftPose: 0.52, kick: -0.10,
-    unwrappedSpinAngle: -478, spinAxis: [.04, -.01, 1],
-    inTangent: -180, outTangent: -180
-  },
-  {
-    // Intimate close-up sheen beat (glides +18mm toward camera so studio key-light sweeps across Doppler bevels!)
-    time: 0.72, refTime: 2.52, phase: '展掌朝镜·侧刃流光',
-    armPos: [.018, .058, .012], armRot: [.12, .26, -.22], wristRot: [.14, .32, -.06],
-    fingers: [0, .92, .94, .96, .90], pivotPos: [0, 0, 0], leftPose: 0.62, kick: 0.00,
-    unwrappedSpinAngle: -545, spinAxis: [.06, -.03, 1],
-    inTangent: -680, outTangent: -680, cue: 'karambitFlick', volume: 0.66
-  },
-  {
-    time: 0.90, refTime: 2.70, phase: '翻腕越掌顶',
-    armPos: [.038, .068, -.022], armRot: [.15, .22, -.08], wristRot: [.18, .20, .12],
-    fingers: [0, .94, .92, .90, .86], pivotPos: [0, 0, 0], leftPose: 0.56, kick: 0.00,
-    unwrappedSpinAngle: -700, spinAxis: [.05, .04, 1],
-    inTangent: -820, outTangent: -820
-  },
-  {
-    time: 1.06, refTime: 2.86, phase: '右下回撤蓄势',
-    armPos: [.054, .014, -.008], armRot: [-.06, .16, -.06], wristRot: [-.08, .10, .14],
-    fingers: [0, .54, .50, .46, .58], pivotPos: [0, 0, 0], leftPose: 0.42, kick: -0.14,
-    unwrappedSpinAngle: -775, spinAxis: [.02, -.02, 1],
-    inTangent: 0, outTangent: 0
-  },
-  {
-    time: 1.22, refTime: 3.02, phase: '右上伸展·反转起势',
-    armPos: [.042, .084, -.030], armRot: [.18, .20, -.20], wristRot: [.16, .18, -.08],
-    fingers: [0, .78, .76, .72, .76], pivotPos: [0, 0, 0], leftPose: 0.62, kick: 0.28,
-    unwrappedSpinAngle: -660, spinAxis: [-.04, .05, 1],
-    inTangent: 1120, outTangent: 1120, cue: 'karambitSpin', volume: 0.80
-  },
-  {
-    time: 1.38, refTime: 3.18, phase: '前臂平推·左大弧线',
-    armPos: [.010, .064, -.036], armRot: [.06, .12, .04], wristRot: [.08, .16, .08],
-    fingers: [0, .94, .96, .94, .90], pivotPos: [0, 0, 0], leftPose: 0.66, kick: 0.00,
-    unwrappedSpinAngle: -465, spinAxis: [-.06, .06, 1],
-    inTangent: 1260, outTangent: 1260
-  },
-  {
-    time: 1.54, refTime: 3.34, phase: '经下方回旋上提',
-    armPos: [.008, .048, -.030], armRot: [.06, .16, -.08], wristRot: [.06, .14, -.02],
-    fingers: [0, .82, .80, .78, .76], pivotPos: [0, 0, 0], leftPose: 0.56, kick: 0.00,
-    unwrappedSpinAngle: -285, spinAxis: [-.02, .03, 1],
-    inTangent: 820, outTangent: 820
-  },
-  {
-    time: 1.68, refTime: 3.48, phase: '沉腕翻掌蓄势',
-    armPos: [.022, .022, -.016], armRot: [-.02, .18, -.10], wristRot: [.08, .16, .14],
-    fingers: [0, .62, .60, .56, .66], pivotPos: [0, 0, 0], leftPose: 0.46, kick: -0.12,
-    unwrappedSpinAngle: -220, spinAxis: [.02, -.02, 1],
-    inTangent: 0, outTangent: 0
-  },
-  {
-    time: 1.84, refTime: 3.64, phase: '展掌爆发高速快转·1',
-    armPos: [.024, .062, -.028], armRot: [.14, .22, -.16], wristRot: [.18, .26, -.10],
-    fingers: [0, .98, 1.00, 1.00, .96], pivotPos: [0, 0, 0], leftPose: 0.58, kick: 0.34,
-    unwrappedSpinAngle: -365, spinAxis: [.04, -.04, 1],
-    inTangent: -1440, outTangent: -1440, cue: 'karambitSpin', volume: 0.78
-  },
-  {
-    time: 2.04, refTime: 3.84, phase: '连续快转·微翻腕',
-    armPos: [.028, .068, -.030], armRot: [.15, .26, -.14], wristRot: [.20, .28, -.04],
-    fingers: [0, 1.00, 1.00, 1.00, .98], pivotPos: [0, 0, 0], leftPose: 0.62, kick: 0.00,
-    unwrappedSpinAngle: -670, spinAxis: [.05, -.06, 1],
-    inTangent: -1580, outTangent: -1580, cue: 'karambitRing', volume: 0.66
-  },
-  {
-    time: 2.24, refTime: 4.04, phase: '连续快转·前臂呼吸',
-    armPos: [.020, .060, -.026], armRot: [.13, .22, -.16], wristRot: [.17, .24, -.12],
-    fingers: [0, .98, .98, .98, .94], pivotPos: [0, 0, 0], leftPose: 0.54, kick: 0.00,
-    unwrappedSpinAngle: -985, spinAxis: [.04, -.06, 1],
-    inTangent: -1540, outTangent: -1540, cue: 'karambitRing', volume: 0.60
-  },
-  {
-    // Exact pose, tangent (-1380 deg/s), fingers & leftPose match to t=0.14s (-195 deg) with exact -3 full turns (-1080 deg)!
-    time: 2.44, refTime: 4.24, phase: '无缝衔接循环',
-    armPos: [.008, .052, -.020], armRot: [.11, .16, -.10], wristRot: [.14, .18, -.12],
-    fingers: [0, .92, .90, .88, .86], pivotPos: [0, 0, 0], leftPose: 0.44, kick: 0.08,
-    unwrappedSpinAngle: -1275, spinAxis: [.02, -.03, 1],
-    inTangent: -1380, outTangent: -1380
-  }
+  // Open the palm, sweep across it and close briefly before the repeating figure.
+  inspectKey(15, '向左探腕',    .706, .730, .465,  -73,  146,   20,   74, 0.70, 0.72, null, 820),
+  inspectKey(16, '掌心外翻',    .687, .655, .435,  -67,  170,   15,  119, 0.84, 0.88, 'karambitFlick'),
+  inspectKey(17, '挑起',        .700, .578, .415,  -72,  178,   18,  205, 0.98, 1.00),
+  inspectKey(19, '越掌',        .705, .590, .405,  -76,  179,   13,  331, 1.00, 1.00),
+  inspectKey(21, '扣指',        .732, .616, .425, -112,  166,    7,  360, 0.15, 0.30, 'karambitRing', 0),
+  inspectKey(23, '短停',        .741, .646, .425, -114,  166,    8,  360, 0.02, 0.12, null, 0),
+  inspectKey(25, '沉腕',        .722, .734, .445,  -97,  150,    8,  360, 0.08, 0.23, null, 0),
+  inspectKey(27, '送掌',        .654, .636, .480, -106,  154,    4,  369, 0.86, 0.84),
+  inspectKey(29, '上翻',        .681, .580, .480, -113,  160,    3,  513, 1.00, 1.00, 'karambitSpin', 1710),
+  inspectKey(31, '绕向右侧',    .736, .600, .480, -110,  158,    3,  549, 0.82, 0.85),
+  inspectKey(33, '右下回落',    .803, .722, .530,  -95,  163,   11,  680, 0.43, 0.62),
+  inspectKey(36, '收指蓄势',    .840, .772, .540,  -88,  170,    9,  699, 0.22, 0.45, null, 0),
+  inspectKey(38, '向外展开',    .872, .716, .530,  -84,  173,    6,  665, 0.26, 0.58),
+  inspectKey(40, '提腕',        .819, .506, .530,  -78,  165,    6,  599, 0.26, 0.74, 'karambitFlick'),
+  inspectKey(41, '反向起弧',    .759, .558, .510,  -55,  163,   18,  532, 0.30, 0.66),
+  inspectKey(43, '横扫左侧',    .729, .674, .510,  -47,  156,   24,  499, 0.31, 0.54),
+  inspectKey(45, '绕过下缘',    .756, .680, .500,  -48,  155,   24,  398, 0.32, 0.50),
+  inspectKey(46, '向右上挑',    .775, .657, .480,  -60,  157,   11,  363, 0.24, 0.45),
+  inspectKey(47, '立起',        .787, .600, .470,  -69,  149,   16,  245, 0.18, 0.42, 'karambitRing'),
+  inspectKey(49, '悬停',        .812, .585, .460,  -87,  135,    0,  225, 0.27, 0.55, null, 0),
+  inspectKey(51, '翻转手腕',    .828, .660, .470,  -72,   84,  -19,  281, 0.62, 0.77),
+  inspectKey(53, '下摆',        .821, .726, .480,  -53,   28,    9,  310, 0.89, 0.95),
+  inspectKey(55, '掌下带回',    .853, .726, .490,  -44,    3,    7,  309, 1.00, 1.00, 'karambitSpin'),
+  inspectKey(57, '翻至手背',    .843, .611, .465,  -48,  -20,    7,  439, 1.00, 1.00),
+  inspectKey(59, '快转一',      .816, .569, .465,  -45,  -27,    1,  484, 1.00, 1.00),
+  inspectKey(61, '扫过左缘',    .761, .615, .455,  -46,  -25,    0,  621, 1.00, 1.00),
+  inspectKey(63, '掠过掌后',    .753, .627, .465,  -43,  -28,   -1,  747, 1.00, 1.00, 'karambitRing'),
+  inspectKey(65, '快转二',      .762, .615, .465,  -43,  -23,   -5,  807, 1.00, 1.00),
+  inspectKey(68, '向左展开',    .778, .605, .455,  -44,  -25,    1,  917, 1.00, 1.00),
+  inspectKey(70, '掠过掌后',    .763, .611, .455,  -45,  -24,   -3, 1084, 1.00, 1.00, 'karambitRing'),
+  inspectKey(72, '快转三',      .756, .574, .455,  -45,  -24,    1, 1206, 1.00, 1.00),
+  inspectKey(74, '压腕',        .724, .595, .455,  -42,  -22,    1, 1270, 1.00, 1.00),
+  inspectKey(76, '手背平推',    .720, .662, .465,  -28,  -28,    1, 1433, 1.00, 1.00),
+  inspectKey(79, '指间停刀',    .689, .694, .475,  -19,  -18,    2, 1450, 1.00, 1.00, null, 0),
+  inspectKey(81, '回摆',        .708, .633, .475,  -15,  -18,    1, 1454, 1.00, 1.00, null, 0),
+  inspectKey(83, '收腕翻掌',    .718, .620, .500,  -50,   70,    8, 1436, 0.91, 0.98),
+  inspectKey(84, '掌心接转',    .657, .641, .500,  -95,  127,   18, 1478, 0.97, 1.00),
+  inspectKey(85, '上翻',        .681, .580, .480, -113,  160,    3, 1593, 1.00, 1.00, null, 1710)
 ];
 
 export const karambitContactTime = { light: .105, heavy: .162 };
@@ -315,7 +253,7 @@ export function createKarambitMotion(emit = () => {}) {
 
   // Deterministic inspect timeline trackers
   let introClock = 0;
-  let loopTime = 0;         // 0.00 .. 2.10s inside KARAMBIT_KEYFRAMES
+  let loopTime = 0;         // seconds in KARAMBIT_KEYFRAMES
   let loopCycles = 0;
   let cycleAngleOffsetDeg = 0; // exact integer-turn offset accumulated across loops
   let curSpinVelDegS = 0;
@@ -332,6 +270,7 @@ export function createKarambitMotion(emit = () => {}) {
   let outroTargetSpinRad = 0;
   let outroTime = 0;
 
+  const wrapIndex = KARAMBIT_KEYFRAMES.findIndex(k => k.time === KARAMBIT_INSPECT_CONFIG.loopWrapTime);
   const loopDuration = () => KARAMBIT_KEYFRAMES[KARAMBIT_KEYFRAMES.length - 1].time;
 
   const _rotScratch = [0, 0, 0];
@@ -352,12 +291,12 @@ export function createKarambitMotion(emit = () => {}) {
     const dA = u3 - 2 * u2 + u, dB = u3 - u2;
 
     // Use the same time-based tangent at the loop entry and closing pose.
-    const cycle = maxT - kfs[1].time;
-    const prevA = kfs[i === 1 ? lastIdx - 1 : Math.max(0, i - 1)];
-    const wrapsB = i === 0 || i + 1 === lastIdx;
+    const cycle = maxT - kfs[wrapIndex].time;
+    const prevA = kfs[i === wrapIndex ? lastIdx - 1 : Math.max(0, i - 1)];
+    const wrapsB = i + 1 === wrapIndex || i + 1 === lastIdx;
     const prevB = wrapsB ? kfs[lastIdx - 1] : a;
-    const nextB = kfs[i + 1 === lastIdx ? 2 : i + 2];
-    const slopeA = i === 0 ? 0 : dA * dur / (b.time - prevA.time + (i === 1 ? cycle : 0));
+    const nextB = kfs[wrapsB ? wrapIndex + 1 : i + 2];
+    const slopeA = i === 0 ? 0 : dA * dur / (b.time - prevA.time + (i === wrapIndex ? cycle : 0));
     const slopeB = dB * dur / (nextB.time - prevB.time + (wrapsB ? cycle : 0));
     const sample = (channel, k) => wA * a[channel][k] + wB * b[channel][k] +
       slopeA * (b[channel][k] - prevA[channel][k]) + slopeB * (nextB[channel][k] - prevB[channel][k]);
@@ -370,7 +309,7 @@ export function createKarambitMotion(emit = () => {}) {
 
     // 3. Independent wrist rotation via C1 Catmull-Rom -> Quaternion
     for (let k = 0; k < 3; k++) _rotScratch[k] = sample('wristRot', k);
-    eulerArrToQuat(_rotScratch, rawWristQuat);
+    rawWristQuat.setFromEuler(_eul.set(_rotScratch[0], _rotScratch[1], _rotScratch[2], 'ZYX'));
 
     // 4. Independent fingers[5] via C1 Catmull-Rom
     for (let f = 0; f < 5; f++) rawFingers[f] = clamp01(sample('fingers', f));
@@ -420,7 +359,7 @@ export function createKarambitMotion(emit = () => {}) {
     eulerArrToQuat(k0.armRot, _qB);
     rawHandQuat.copy(_qA).slerp(_qB, eu);
 
-    eulerArrToQuat(k0.wristRot, _qB);
+    _qB.setFromEuler(_eul.set(...k0.wristRot, 'ZYX'));
     rawWristQuat.copy(_qA).slerp(_qB, eu);
 
     for (let f = 0; f < 5; f++) rawFingers[f] = lerp(0, k0.fingers[f], eu);
@@ -653,7 +592,7 @@ export function createKarambitMotion(emit = () => {}) {
     pOffX.fill(0); pOffV.fill(0);
     handRotOffX.fill(0); handRotOffV.fill(0);
     wristRotOffX.fill(0); wristRotOffV.fill(0);
-    evalKeyframesAt(loopTime);
+    lastKfIdx = evalKeyframesAt(loopTime);
     spinAxis.copy(rawSpinAxis);
     compose(0);
   }
@@ -733,6 +672,15 @@ export function createKarambitMotion(emit = () => {}) {
     return state === 'inspectIntro' || state === 'inspectLoop' || state === 'inspectOutro';
   }
 
+  // Some accents are a single reference frame wide. A long render step
+  // can cross a cue without landing in its keyframe interval.
+  function playInspectCues(index) {
+    while (lastKfIdx < index) {
+      const frame = KARAMBIT_KEYFRAMES[++lastKfIdx];
+      if (frame.cue) emit(frame.cue, frame.volume);
+    }
+  }
+
   function update(rawDt) {
     const cfg = KARAMBIT_INSPECT_CONFIG;
     if (cfg.paused && (state === 'inspectIntro' || state === 'inspectLoop')) {
@@ -762,7 +710,7 @@ export function createKarambitMotion(emit = () => {}) {
         const carry = Math.max(0, introClock - Math.max(0.04, cfg.introDur));
         state = 'inspectLoop';
         loopTime = carry;
-        lastKfIdx = evalKeyframesAt(loopTime);
+        playInspectCues(evalKeyframesAt(loopTime));
       }
       if (idt > 1e-6) for (let j = 0; j < pose.length; j++) velocity[j] = (raw[j] - prevRawPose[j]) / idt;
     } else if (state === 'inspectLoop') {
@@ -779,19 +727,15 @@ export function createKarambitMotion(emit = () => {}) {
         // Keep the accumulated full turns when returning to the entry pose.
         const wrapT = T.MathUtils.clamp(cfg.loopWrapTime, 0, maxT - 0.1);
         const endAngle = KARAMBIT_KEYFRAMES[KARAMBIT_KEYFRAMES.length - 1].unwrappedSpinAngle;
-        const wrapKf = KARAMBIT_KEYFRAMES.find(k => Math.abs(k.time - wrapT) < 1e-3) || KARAMBIT_KEYFRAMES[1];
+        const wrapKf = KARAMBIT_KEYFRAMES[wrapIndex];
         // Accumulate exact integer-turn offset so unwrappedSpinAngle never snaps!
         cycleAngleOffsetDeg += (endAngle - wrapKf.unwrappedSpinAngle);
         loopTime = wrapT + (loopTime - maxT);
         loopCycles++;
-        lastKfIdx = -1;
+        lastKfIdx = wrapIndex - 1;
       }
       const kfIdx = evalKeyframesAt(loopTime);
-      if (kfIdx !== lastKfIdx) {
-        lastKfIdx = kfIdx;
-        const frame = KARAMBIT_KEYFRAMES[kfIdx];
-        if (frame.cue) emit(frame.cue, frame.volume);
-      }
+      playInspectCues(kfIdx);
       if (idt > 1e-6) for (let j = 0; j < pose.length; j++) velocity[j] = (raw[j] - prevRawPose[j]) / idt;
     } else if (state === 'inspectOutro') {
       outroTime += idt;
@@ -876,10 +820,12 @@ export function createKarambitMotion(emit = () => {}) {
     get impact() { return rebound; },
     get leftPose() { return leftPose; },
     get inspectTrail() {
-      return isInspecting() ? smoothStep(clamp01((Math.abs(curSpinVelDegS) - 220) / 560)) : null;
+      return isInspecting() ? .38 * smoothStep(clamp01((Math.abs(curSpinVelDegS) - 220) / 560)) : null;
     },
     getDebugState() {
-      const refT = state === 'inspectLoop' ? (1.80 + loopTime) : (state === 'inspectIntro' ? (1.70 + introClock) : 1.70);
+      const refT = state === 'inspectIntro'
+        ? KARAMBIT_KEYFRAMES[0].refTime - KARAMBIT_INSPECT_CONFIG.introDur + introClock
+        : state === 'inspectLoop' ? KARAMBIT_KEYFRAMES[0].refTime + loopTime : 0;
       return {
         state,
         phase: phaseLabel,

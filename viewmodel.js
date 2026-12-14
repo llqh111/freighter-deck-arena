@@ -3,7 +3,7 @@ import {buildGlbGuns} from './gun-models.js?v=18';
 import {createGunMotion} from './gun-motion.js?v=4';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {isMelee} from './arsenal.js?v=37';
-import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=25';
+import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=26';
 import {createButterflyMotion} from './butterfly-motion.js?v=25';
 import {buildBayonet} from './bayonet-model.js?v=8';
 import {createBayonetMotion} from './bayonet-motion.js?v=12';
@@ -322,6 +322,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
   const wristSocket=new T.Vector3(.049,-.046,.102);
   const bayonetAdditive=new T.Quaternion(),bayonetEuler=new T.Euler(0,0,0,'YXZ');
   let bayonetFov=78;
+  const karambitFingerQ=new T.Quaternion();
   const karambitBaseRigQ=new T.Quaternion(),karambitRigEul=new T.Euler(0,0,0,'YXZ');
   const karambitMountBaseQ=new T.Quaternion().setFromEuler(new T.Euler(.08,-.56,.18,'YXZ'));
   const karambitWristAnchor=arsenal.karambit.karambit.wristJoint.clone().applyQuaternion(karambitMountBaseQ);
@@ -701,15 +702,14 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
         [mx,my,mz]=karambitMotion.pose;
         karambitTrail=karambitMotion.inspectTrail;
         karambitFraming=ease(karambitFraming,Number(karambitTrail!==null),dt,18);
-        // Keep intimate hero-weapon presence (matching Butterfly Knife); only pull back on narrow/portrait screens.
-        mx+=karambitFraming*(.016-Math.max(0,1.78-aspect)*.12);
-        my-=karambitFraming*.006;
-        mz-=karambitFraming*(.018+Math.max(0,1.24-aspect)*.38);
+        // The track positions the ring. Pull it in on narrower viewports.
+        mx-=karambitFraming*Math.max(0,16/9-aspect)*.137;
+        mz-=karambitFraming*Math.max(0,1.24-aspect)*.38;
         const part=current.karambit;
         if(part.leftRig)part.leftRig.visible=false;
-        // The hand and ring rotate together around the wrist while the cuff stays on the arm.
+        // Keep the grip fixed to the ring and bring the cuff to the animated wrist.
         part.mount.quaternion.copy(karambitMountBaseQ).multiply(karambitMotion.wristQuat);
-        part.mount.position.copy(part.wristJoint).applyQuaternion(part.mount.quaternion).negate().add(karambitWristAnchor);
+        part.forearm.position.copy(part.wristJoint).applyQuaternion(part.mount.quaternion).sub(karambitWristAnchor);
         current.hand.position.copy(part.mount.position);
         current.hand.quaternion.copy(part.mount.quaternion);
         // Local SpinPivot offset + pure unwrapped-angle Quaternion rotation around spinAxis
@@ -718,15 +718,22 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = []) {
         if(part.debugGizmo)part.debugGizmo.position.copy(karambitMotion.pivotPos);
         part.updateDebugGizmo?.(karambitMotion.spinAxis,KARAMBIT_INSPECT_CONFIG.showGizmos);
         const fArr=karambitMotion.fingers;
+        const wrist=part.mount.quaternion;
+        const palmUp=T.MathUtils.clamp(2*(wrist.x*wrist.x+wrist.y*wrist.y)-.5,0,1);
         for(let i=0;i<part.fingers.length;i++){
           const opening=T.MathUtils.clamp(fArr[i+1],0,1);
           // Natural anatomical cascade fan (middle -> ring -> pinky progressively relaxed & fanned outward)
-          part.fingers[i].rotation.x=opening*(.74-i*.07);
-          part.fingers[i].rotation.z=-opening*(.14+i*.20);
-          part.fingerTips[i].rotation.x=opening*(1.18-i*.12);
+          const finger=part.fingers[i];
+          finger.rotation.set(opening*(.74-i*.07),0,-opening*(.14+i*.20));
+          if(karambitFraming>0){
+            const spread=karambitRigEul.set(opening*(1.42-i*.05),0,opening*(.27+palmUp*.54-i*.23),'ZXY');
+            finger.quaternion.slerp(karambitFingerQ.setFromEuler(spread),karambitFraming);
+          }
+          part.fingerTips[i].rotation.x=opening*(1.18-i*.12+karambitFraming*.28);
         }
         const thumbOpening=T.MathUtils.clamp(fArr[4],0,1);
-        part.thumb.rotation.set(-thumbOpening*.55,thumbOpening*.42,thumbOpening*.48);
+        part.thumb.rotation.set(-thumbOpening*.55,thumbOpening*(.42-karambitFraming),
+          thumbOpening*(.48+karambitFraming*(.34*palmUp-.36)));
         const kick=(karambitMotion.pose[9]||0)-Math.min(1,karambitMotion.impact*24);
         camKickPitch=ease(camKickPitch,kick*.0058,dt,30);
         camKickRoll=ease(camKickRoll,-kick*.0082,dt,30);
