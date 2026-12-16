@@ -19,6 +19,7 @@ try {
 const svgB64 = fs.readFileSync(path.join(root, 'mark.svg')).toString('base64');
 const svgDataUri = `data:image/svg+xml;base64,${svgB64}`;
 const inlineTypes = {
+  ...Object.fromEntries(['draw','catch','light','reverse','heavy','start','spin','return'].map(cue => [`./assets/blackwave/${cue}.wav`, 'audio/wav'])),
   './freighter-sky.webp': 'image/webp',
   './assets/butterfly/mechanical-latch-light.wav': 'audio/wav',
   './assets/butterfly/swish-hard.wav': 'audio/wav',

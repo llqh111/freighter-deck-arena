@@ -2,12 +2,14 @@ import {buildArmory} from './armory-models.js?v=49';
 import {buildGlbGuns} from './gun-models.js?v=18';
 import {createGunMotion} from './gun-motion.js?v=4';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
-import {isMelee} from './arsenal.js?v=37';
+import {isMelee} from './arsenal.js?v=39';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=28';
 import {createButterflyMotion} from './butterfly-motion.js?v=26';
 import {buildBayonet} from './bayonet-model.js?v=8';
 import {createBayonetMotion} from './bayonet-motion.js?v=14';
-import {buildKunai} from './kunai-model.js?v=3';
+import {buildKunai} from './kunai-model.js?v=4';
+import {buildBlackwave} from './blackwave-model.js?v=2';
+import {createWaveMotion} from './blackwave-motion.js?v=2';
 import {kunaiMotionProfile} from './kunai-motion.js?v=3';
 import {buildClassicBlades} from './classic-blades.js?v=2';
 import {classicMotionProfiles} from './classic-blade-motion.js?v=2';
@@ -291,12 +293,13 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     rolling=false;rollBuffer=0;
     stopBladeSounds();
   }
-  const fixedBlades=Object.entries({m9:buildBayonet(parts),kunai:buildKunai(parts),...buildClassicBlades(parts)}).map(([weapon,model])=>{
+  const fixedBlades=Object.entries({m9:buildBayonet(parts),kunai:buildKunai(parts),blackwave:buildBlackwave(parts),...buildClassicBlades(parts)}).map(([weapon,model])=>{
     model.root.visible=false;
     scene.add(model.root);
     const classic=classicMotionProfiles[weapon];
     const profile=weapon==='kunai'?kunaiMotionProfile:classic;
-    const motion=createBayonetMotion((cue,volume)=>bladeCue(weapon,cue,volume),profile);
+    const sound=(cue,volume)=>bladeCue(weapon,cue,volume);
+    const motion=weapon==='blackwave'?createWaveMotion(sound):createBayonetMotion(sound,profile);
     const entry={root:model.root,mag:new T.Group(),hand:new T.Group(),hipX:.22,hipY:-.20,hipZ:-.60,sight:.11,
       model,motion,classic,crouch:0,guard:0};
     arsenal[weapon]=entry;
@@ -380,6 +383,13 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     bladeCue(id,'bladeCloth',chained?.24:.39);
   }
   function flourish(){
+    if(current.motion?.redraw){
+      current.motion.redraw(()=>{
+        interruptHandling();
+        current.model.resetTrail();
+      });
+      return;
+    }
     if(rolling){rollBuffer=.16;return;}
     startRoll();
   }
@@ -430,6 +440,17 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     const depth=narrow*.38+portrait*.32;
     const zoom=Math.max(-.024,Math.min(.043,(78-bayonetFov)*.0011));
     const stride=walk*(.006+sprintBlend*.004);
+    if(model.animate){
+      entry.crouch=ease(entry.crouch,values.crouching?.018:0,dt,12);
+      model.animate(motion.pose,dt,aspect,phase,stride,-swayX*.52,
+        swayY*.45+T.MathUtils.clamp(airOffset+landDip,-.024,.024)-entry.crouch,zoom,-tilt*.56);
+      if(current===entry){
+        camKickPitch=ease(camKickPitch,motion.camKick*.0062,dt,28);
+        camKickRoll=ease(camKickRoll,-motion.camKick*.0082,dt,28);
+        camera.rotation.set(camKickPitch,0,camKickRoll);
+      }
+      return;
+    }
     const scale=classic?.86:1;
     const handScale=classic||model.isKunai?1:.76;
     const offset=motion.position;
@@ -450,6 +471,11 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     if(model.isKunai){
       // Cross the support hand in guard and withdraw it as the palm opens.
       const fan=T.MathUtils.clamp(motion.fingerOpen,0,1);
+      // Move both wrists and sleeves together. Release the framing offset
+      // as the support hand pulls back for a turn or strike.
+      const retract=T.MathUtils.clamp(brace/.53,0,1);
+      const guard=1-retract*retract*(3-2*retract);
+      model.root.position.set(.073*guard*Math.min(1,aspect/1.45),-.037*guard,-.079*guard);
       sleeve.position.set(.346+fan*.21,-.274-fan*.05,-.291-fan*.293-narrow*.1-zoom);
       model.leftArm.position.set(-.351,-.245,-.342-narrow*.1-zoom);
       left.position.set(-.083-brace*.184+Math.sin(phase+.7)*stride*.8-swayX*.42,

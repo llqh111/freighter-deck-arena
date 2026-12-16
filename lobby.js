@@ -1,7 +1,7 @@
 import {matchRules, isSoloMode} from './match-rules.js?v=26';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 
-export const names={ak47:'AK-47',m4a1:'M4A1',awm:'AWM',mp5:'MP5',deagle:'沙漠之鹰',knife:'军刀',nepal:'尼泊尔军刀',malay:'马来剑',butterfly:'蝴蝶刀',karambit:'爪刀',m9:'M9 · 舰卫',kunai:'紫金苦无',he:'手雷'};
+export const names={ak47:'AK-47',m4a1:'M4A1',awm:'AWM',mp5:'MP5',deagle:'沙漠之鹰',knife:'军刀',nepal:'尼泊尔军刀',malay:'马来剑',butterfly:'蝴蝶刀',karambit:'爪刀',m9:'M9 · 舰卫',kunai:'紫金苦无',blackwave:'黑波之刃',he:'手雷'};
 export const teams=['保卫者','潜伏者'];
 export const mapNames={ship:'运输船',pyramid:'新金字塔',alley:'巷战',villa:'雷霆山庄',breach:'中转站'};
 export const modeNames={tdm:'团队竞技',sniper:'狙击对决',duel:'单挑 1v1',knife:'3v3 刀战',pistol:'手枪战',ffa:'个人竞技 FFA',gunGame:'武器进阶',breach:'单点爆破'};
@@ -12,7 +12,7 @@ export const modeCategories=[
   {label:'回合目标',modes:[['breach','单点爆破']]}
 ];
 const profiles={ak47:['突击步枪','30 发','全自动'],m4a1:['突击步枪','30 发','全自动'],awm:['狙击步枪','5 发','双倍率'],mp5:['冲锋枪','35 发','全自动']};
-const meleeProfiles={nepal:['反曲弯刀','重击高伤','甩刀手感'],malay:['波浪短剑','超远直刺','极速轻击'],knife:['制式军刀','经典均衡','轻快切刀'],butterfly:['CS 战术蝶刀','曲刃双柄','F/R 无限转刀'],karambit:['钩形短刃','反握快切','Y / F 翻面循环 · R 反向双转'],m9:['锯背固定刃','交替横斩 · 重击直刺','F / Y / R 双面检视'],kunai:['镂空紫金苦无','交叠持刀 · 掌前旋转','F / Y 连转检视 · R 续转']};
+const meleeProfiles={nepal:['反曲弯刀','重击高伤','甩刀手感'],malay:['波浪短剑','超远直刺','极速轻击'],knife:['制式军刀','经典均衡','轻快切刀'],butterfly:['CS 战术蝶刀','曲刃双柄','F/R 无限转刀'],karambit:['钩形短刃','反握快切','Y / F 翻面循环 · R 反向双转'],m9:['锯背固定刃','交替横斩 · 重击直刺','F / Y / R 双面检视'],kunai:['镂空紫金苦无','交叠持刀 · 掌前旋转','F / Y 连转检视 · R 续转'],blackwave:['银月双刃','交叉旋刃 · 交替斩','F / Y 甩链 · R 续转']};
 const silhouettes={
   ak47:'M3 13h12l5-4h28v2h14v2h24v3H55l-5 3-2 9-6-3 2-8h-5l-4 8-5-2 3-7h-9L5 23H3z',
   m4a1:'M3 12h14v2l6-4h11V6h13v4h23v2h16v3H65l-13 2-1 10-6-1-1-9h-6l-4 8-5-2 2-7H20L6 21H3z',
@@ -21,6 +21,7 @@ const silhouettes={
   deagle:'M20 10h45v5l-7 2H41l-8 10-7-2 5-11H20z',
   knife:'M9 16h22l4-6h3l-1 4 38-6-8 8-28 4-4-2H10z',
   m9:'M7 14h25l2-5h4l1 4h7l2-3 3 3 3-3 3 3 3-3 3 3 4-2h8l13 7-14 5H39l-1 6h-4l-2-7H7z M48 17l2 3h12l3-3z',
+  blackwave:'M5 9l8-3 17 1 6-4 33 6-33 6-6-4-17 1z M39 7l15 2-15 2z M87 23l-8 3-17-1-6 4-33-6 33-6 6 4 17-1z M53 21l-15 2 15 2z',
   kunai:'M3 16l11-4 9 1 8-3 6 2 10-4 20 2 20 6-20 6-20 2-10-4-6 2-8-3-9 1z M35 16a3 3 0 1 0 6 0 3 3 0 0 0-6 0z M47 16l5 2 12-2-12-2z',
   nepal:'M8 18l17-4 4-4 4 2c10-6 23-7 45-2-9 9-20 15-34 14-7-1-12-3-16-2l-4 3-16-2z',
   malay:'M8 15h17l3-6 4 2 7-3 7 4 7-4 7 4 8-3 10 3-10 5-8-2-7 4-7-4-7 4-7-3-4 2-3-5H8z',

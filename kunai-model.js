@@ -123,7 +123,7 @@ function buildKunaiMesh(parent,m){
   }
 }
 
-function glints(carrier){
+export function glints(carrier,guardX=-.026,tipX=-.2,tipZ=.011){
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=128;
   const ctx=canvas.getContext('2d');
@@ -134,12 +134,12 @@ function glints(carrier){
   const map=new T.CanvasTexture(canvas);
   function glow(x,w,h,angle){
     const obj=new T.Sprite(new T.SpriteMaterial({map,rotation:angle,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
-    obj.scale.set(w,h,1);obj.position.set(x,0,.011);
+    obj.scale.set(w,h,1);obj.position.set(x,0,x===tipX?tipZ:.011);
     carrier.add(obj);
     return obj.material;
   }
-  const halo=glow(-.026,.153,.137,0),flash=glow(-.026,.19,.012,0);
-  const tip=glow(-.2,.069,.061,0),ray=glow(-.2,.099,.006,.13);
+  const halo=glow(guardX,.153,.137,0),flash=glow(guardX,.19,.012,0);
+  const tip=glow(tipX,.069,.061,0),ray=glow(tipX,.099,.006,.13);
   let t=0;
   return (dt,strength,color)=>{
     t+=dt;
@@ -154,7 +154,7 @@ function glints(carrier){
 
 // Swept elliptical sections give the hand, glove seams and fingertips continuous contours.
 // Section format is [x, y, z, half-width, half-depth] in the model's local coordinates.
-function sweep(parent,mat,sections,n=12){
+export function sweep(parent,mat,sections,n=12){
   const p=[],uv=[],index=[];
   const centers=sections.map(([x,y,z])=>new T.Vector3(x,y,z));
   const axis=new T.Vector3(0,0,1);
@@ -308,9 +308,9 @@ function buildHands(parts,right,left,sleeve){
 }
 
 // High-craft 5-rail dual-tone luminous energy ribbon (violet aura -> blazing gold-white razor tip!)
-function addKunaiTrail(root,ringPivot,baseLocal,tipLocal,initialRails){
+export function addKunaiTrail(root,ringPivot,baseLocal,tipLocal,initialRails,lifetime=.113){
   const railOffsets=[0,.42,.77,.93,1];
-  const count=88,lifetime=.113,rails=railOffsets.length;
+  const count=88,rails=railOffsets.length;
   const positions=new Float32Array(count*rails*3),colors=new Float32Array(count*rails*4);
   const ages=new Float32Array(count),strengths=new Float32Array(count),indices=[];
   for(let i=0;i<count-1;i++){

@@ -1,6 +1,6 @@
 import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=9';
 import * as T from './three.module.js';
-import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=38';
+import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=39';
 import {karambitContactTime} from './karambit-motion.js?v=25';
 import {butterflyContactTime} from './butterfly-motion.js?v=25';
 import {bayonetContactTime} from './bayonet-timing.js?v=3';
@@ -15,7 +15,7 @@ import {pickBotRoster,createRivalTracker} from './rivals.js';
 const clamp = T.MathUtils.clamp;
 const EYE=1.60,RADIUS=.32,ROUND=600,GOAL=50;
 const BOT_FIRE_ALIGNMENT=.075,BOT_AIM_SETTLE=.075;
-const timedMeleeContacts={butterfly:butterflyContactTime,karambit:karambitContactTime,m9:bayonetContactTime,kunai:kunaiContactTime,...classicBladeContact};
+const timedMeleeContacts={butterfly:butterflyContactTime,karambit:karambitContactTime,m9:bayonetContactTime,kunai:kunaiContactTime,blackwave:kunaiContactTime,...classicBladeContact};
 const bayonetSurfaceCue={wood:'m9Wood',concrete:'m9Stone',metal:'m9Metal'};
 const kunaiSurfaceCue={wood:'kunaiWood',concrete:'kunaiStone',metal:'kunaiMetal'};
 const classicSurfaceCue={wood:'classicWood',concrete:'classicStone',metal:'classicMetal'};
@@ -1151,6 +1151,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     // Buffered attack taps belong to the blade being drawn.
     const oldId=active(p).id,newId=p.inventory[slot].id;
     if(oldId==='karambit'||newId==='karambit'||oldId==='m9'||newId==='m9'||oldId==='kunai'||newId==='kunai'||
+      oldId==='blackwave'||newId==='blackwave'||
       classicBladeContact[oldId]||classicBladeContact[newId])fireTap=altTap=false;
     pendingStrike=null;
     if(p.slot!==slot)lastSlot=p.slot;
@@ -1278,7 +1279,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       const contactTime=timedMeleeContacts[w.id]?.[action];
       if(contactTime){
         pendingStrike={id:w.id,heavy,at:clock+contactTime};
-        if(w.id==='m9'||w.id==='kunai'||classicBladeContact[w.id])view.shoot(action,network?0:dt);
+        if(w.id==='m9'||w.id==='kunai'||w.id==='blackwave'||classicBladeContact[w.id])view.shoot(action,network?0:dt);
         else view.shoot(action);
       }else{
         playerMelee(w.id,heavy);
@@ -2158,6 +2159,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     if(action==='slot'){
       const mSlot=meleeSlotFor(state.mode);
+      if(p.alive&&active(p).id==='blackwave'&&(value===p.slot||value===2)){
+        view.flourish?.();return;
+      }
       if(value===2&&!p.inventory[2]&&mSlot===1&&p.inventory[1]){useSlot(1);return;}
       useSlot(value);return;
     }
@@ -2166,7 +2170,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       if(!p.alive)return;
       if(p.inventory.length<=1){
         if(isMelee(active(p).id)){
-          if(value<0){
+          if(value<0||active(p).id==='blackwave'){
             view.flourish?.();
             if(!timedMeleeContacts[active(p).id])sfx('equip',active(p).id);
           }else if(value>0){
