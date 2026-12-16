@@ -3,18 +3,17 @@ import * as T from './three.module.js';
 // Valorant Prime-inspired Kunai finishes: Pearl/Violet/Gold default + Jade + Crimson.
 const KUNAI_FINISHES={
   prime:{
-    // Pearl-white & royal purple cheeks, 24k gold filigree bevel/guard/ring, luminous violet-gold core & trail
     cheek:0xeae7f2,cheekRough:.22,cheekMetal:.32,
     accent:0x4b247a,accentRough:.28,accentMetal:.58,
-    gold:0xe5b954,goldRough:.20,goldMetal:.94,
-    core:0xc47cff,coreEmissive:0x9e3bff,coreIntensity:1.55,
+    gold:0xffbf40,goldRough:.20,goldMetal:.62,
+    core:0xc47cff,coreEmissive:0x6656ff,coreIntensity:1.55,
     grip:0xf0edf5,gripUnder:0x2d1847,
     trailRails:[
-      [.44,.16,.92,.04],
-      [.66,.26,1.00,.18],
-      [.82,.42,1.00,.34],
-      [1.00,.80,.42,.62],
-      [1.00,.96,.80,.22]
+      [.12,.09,.75,0],
+      [.23,.18,.98,.15],
+      [.23,.18,1,.46],
+      [.68,.64,1,.89],
+      [.52,.48,1,.04]
     ]
   },
   jade:{
@@ -67,162 +66,251 @@ function makeKunaiGrain(){
   return tex;
 }
 
-// Build the iconic Prime Kunai geometry with pommel finger-ring centered at EXACT (0,0,0),
-// ring hole axis along X (so camera-plane pinwheel spins rotate around ringPivot.rotation.x),
-// and the hollow-cutout twin-wing diamond blade extending along -Z to z = -0.268!
-function buildPrimeKunaiMesh(parent,mats){
-  // 1. Ornate Golden Pommel Finger Ring at (0, 0, 0) — ring hole strictly along X axis!
-  const ringOuter=new T.Mesh(new T.TorusGeometry(.0215,.0042,10,28),mats.gold);
-  ringOuter.rotation.y=Math.PI/2;
-  parent.add(ringOuter);
+// Coordinates are authored in the plane of the blade, with the guard aperture at the origin.
+// Each rail runs from tip to heel. Split normals keep the polished facets distinct.
+function buildKunaiMesh(parent,m){
+  function strip(mat,a,b){
+    const pos=[],uv=[];
+    for(let i=1;i<a.length;i++){
+      for(const [x,y,z] of [a[i-1],b[i-1],a[i],a[i],b[i-1],b[i]]){
+        pos.push(x*.001,y*.001,z*.001);
+        uv.push(x*.014,y*.025);
+      }
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    g.computeVertexNormals();
+    mat.side=T.DoubleSide;
+    parent.add(new T.Mesh(g,mat));
+  }
+  for(const face of [-1,1])for(const side of [-1,1]){
+    const line=points=>points.map(([x,y,z])=>[x,y*side,z*face]);
+    const edge=line([[-205,0,0],[-117,23,0],[-42,31,0],[-19,20,0],[-8,16,0]]);
+    const bevel=line([[-205,0,0],[-116,21,2],[-43,29,2],[-19,19,2],[-8,15,2]]);
+    const spine=line([[-205,0,0],[-114,15,4],[-47,24,5],[-24,15,5],[-10,12,5]]);
+    const inset=line([[-205,0,0],[-112,13,4.5],[-48,21,6],[-26,13,6],[-10,11,5]]);
+    const crest=line([[-205,0,0],[-108,0,11],[-55,11,10],[-35,0,10],[-14,0,8]]);
+    strip(m.edge,edge,bevel);
+    strip(m.cheek,bevel,spine);
+    strip(m.accent,spine,inset);
+    strip(m.gold,inset,crest);
+    const lip=line([[-108,0,11],[-55,11,10],[-35,0,10]]);
+    strip(m.edge,line([[-183,0,2.6],[-108,0,11.2],[-55,11,10.2]]),
+      line([[-183,0,2.6],[-108,.8,11.2],[-55,11,10.2]]));
+    const inner=line([[-93,0,6],[-55,7,6],[-42,0,6]]);
+    strip(m.cheek,lip,inner);
+    strip(m.accent,inner,line([[-93,0,0],[-55,7,0],[-42,0,0]]));
+    strip(m.core,line([[-93,0,6],[-55,7,6],[-42,0,6]]),line([[-90,0,5],[-55,5,5],[-44,0,5]]));
+    strip(m.gold,line([[-35,0,10],[-14,0,8]]),line([[-35,0,0],[-14,0,0]]));
+    // Recessed violet enamel at the guard and a split pearl counterweight.
+    const outline=line([[6,16,0],[23,23,0],[55,12,0],[90,16,0],[133,0,0]]);
+    const rim=line([[6,14,5],[24,19,6],[55,9,6],[90,13,4],[133,0,0]]);
+    const ridge=line([[14,0,8],[28,0,12],[64,0,10],[88,0,9],[133,0,0]]);
+    strip(m.gripUnder,outline,rim);
+    strip(m.accent,rim.slice(0,3),ridge.slice(0,3));
+    strip(m.grip,rim.slice(2),ridge.slice(2));
+    strip(m.gold,line([[19,17,7],[40,10,9],[59,4,10]]),line([[21,13,9],[40,8,9.5],[59,4,10]]));
+    strip(m.gripUnder,line([[83,0,9.4],[98,5,6.9],[126,0,1.8]]),line([[83,0,9.4],[98,0,7.5],[126,0,1.8]]));
+    strip(m.gold,line([[93,0,9],[98,2,7.4],[112,0,4.7]]),line([[93,0,9],[98,0,8],[112,0,4.7]]));
+    // Polished gold bezel around the finger, with a narrow lit inner lip.
+    const arc=(r,z)=>line(Array.from({length:17},(_,i)=>[r*Math.cos(i*Math.PI/16),r*Math.sin(i*Math.PI/16),z]));
+    strip(m.accent,arc(22,0),arc(20,7));
+    strip(m.gold,arc(20,7),arc(17,9));
+    strip(m.gold,arc(17,9),arc(14,8));
+    strip(m.core,arc(14,8),arc(13,6));
+    strip(m.gripUnder,arc(13,6),arc(13,0));
+  }
+}
 
-  // Inner glowing energy halo lining the finger ring
-  const ringCore=new T.Mesh(new T.TorusGeometry(.0176,.0016,8,24),mats.core);
-  ringCore.rotation.y=Math.PI/2;
-  parent.add(ringCore);
+function glints(carrier){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  const gradient=ctx.createRadialGradient(64,64,0,64,64,64);
+  for(const [r,alpha] of [[0,1],[.09,.98],[.23,.45],[.5,.12],[1,0]])gradient.addColorStop(r,'rgba(255,255,255,'+alpha+')');
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,0,128,128);
+  const map=new T.CanvasTexture(canvas);
+  function glow(x,w,h,angle){
+    const obj=new T.Sprite(new T.SpriteMaterial({map,rotation:angle,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+    obj.scale.set(w,h,1);obj.position.set(x,0,.011);
+    carrier.add(obj);
+    return obj.material;
+  }
+  const halo=glow(-.026,.153,.137,0),flash=glow(-.026,.19,.012,0);
+  const tip=glow(-.2,.069,.061,0),ray=glow(-.2,.099,.006,.13);
+  let t=0;
+  return (dt,strength,color)=>{
+    t+=dt;
+    const pulse=Math.pow(.5+.5*Math.cos(t*3.3),10);
+    halo.color.copy(color);tip.color.copy(color);
+    halo.opacity=.68+strength*.32;
+    flash.opacity=.46+pulse*.38;
+    tip.opacity=.65+strength*.3;
+    ray.opacity=.28+pulse*.66;
+  };
+}
 
-  // Small regal golden finial crown on the back edge of the ring (+Z)
-  const finial=new T.Mesh(new T.ConeGeometry(.0052,.014,4),mats.gold);
-  finial.rotation.x=Math.PI/2;
-  finial.position.set(0,0,.028);
-  parent.add(finial);
+// Swept elliptical sections give the hand, glove seams and fingertips continuous contours.
+// Section format is [x, y, z, half-width, half-depth] in the model's local coordinates.
+function sweep(parent,mat,sections,n=12){
+  const p=[],uv=[],index=[];
+  const centers=sections.map(([x,y,z])=>new T.Vector3(x,y,z));
+  const axis=new T.Vector3(0,0,1);
+  let previous;
+  for(let i=0;i<sections.length;i++){
+    const [x,y,z,w,h=w]=sections[i];
+    const tangent=centers[Math.min(i+1,sections.length-1)].clone().sub(centers[Math.max(0,i-1)]).normalize();
+    const width=new T.Vector3().crossVectors(axis,tangent);
+    if(width.lengthSq()<.01)width.copy(previous||new T.Vector3(1,0,0));
+    width.normalize();
+    if(previous&&width.dot(previous)<0)width.negate();
+    previous=width;
+    const depth=new T.Vector3().crossVectors(tangent,width).normalize();
+    for(let j=0;j<n;j++){
+      const a=j*Math.PI*2/n;
+      const v=new T.Vector3(x,y,z).addScaledVector(width,w*Math.cos(a)).addScaledVector(depth,h*Math.sin(a));
+      p.push(v.x*.001,v.y*.001,v.z*.001);uv.push(j/n,i*.23);
+      if(!i)continue;
+      const k=(i-1)*n+j,l=(i-1)*n+(j+1)%n;
+      index.push(k,l,k+n,l,l+n,k+n);
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(index);g.computeVertexNormals();
+  parent.add(new T.Mesh(g,mat));
+}
 
-  // 2. Sculpted Slender Handle (z = -0.022 to -0.094)
-  const neck=new T.Mesh(new T.CylinderGeometry(.0095,.0080,.016,12),mats.gold);
-  neck.rotation.x=Math.PI/2;
-  neck.position.set(0,0,-.028);
-  neck.scale.set(.82,1,1.16);
-  parent.add(neck);
+function buildHands(parts,right,left,sleeve){
+  const {bake,paint,twill,steelGrain,box,pad}=parts;
+  const skin=paint(0xa66847,.61,.025),leather=paint(0x582832,.46,.055,twill);
+  const nail=paint(0xc08668,.47,.03);
+  const piping=paint(0x995646,.5,.08),lining=paint(0x30212a,.77,.01,twill);
+  const suede=paint(0x897872,.9,.02,twill),linen=paint(0x9aa5a6,.88,.01,twill);
+  const fold=paint(0x687679,.9,.01,twill),brass=paint(0xc79449,.31,.69,steelGrain);
 
-  // Pearl-white outer grip + violet recessed core panels
-  const gripBase=new T.Mesh(new T.CylinderGeometry(.0105,.0096,.064,12),mats.gripUnder);
-  gripBase.rotation.x=Math.PI/2;
-  gripBase.position.set(0,0,-.062);
-  gripBase.scale.set(.78,1,1.22);
-  parent.add(gripBase);
-
-  // Sculpted white grip scales on top & bottom edges (+Y/-Y) + crisscross gold bands
-  const scaleGeo=new T.BoxGeometry(.0125,.0245,.058);
-  const gripScales=new T.Mesh(scaleGeo,mats.grip);
-  gripScales.position.set(0,0,-.062);
-  parent.add(gripScales);
-
-  for(let i=0;i<5;i++){
-    const z=-.038-i*.0118;
-    const band=new T.Mesh(new T.TorusGeometry(.0115,.0018,6,14),i%2?mats.gold:mats.accent);
-    band.position.set(0,0,z);
-    band.scale.set(.76,1.16,1);
-    band.rotation.y=i%2?.16:-.16;
-    parent.add(band);
+  function finger(group,[a,b,c,d],r){
+    const base=[...a,r*1.15],mid=[...b,r],joint=[...c,r*.86];
+    const lerp=(v,w,k,radius)=>[...v.slice(0,3).map((x,i)=>x+(w[i]-x)*k),radius];
+    sweep(group,leather,[base,lerp(a,b,.45,r*1.16),mid]);
+    sweep(group,lining,[lerp(a,b,.84,r*1.07),lerp(a,b,.96,r*1.08),lerp(b,c,.06,r*1.04)]);
+    sweep(group,skin,[lerp(a,b,.82,r*.92),mid,lerp(b,c,.56,r*.86),lerp(b,c,.86,r*.91),joint,
+      lerp(c,d,.1,r*.83),lerp(c,d,.31,r*.76),lerp(c,d,.69,r*.74),lerp(c,d,.9,r*.55),[...d,0]]);
+    if(group===left){
+      const tip=lerp(c,d,.57,0);
+      const plate=pad(group,nail,tip[0]*.001,tip[1]*.001,(tip[2]+r*.66)*.001,
+        r*.00068,r*.00043,r*.00013);
+      plate.rotation.z=Math.atan2(d[1]-c[1],d[0]-c[0]);
+    }
   }
 
-  // 3. Swept-Back Golden Crossguard Winglets (Prime V-chevron collar at z = -0.094..-0.122)
-  const guardShape=new T.Shape();
-  guardShape.moveTo(0,.012);
-  guardShape.lineTo(.036,.002);
-  guardShape.lineTo(.024,-.014);
-  guardShape.lineTo(.010,-.006);
-  guardShape.lineTo(0,-.016);
-  guardShape.lineTo(-.010,-.006);
-  guardShape.lineTo(-.024,-.014);
-  guardShape.lineTo(-.036,.002);
-  guardShape.closePath();
-  // Rotate so winglets flare along Y (blade plane is YZ, thickness along X!)
-  const guardGeo=new T.ExtrudeGeometry(guardShape,{depth:.011,bevelEnabled:true,bevelThickness:.0022,bevelSize:.0020,bevelSegments:2});
-  guardGeo.translate(0,0,-.0055);
-  guardGeo.rotateY(Math.PI/2);
-  guardGeo.rotateX(Math.PI/2);
-  const guard=new T.Mesh(guardGeo,mats.gold);
-  guard.position.set(0,0,-.102);
-  parent.add(guard);
-
-  // Glowing violet energy gem set in center of crossguard
-  const gem=new T.Mesh(new T.OctahedronGeometry(.0072,0),mats.core);
-  gem.scale.set(1.15,1.0,1.45);
-  gem.position.set(0,0,-.106);
-  parent.add(gem);
-
-  // 4. ICONIC HOLLOW-CUTOUT PRIME KUNAI BLADE (blade plane in YZ, thin edge along X, tip at z = -0.268!)
-  // Outer golden-rimmed razor blade with REAL see-through diamond cutout hole!
-  const outerBlade=new T.Shape();
-  outerBlade.moveTo(0,0);          // blade root (maps to z = -0.104)
-  outerBlade.lineTo(.034,.034);    // wide upper wing shoulder
-  outerBlade.lineTo(.027,.074);    // sculpted Prime notch taper
-  outerBlade.lineTo(0,.164);       // razor needle tip (maps to z = -0.268)
-  outerBlade.lineTo(-.027,.074);
-  outerBlade.lineTo(-.034,.034);
-  outerBlade.closePath();
-
-  const cutout=new T.Path();
-  cutout.moveTo(0,.028);
-  cutout.lineTo(.0115,.048);
-  cutout.lineTo(0,.106);
-  cutout.lineTo(-.0115,.048);
-  cutout.closePath();
-  outerBlade.holes.push(cutout);
-
-  // Gold razor bevel frame (thin, gleaming edge)
-  const goldFrameGeo=new T.ExtrudeGeometry(outerBlade,{
-    depth:.0022,bevelEnabled:true,bevelThickness:.0018,bevelSize:.0022,bevelSegments:2
-  });
-  goldFrameGeo.translate(0,0,-.0011);
-  // Map Shape (X -> blade width along Y, Y -> blade length along -Z, Z -> blade thickness along X)
-  goldFrameGeo.rotateY(Math.PI/2);
-  goldFrameGeo.rotateX(-Math.PI/2);
-  const goldFrame=new T.Mesh(goldFrameGeo,mats.gold);
-  goldFrame.position.set(0,0,-.104);
-  parent.add(goldFrame);
-
-  // Sculpted Pearl-White inner beveled armor cheeks framing the cutout (slightly thicker than gold edge!)
-  const cheekShape=new T.Shape();
-  cheekShape.moveTo(0,.008);
-  cheekShape.lineTo(.025,.036);
-  cheekShape.lineTo(.019,.072);
-  cheekShape.lineTo(0,.138);
-  cheekShape.lineTo(-.019,.072);
-  cheekShape.lineTo(-.025,.036);
-  cheekShape.closePath();
-  const cheekHole=new T.Path();
-  cheekHole.moveTo(0,.026);
-  cheekHole.lineTo(.0125,.048);
-  cheekHole.lineTo(0,.109);
-  cheekHole.lineTo(-.0125,.048);
-  cheekHole.closePath();
-  cheekShape.holes.push(cheekHole);
-
-  const cheekGeo=new T.ExtrudeGeometry(cheekShape,{
-    depth:.0048,bevelEnabled:true,bevelThickness:.0020,bevelSize:.0016,bevelSegments:2
-  });
-  cheekGeo.translate(0,0,-.0024);
-  cheekGeo.rotateY(Math.PI/2);
-  cheekGeo.rotateX(-Math.PI/2);
-  const cheeks=new T.Mesh(cheekGeo,mats.cheek);
-  cheeks.position.set(0,0,-.104);
-  parent.add(cheeks);
-
-  // Royal-Violet accent inlays along the shoulder wings
-  for(const side of [-1,1]){
-    const inlay=new T.Mesh(new T.BoxGeometry(.0096,.0095,.038),mats.accent);
-    inlay.position.set(0,side*.0185,-.145);
-    inlay.rotation.x=side*-.22;
-    parent.add(inlay);
+  // Closed and open meshes have matching topology, so the fingertips can uncurl
+  // continuously while the index stays inside the guard throughout the spin.
+  function rightPose(open){
+    const g=new T.Group();
+    sweep(g,leather,[[115,-57,-27,29,24],[99,-49,-26,33,27],[78,-37,-25,42,28],
+      [55,-31,-23,48,29],[32,-27,-22,45,24],[17,-24,-22,29,16],[12,-23,-23,4,3]]);
+    sweep(g,lining,[[115,-57,-27,33,26],[108,-54,-26,35,28],[99,-49,-26,35,29]]);
+    sweep(g,suede,[[96,-48,-6,18,9],[72,-36,-7,33,13],[49,-30,-7,36,14],[29,-26,-8,27,10],[20,-25,-10,10,5]]);
+    sweep(g,piping,[[99,-30,-6,1],[77,-13,1,1.3],[58,-5,2,1.3],[37,1,-1,1]]);
+    sweep(g,lining,[[100,-48,-3,1],[81,-40,3,1.4],[68,-30,5,1.5],[48,-16,5,1.35],[31,-13,2,1]]);
+    sweep(g,piping,[[97,-46,-2,1],[81,-37,5,1],[66,-27,7,1],[48,-14,7,1],[32,-11,3,1]]);
+    sweep(g,leather,[[107,-53,-27,34,29],[101,-51,-27,35,30],[97,-49,-27,35,29]]);
+    finger(g,[[38,2,-18],[9,2,-18],[0,0,1],[0,-1,19]],11);
+    for(let i=0;i<3;i++){
+      const y=-20-i*20;
+      const path=open?[[31,y,-22],[6+i*3,y-i*2,-24],[-21+i*6,y-i*5,-20],[-45+i*8,y-i*7,-14]]:
+        [[32+i*20,6,-9],[33+i*20,-2,14],[31+i*20,-21,17],[26+i*20,-34,6]];
+      finger(g,path,10.8-i*.6);
+    }
+    finger(g,open?[[80,-30,-18],[94,3,-13],[99,27,-8],[109,50,-1]]:
+      [[62,-40,-6],[37,-32,5],[19,-19,12],[4,-17,14]],14);
+    bake(g);
+    return g;
   }
+  const fist=rightPose(false),palm=rightPose(true);
+  const moving=[];
+  for(const [i,mesh] of [...fist.children].entries()){
+    const g=mesh.geometry,other=palm.children[i].geometry;
+    for(const key of ['position','normal'])g.morphAttributes[key]=[other.attributes[key]];
+    mesh.updateMorphTargets();
+    right.add(mesh);moving.push(mesh);
+  }
+  sweep(left,leather,[[-16,0,0,29,22],[1,0,0,34,24],[38,9,0,43,25],[72,21,-1,44,21],[93,30,-3,31,17],[102,34,-3,4,4]]);
+  sweep(left,lining,[[-14,0,0,32,24],[-7,1,0,34,25],[3,2,0,35,26]]);
+  sweep(left,piping,[[1,1,0,35,26],[4,2,0,35,26]]);
+  sweep(left,skin,[[13,4,24,1,1],[28,8,24,12,3],[37,11,24,11,3],[49,15,23,0,0]]);
+  sweep(left,lining,[[5,-19,16,2],[44,-11,22,3],[74,2,18,3],[93,18,13,1]]);
+  sweep(left,piping,[[7,-17,17,1],[43,-9,23,1],[71,4,19,1],[92,19,14,1]]);
+  sweep(left,piping,[[9,20,18,1.6],[19,28,20,1.6],[42,33,21,1.6],[63,37,18,1],[79,41,12,1]]);
+  sweep(left,lining,[[51,27,19,1],[64,27,21,3],[81,29,18,3],[97,37,10,2]]);
+  for(let i=0;i<9;i++){
+    const x=14+i*6;
+    sweep(left,brass,[[x,x*.31-17,22,.65],[x+3,x*.31-16,22,.65]],6);
+  }
+  finger(left,[[66,44,-6],[106,65,-12],[141,82,-17],[171,92,-21]],10.5);
+  finger(left,[[78,32,1],[124,52,0],[161,69,-3],[196,78,-8]],11.5);
+  finger(left,[[81,15,-6],[118,27,-12],[140,23,-18],[145,8,-25]],10);
+  finger(left,[[69,-1,-8],[100,7,-14],[116,1,-18],[115,-12,-23]],9);
+  finger(left,[[38,-10,0],[72,-22,3],[100,-20,4],[127,-8,3]],14);
+  bake(left);
 
-  // Floating luminous violet-gold energy crystal spear suspended inside the hollow cutout!
-  const crystal=new T.Mesh(new T.OctahedronGeometry(.0052,0),mats.core);
-  crystal.scale.set(.68,1.0,4.8);
-  crystal.position.set(0,0,-.162);
-  parent.add(crystal);
-
-  // Subtle glowing tip vein running from cutout apex to razor needle point
-  const tipEnergy=new T.Mesh(new T.BoxGeometry(.0052,.0026,.042),mats.core);
-  tipEnergy.position.set(0,0,-.232);
-  parent.add(tipEnergy);
+  // The forearms stretch between the animated wrist and a fixed offscreen elbow.
+  function arm(watch){
+    const arm=new T.Group();
+    const band=(mat,y0,y1,r0,r1)=>parts.tube(arm,mat,[0,y0,0],[0,y1,0],r0,r1,20);
+    band(skin,.38,.97,.044,.029);
+    band(lining,.949,1.016,.032,.03);
+    band(leather,.962,1.004,.033,.032);
+    band(piping,.959,.966,.033,.033);
+    band(fold,.34,.38,.062,.058);
+    band(linen,0,.55,.074,.054);
+    band(fold,.46,.5,.06,.057);
+    band(linen,.49,.582,.063,.057);
+    band(fold,.577,.589,.057,.053);
+    if(watch){
+      band(lining,.79,.91,.037,.036);
+      for(let i=0;i<5;i++)band(brass,.8+i*.021,.817+i*.021,.038,.038);
+      box(arm,brass,0,.85,.039,.047,.12,.011);
+      box(arm,lining,0,.85,.046,.04,.11,.006);
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6;
+        pad(arm,brass,.0155*Math.sin(a),.85+.044*Math.cos(a),.05,.001,.003,.0007);
+      }
+      parts.tube(arm,brass,[0,.85,.051],[.009,.822,.051],.0013,.0007,6);
+      parts.tube(arm,brass,[0,.85,.051],[-.008,.836,.051],.0016,.001,6);
+      pad(arm,brass,0,.85,.052,.0018,.004,.001);
+      for(const x of [-.016,.016])for(const y of [.807,.893])pad(arm,brass,x,y,.05,.0015,.005,.0015);
+    }
+    bake(arm);
+    return arm;
+  }
+  sleeve.add(arm(false));
+  const leftArm=arm(true);
+  const wrist=new T.Vector3(.105,-.052,-.035),up=new T.Vector3(0,1,0),dir=new T.Vector3();
+  function reach(group,target){
+    dir.subVectors(target,group.position);
+    group.scale.y=dir.length();
+    group.quaternion.setFromUnitVectors(up,dir.normalize());
+  }
+  const end=new T.Vector3();
+  const palmColor=suede.color.clone();
+  function pose(curl){
+    suede.color.copy(leather.color).lerp(palmColor,curl);
+    for(const mesh of moving)mesh.morphTargetInfluences[0]=curl;
+    reach(sleeve,end.copy(wrist).applyQuaternion(right.quaternion).add(right.position));
+    reach(leftArm,left.position);
+  }
+  return {leftArm,pose};
 }
 
 // High-craft 5-rail dual-tone luminous energy ribbon (violet aura -> blazing gold-white razor tip!)
 function addKunaiTrail(root,ringPivot,baseLocal,tipLocal,initialRails){
-  const count=112,lifetime=.145,rails=5;
+  const railOffsets=[0,.42,.77,.93,1];
+  const count=88,lifetime=.113,rails=railOffsets.length;
   const positions=new Float32Array(count*rails*3),colors=new Float32Array(count*rails*4);
   const ages=new Float32Array(count),strengths=new Float32Array(count),indices=[];
   for(let i=0;i<count-1;i++){
@@ -263,7 +351,7 @@ function addKunaiTrail(root,ringPivot,baseLocal,tipLocal,initialRails){
     strengths.copyWithin(1,0,used-1);
     pBase.copy(baseLocal).applyMatrix4(mat);
     pTip.copy(tipLocal).applyMatrix4(mat);
-    for(let j=0;j<rails;j++)railPos.copy(pBase).lerp(pTip,j/(rails-1)).toArray(positions,j*3);
+    for(let j=0;j<rails;j++)railPos.copy(pBase).lerp(pTip,railOffsets[j]).toArray(positions,j*3);
     ages[0]=age;
     strengths[0]=strength;
   }
@@ -283,7 +371,7 @@ function addKunaiTrail(root,ringPivot,baseLocal,tipLocal,initialRails){
 
     if(used>0){
       const twist=lastSpin.angleTo(ringPivot.quaternion)+lastParentQuat.angleTo(parentQuat);
-      // Sub-step every ~3.4 deg so 720° pinwheel spins draw a glassy smooth circular halo!
+      // Subdivide the arc between frames even at low refresh rates.
       const steps=Math.min(18,Math.max(1,Math.ceil(twist/.06)));
       for(let s=1;s<=steps;s++){
         const f=s/steps;
@@ -306,7 +394,7 @@ function addKunaiTrail(root,ringPivot,baseLocal,tipLocal,initialRails){
 
     let visible=false;
     for(let i=0;i<used;i++){
-      const fade=Math.pow(Math.max(0,1-ages[i]/lifetime),1.45)*strengths[i];
+      const fade=Math.pow(Math.max(0,1-ages[i]/lifetime),1.15)*strengths[i];
       const c=i*rails*4;
       for(let j=0;j<rails;j++){
         const k=c+j*4,s=activeRails[j];
@@ -327,112 +415,34 @@ function addKunaiTrail(root,ringPivot,baseLocal,tipLocal,initialRails){
 }
 
 export function buildKunai(parts){
-  const {box,tube,pad,bake,paint,cloth,clothFold,glove,knuckle,sleeveBand,twill}=parts;
   const root=new T.Group(),right=new T.Group(),left=new T.Group(),sleeve=new T.Group();
-  // TRUE POMMEL-RING PINWHEEL PIVOT:
-  // ringPivot sits right on the index-finger axle at (0, 0.008, 0.042).
-  // The Kunai pommel ring is at (0,0,0) inside ringPivot, so spinning ringPivot.rotation.x
-  // whips the entire 26.8cm blade in a huge luminous circle right around the index finger!
-  const spinPivot=new T.Group(),knifeCarrier=new T.Group();
-  spinPivot.position.set(0,.008,.042);
-  spinPivot.add(knifeCarrier);
+  const spinPivot=new T.Group();
   root.name='kunai';right.name='kunai-grip';left.name='kunai-support';
-  spinPivot.name='kunai-ringPivot';knifeCarrier.name='kunai-carrier';
-  root.add(right,left,sleeve);
-
-  const groove=paint(0x23282e,.86,.06,twill);
-  const wrapDark=paint(0x2a2433,.84,.08,twill);
-
-  // --- Right Gloved Hand sculpted around the Pommel Finger-Ring Axle (0, 0.008, 0.042) ---
-  pad(right,glove,.034,-.026,.048,.032,.030,.060);
-  // Spherical wrist bridge at wristSocket (.049,-.046,.102) seals seam during inspect turns
-  pad(right,groove,.049,-.046,.102,.042,.042,.042);
-  pad(right,knuckle,.054,-.028,.050,.011,.026,.046);
-  // Index Finger: acts as the stationary axle passing straight THROUGH the pommel ring at (0, .008, .042)!
-  tube(right,glove,[.034,-.006,.038],[.010,.007,.042],.0105,.0088,10);
-  pad(right,knuckle,.010,.007,.042,.0090,.0088,.0090);
-  tube(right,glove,[.010,.007,.042],[-.014,.008,.042],.0084,.0072,10);
-  pad(right,knuckle,-.014,.008,.042,.0074,.0074,.0074);
-
-  // 3 articulated lower fingers (middle, ring, pinky) wrapping forward handle; swing cleanly clear during pinwheel spins!
-  const fingers=[];
-  for(let i=0;i<3;i++){
-    const z=.016-i*.022,y=-.018-i*.004;
-    const finger=new T.Group();
-    finger.position.set(.036,y,z);
-    pad(finger,knuckle,-.002,.014,0,.013,.020,.012);
-    tube(finger,glove,[0,.016,0],[-.020,.042,0],.011,.0095,8);
-    tube(finger,glove,[-.020,.041,0],[-.042,.034,0],.0095,.0082,8);
-    pad(finger,glove,-.044,.026,0,.011,.011,.010);
-    bake(finger);right.add(finger);fingers.push(finger);
-  }
-  const thumb=new T.Group();
-  thumb.position.set(.032,-.024,.008);
-  tube(thumb,knuckle,[0,0,.016],[-.016,-.004,-.024],.015,.011,9);
-  pad(thumb,glove,-.022,-.005,-.030,.013,.011,.018);
-  bake(thumb);right.add(thumb);
-  bake(right);
+  spinPivot.name='kunai-ringPivot';
+  const {leftArm,pose}=buildHands(parts,right,left,sleeve);
+  root.add(right,left,sleeve,leftArm);
   right.add(spinPivot);
-
-  // --- Prime Kunai PBR Materials & Sculpted Hollow-Cutout Geometry ---
   const grain=makeKunaiGrain();
   const mats={
+    edge:new T.MeshBasicMaterial({color:0xeaeaff,toneMapped:false}),
     cheek:new T.MeshPhysicalMaterial({color:0xeae7f2,map:grain,roughness:.22,metalness:.32,clearcoat:.92,clearcoatRoughness:.09,iridescence:.22,iridescenceIOR:1.34}),
     accent:new T.MeshPhysicalMaterial({color:0x4b247a,map:grain,roughness:.28,metalness:.58,clearcoat:.70,clearcoatRoughness:.14}),
     gold:new T.MeshPhysicalMaterial({color:0xe5b954,map:parts.steelGrain,roughness:.20,metalness:.94,clearcoat:.85,clearcoatRoughness:.10}),
     core:new T.MeshStandardMaterial({color:0xc47cff,emissive:0x9e3bff,emissiveIntensity:1.55,roughness:.18,metalness:.30}),
-    grip:new T.MeshStandardMaterial({color:0xf0edf5,map:twill,roughness:.76,metalness:.08}),
-    gripUnder:new T.MeshStandardMaterial({color:0x2d1847,map:twill,roughness:.84,metalness:.14})
+    grip:new T.MeshStandardMaterial({color:0xf0edf5,map:parts.twill,roughness:.76,metalness:.08}),
+    gripUnder:new T.MeshStandardMaterial({color:0x2d1847,map:parts.twill,roughness:.84,metalness:.14})
   };
   mats.cheek.envMapIntensity=1.42;
   mats.accent.envMapIntensity=1.28;
-  mats.gold.envMapIntensity=1.72;
+  mats.gold.envMapIntensity=1.28;
   mats.core.envMapIntensity=1.30;
 
-  buildPrimeKunaiMesh(knifeCarrier,mats);
-  bake(knifeCarrier);
-
-  const trail=addKunaiTrail(root,spinPivot,new T.Vector3(0,0,-.108),new T.Vector3(0,0,-.268),KUNAI_FINISHES.prime.trailRails);
-
-  // --- Right Sleeve + Visible Agile Left Shinobi Guard Hand (Signature Valorant Two-Handed Silhouette!) ---
-  const arm=subdivide=>{
-    const group=new T.Group();
-    tube(group,cloth,[0,0,0],[0,1,0],.092,.047,12);
-    for(const t of subdivide)tube(group,clothFold,[0,t-.021,0],[0,t+.022,0],.095-.045*t,.094-.045*t,12);
-    tube(group,sleeveBand,[0,.78,0],[0,.855,0],.060,.056,12);
-    tube(group,wrapDark,[0,.90,0],[0,1.015,0],.053,.049,12);
-    bake(group);
-    return group;
-  };
-  sleeve.add(arm([.28,.64]));
-
-  // Left ninja guard hand: agile open fingers (index & middle extended forward, ring & pinky lightly curled)
-  const supportSleeve=arm([.58]);
-  supportSleeve.position.set(-.052,-.155,.235);
-  supportSleeve.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(.052,.155,-.235).normalize());
-  supportSleeve.scale.y=supportSleeve.position.length();
-  left.add(supportSleeve);
-  pad(left,glove,0,0,-.016,.038,.032,.048);
-  pad(left,knuckle,.004,.012,-.030,.032,.014,.026);
-  // 4 staggered agile shinobi fingers
-  const fingerSpec=[
-    [-.028,.012,-.034,-.034,.022,-.086], // index: extended forward-up
-    [-.009,.014,-.036,-.010,.025,-.094], // middle: extended forward-up
-    [ .010,.011,-.033, .014,.005,-.074], // ring: lightly curled
-    [ .027,.007,-.028, .031,-.004,-.062] // pinky: curled
-  ];
-  for(let i=0;i<4;i++){
-    const [x0,y0,z0,x1,y1,z1]=fingerSpec[i];
-    const r=.0105-i*.0008;
-    tube(left,knuckle,[x0,y0,z0],[(x0+x1)*.5,(y0+y1)*.5+.004,(z0+z1)*.5],r,r*.88,8);
-    tube(left,glove,[(x0+x1)*.5,(y0+y1)*.5+.004,(z0+z1)*.5],[x1,y1,z1],r*.86,r*.72,8);
-    pad(left,glove,x1,y1,z1,r*.75,r*.75,r*.82);
-  }
-  // Thumb angled inward
-  tube(left,knuckle,[.028,-.004,-.022],[.046,.004,-.054],.012,.010,8);
-  pad(left,glove,.048,.004,-.058,.010,.010,.012);
-  bake(left);
-
+  buildKunaiMesh(spinPivot,mats);
+  parts.bake(spinPivot);
+  for(const obj of spinPivot.children)obj.scale.y=.87;
+  const shine=glints(spinPivot);
+  const trail=addKunaiTrail(root,spinPivot,new T.Vector3(-.135,0,0),new T.Vector3(-.208,0,0),KUNAI_FINISHES.prime.trailRails);
+  const white=new T.Color(0xffffff);
   function setFinish(id){
     const p=KUNAI_FINISHES[id]||KUNAI_FINISHES.prime;
     mats.cheek.color.setHex(p.cheek);
@@ -442,8 +452,10 @@ export function buildKunai(parts){
     mats.accent.roughness=p.accentRough;
     mats.accent.metalness=p.accentMetal;
     mats.gold.color.setHex(p.gold);
+    mats.gold.emissive.setHex(p.gold).multiplyScalar(.24);
     mats.gold.roughness=p.goldRough;
     mats.gold.metalness=p.goldMetal;
+    mats.edge.color.setHex(p.core).lerp(white,.76);
     mats.core.color.setHex(p.core);
     mats.core.emissive.setHex(p.coreEmissive);
     mats.core.emissiveIntensity=p.coreIntensity;
@@ -454,11 +466,11 @@ export function buildKunai(parts){
   setFinish('prime');
 
   return {
-    root,right,left,sleeve,thumb,fingers,spinPivot,knifeCarrier,
-    isKunai:true,
-    pivotOffset:new T.Vector3(0,.008,.042),
-    setFinish,
-    ready:Promise.resolve(),
-    ...trail
+    root,right,left,sleeve,leftArm,pose,spinPivot,isKunai:true,setFinish,
+    resetTrail:trail.resetTrail,
+    updateTrail(dt,strength){
+      trail.updateTrail(dt,strength);
+      shine(dt,strength,mats.core.emissive);
+    }
   };
 }

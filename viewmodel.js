@@ -6,9 +6,9 @@ import {isMelee} from './arsenal.js?v=37';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=28';
 import {createButterflyMotion} from './butterfly-motion.js?v=26';
 import {buildBayonet} from './bayonet-model.js?v=8';
-import {createBayonetMotion} from './bayonet-motion.js?v=13';
-import {buildKunai} from './kunai-model.js?v=2';
-import {kunaiMotionProfile} from './kunai-motion.js?v=2';
+import {createBayonetMotion} from './bayonet-motion.js?v=14';
+import {buildKunai} from './kunai-model.js?v=3';
+import {kunaiMotionProfile} from './kunai-motion.js?v=3';
 import {buildClassicBlades} from './classic-blades.js?v=2';
 import {classicMotionProfiles} from './classic-blade-motion.js?v=2';
 import * as T from './three.module.js';
@@ -431,51 +431,57 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     const zoom=Math.max(-.024,Math.min(.043,(78-bayonetFov)*.0011));
     const stride=walk*(.006+sprintBlend*.004);
     const scale=classic?.86:1;
-    const handScale=classic?1:.76;
+    const handScale=classic||model.isKunai?1:.76;
     const offset=motion.position;
     const sec=motion.secondary;
     entry.crouch=ease(entry.crouch,values.crouching?.021:0,dt,12);
     const landing=Math.max(-.027,Math.min(.027,airOffset+landDip));
     right.scale.setScalar(handScale);
+    const wristX=model.isKunai?offset.x*Math.min(1,aspect/1.46,aspect*aspect):
+      (classic?Math.min(.226,aspect*.146):Math.min(.188,aspect*.132))+Math.max(0,1-aspect)*.115+portrait*.045+offset.x*handScale;
     right.position.set(
-      (classic?Math.min(.226,aspect*.146):Math.min(.188,aspect*.132))+Math.max(0,1-aspect)*.115+portrait*.045+offset.x*handScale+Math.sin(phase)*stride-swayX*.57,
-      (classic?-.221:-.172)+offset.y*handScale+Math.cos(phase*2)*(.0018+stride*.55)+swayY*.55+landing-entry.crouch,
+      wristX+Math.sin(phase)*stride-swayX*.57,
+      (model.isKunai?-depth*.21:classic?-.221:-.172)+offset.y*handScale+Math.cos(phase*2)*(.0018+stride*.55)+swayY*.55+landing-entry.crouch,
       (classic?-.629:-.618)+offset.z*handScale-depth-zoom+(motion.impact*.013+sec.reboundZ)*handScale);
     bayonetEuler.set(swayY*1.25-landing*.7,swayX*-.72,-tilt*.65+motion.impact*.033+sec.reboundRoll,'YXZ');
     right.quaternion.copy(bayonetAdditive.setFromEuler(bayonetEuler)).multiply(motion.rotation);
-    spinPivot.position.set(
-      model.pivotOffset?model.pivotOffset.x:0,
-      (model.pivotOffset?model.pivotOffset.y:0)+motion.knifeLift,
-      model.pivotOffset?model.pivotOffset.z:.045
-    );
     spinPivot.quaternion.copy(motion.spin);
-    sleeve.position.set(classic?Math.min(.38,aspect*.27):Math.min(.34,aspect*.24),classic?-.397:-.368,(classic?-.245:-.235)-narrow*.09-zoom);
-    sleeveDirection.copy(wristSocket).multiplyScalar(handScale).applyQuaternion(right.quaternion).add(right.position).sub(sleeve.position);
-    sleeve.scale.set(handScale,sleeveDirection.length(),handScale);
-    sleeve.quaternion.setFromUnitVectors(wristUp,sleeveDirection.normalize());
-    const fOpen=motion.fingerOpen;
-    for(let i=0;i<model.fingers.length;i++){
-      model.fingers[i].rotation.z=fOpen>=0?-fOpen*(.86+i*.07):-fOpen*(.42+i*.09);
-    }
-    const tOpen=motion.thumbOpen;
-    model.thumb.rotation.set(
-      tOpen>=0?-tOpen*.28:0,
-      tOpen>=0?-tOpen*.62:0,
-      tOpen>=0?-tOpen*.34:0
-    );
-    if(tOpen<0)model.thumb.rotation.x=tOpen*.65;
-    left.visible=!!(classic||model.isKunai);
-    if(left.visible){
-      const brace=motion.support;
-      entry.guard=ease(entry.guard,model.isKunai?1:motion.activeGuard,dt,10);
-      left.scale.setScalar(handScale);
-      if(model.isKunai){
-        // Visible Valorant two-handed shinobi left guard hand in lower-left!
-        left.position.set(-Math.min(.255,aspect*.170)+Math.sin(phase+.7)*stride*.7+brace*.24,
-          -.224-Math.cos(phase*2)*stride*.55+landing*.64+brace*.18-entry.crouch,
-          -.540-brace*.26-depth-zoom);
-        left.rotation.set(.26+brace*.95,-.56-brace*.65,.18+tilt*.45,'YXZ');
-      }else{
+    const brace=motion.support;
+    if(model.isKunai){
+      // Cross the support hand in guard and withdraw it as the palm opens.
+      const fan=T.MathUtils.clamp(motion.fingerOpen,0,1);
+      sleeve.position.set(.346+fan*.21,-.274-fan*.05,-.291-fan*.293-narrow*.1-zoom);
+      model.leftArm.position.set(-.351,-.245,-.342-narrow*.1-zoom);
+      left.position.set(-.083-brace*.184+Math.sin(phase+.7)*stride*.8-swayX*.42,
+        -.182-depth*.21-brace*.177+Math.cos(phase*2)*(.0018+stride*.46)+landing-entry.crouch+swayY*.43,
+        -.514-brace*.06-depth-zoom);
+      left.rotation.set(.01+brace*.4,.05-brace*.78,tilt*-.42-brace*.33,'YXZ');
+      model.pose(fan);
+    }else{
+      spinPivot.position.set(
+        model.pivotOffset?model.pivotOffset.x:0,
+        (model.pivotOffset?model.pivotOffset.y:0)+motion.knifeLift,
+        model.pivotOffset?model.pivotOffset.z:.045
+      );
+      sleeve.position.set(classic?Math.min(.38,aspect*.27):Math.min(.34,aspect*.24),classic?-.397:-.368,(classic?-.245:-.235)-narrow*.09-zoom);
+      sleeveDirection.copy(wristSocket).multiplyScalar(handScale).applyQuaternion(right.quaternion).add(right.position).sub(sleeve.position);
+      sleeve.scale.set(handScale,sleeveDirection.length(),handScale);
+      sleeve.quaternion.setFromUnitVectors(wristUp,sleeveDirection.normalize());
+      const fOpen=motion.fingerOpen;
+      for(let i=0;i<model.fingers.length;i++){
+        model.fingers[i].rotation.z=fOpen>=0?-fOpen*(.86+i*.07):-fOpen*(.42+i*.09);
+      }
+      const tOpen=motion.thumbOpen;
+      model.thumb.rotation.set(
+        tOpen>=0?-tOpen*.28:0,
+        tOpen>=0?-tOpen*.62:0,
+        tOpen>=0?-tOpen*.34:0
+      );
+      if(tOpen<0)model.thumb.rotation.x=tOpen*.65;
+      left.visible=!!classic;
+      if(classic){
+        entry.guard=ease(entry.guard,motion.activeGuard,dt,10);
+        left.scale.setScalar(handScale);
         // Tuck left tactical guard hand cleanly below HP HUD in Idle; raise smoothly to balance draw/inspect/fidget/heavy!
         left.position.set(-Math.min(.272,aspect*.178)+entry.guard*.038+Math.sin(phase+.7)*stride*.7-brace*.54,
           -.328+entry.guard*.102-Math.cos(phase*2)*stride*.55+landing*.64-brace*.45-entry.crouch,

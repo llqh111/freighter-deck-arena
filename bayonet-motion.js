@@ -237,10 +237,12 @@ export function createBayonetMotion(play = () => {}, profile) {
 
   let clip = null, clipName = '', time = 0, section = 0, springOmega = 48;
   let visible = false, inspectAlt = false, comboStep = 0, comboWindow = 0;
+  let extraTurn = false;
   let reverse = false, lastSwing = Infinity;
   let contactAt = 0, contactFrame = false, quickGrip = false, impact = 0, firstFrame = 0;
 
   function begin(name, blendHalfLife = 0.068) {
+    extraTurn = false;
     contactAt = 0;
     firstFrame = 0;
     quickGrip = false;
@@ -325,6 +327,12 @@ export function createBayonetMotion(play = () => {}, profile) {
   function fidget() {
     if (!visible || clipName === 'holster') return;
     if (profile && contactAt) return;
+    // Queue just one more revolution, preserving the current direction and grip.
+    const loop = profile?.fidgetLoop;
+    if (loop && clipName.startsWith('fidget') && time < loop.start + loop.period) {
+      extraTurn = true;
+      return;
+    }
     if ((clipName === 'light' || clipName === 'backhand' || clipName === 'heavy') && time < 0.16) return;
     if (clipName.startsWith('fidget') && time < 0.10) return;
     if (comboWindow <= 0) comboStep = 0;
@@ -392,6 +400,12 @@ export function createBayonetMotion(play = () => {}, profile) {
       const clipStep=Math.max(0,dt-firstFrame);
       firstFrame=0;
       if (!contactFrame) time = contactAt ? Math.min(time + clipStep, contactAt - 1e-6) : time + clipStep;
+      if (extraTurn && time >= profile.fidgetLoop.start + profile.fidgetLoop.period) {
+        time -= profile.fidgetLoop.period;
+        extraTurn = false;
+        section = clip.findIndex(frame => frame[0] === profile.fidgetLoop.start);
+        play(clip[section + 2].cue, clip[section + 2].volume);
+      }
       contactFrame = false;
       if (quickGrip && time >= quickGripTime) {
         quickGrip = false;

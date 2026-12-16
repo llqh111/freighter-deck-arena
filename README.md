@@ -49,7 +49,7 @@
 ## 核心特性
 
 * **诚实的弹道与听觉反馈**：`gunplay.js` 实时计算静止精度、移动惩罚、蹲姿/开镜收益、连发扩散（bloom）与后坐恢复；配备空间衰减与左右声像的枪声/脚步声、曳光弹、抛壳、弹孔血迹、受击方位指示与连杀徽章。
-* **7 把独立手感近战 & 涂装检视**：涵盖制式军刀、尼泊尔军刀、马来剑、**蝴蝶刀**（3 款涂装，`F`/`R` 无限转刀）、**爪刀 Karambit**（GLB 模型 + 四元数骨骼动作，4 款涂装，`Y`/`F` 翻面循环 & `R` 反向双转）、**M9 · 舰卫**（GLB 模型 + Fade / Doppler 着色器涂装 + 双面检视）与 **紫金苦无**（3 款涂装，双手忍姿 + `F` 竖刃检视 / `R` 无限穿指转）。
+* **7 把独立手感近战 & 涂装检视**：涵盖制式军刀、尼泊尔军刀、马来剑、**蝴蝶刀**（3 款涂装，`F`/`R` 无限转刀）、**爪刀 Karambit**（GLB 模型 + 四元数骨骼动作，4 款涂装，`Y`/`F` 翻面循环 & `R` 反向双转）、**M9 · 舰卫**（GLB 模型 + Fade / Doppler 着色器涂装 + 双面检视）与 **紫金苦无**（3 款涂装，交叠持刀 + `F` / `Y` 掌前连转检视，`R` 连按续转）。
 * **枪械 GLB 模型与涂装音效系统**：全系枪械配备独立涂装与风格化音效包（如 RGX 11z Pro、盖亚的复仇、夜曲、2024 全球冠军赛、离子武器、掠夺印象、弃王遗恨、异星霸主、奇点等）。
 * **准星工坊（Crosshair Studio）** 支持 0.5 像素步进、细十字和空心十字预设。可以组合内线、外线、圆环、中心点与描边，实时预览并自动保存在本机。支持导入无畏契约主准星的常用静态参数，半像素和圆环配置使用工坊专用 `DF1:` 代码分享。
 * **生涯与再战** 在本机记录战绩、军衔、勋章和每日挑战。支持宿敌、复仇和原班再战。
@@ -154,7 +154,7 @@ node tools/render-three-views.mjs    # 生成新金字塔三视图 SVG
 | **蝴蝶刀** | 冷钢 / 紫黑·潮汐 / 伽玛多普勒·翡翠 · 无限转刀 | 50.7（2 刀） | **101.5（1 刀死）** | 0.38s / 0.82s | 2.10 / 2.14 | 0.20s |
 | **爪刀 (Karambit)** | 原厂 / 渐变之色 / 深海流蓝 / 霓虹粉紫 · 翻面 & 反向双转 | 50.5（2 刀） | **101.8（1 刀死）** | 0.39s / 0.86s | 2.08 / 2.12 | 0.16s |
 | **M9 · 舰卫** | 原厂 Fade / 蓝·深海 / 绿·翡翠 / 红·绯晶 · 双面检视 | 51.0（2 刀） | **103.7（1 刀死）** | 0.39s / 0.86s | 2.08 / 2.16 | 0.20s |
-| **紫金苦无 (Kunai)** | 紫金·尊享 / 青莲·翡翠 / 绯红·赤晶 · 尾环风车转 | 50.5（2 刀） | **104.4（1 刀死）** | 0.35s / 0.80s | 2.04 / 2.12 | 0.12s |
+| **紫金苦无 (Kunai)** | 紫金·尊享 / 青莲·翡翠 / 绯红·赤晶 · 掌前穿指转 | 50.5（2 刀） | **104.4（1 刀死）** | 0.35s / 0.80s | 2.04 / 2.12 | 0.12s |
 
 > 所有近战武器均具备 **背刺 ×1.8** 与 **爆头 ×1.3** 倍率。
 
@@ -187,7 +187,7 @@ freighter-deck-arena/
 ├── butterfly-motion.js                     # 蝴蝶刀三段动作曲线与无限连转逻辑
 ├── karambit-*.js                           # 爪刀 GLB 加载、涂装着色器与四元数动作曲线
 ├── bayonet-*.js / m9-finish.js             # M9 刺刀 GLB 加载、Doppler 涂装、动作与音效
-├── kunai-*.js                              # 紫金苦无建模、涂装、尾环旋转动作与音效
+├── kunai-*.js                              # 紫金苦无建模、涂装、穿指旋转动作与音效
 ├── deck-audio.js / deck-effects.js         # 空间音频引擎、弹孔/血迹/枪口焰/曳光弹/抛壳粒子
 ├── server.mjs                              # 静态文件服务器与 WebSocket 升级入口
 ├── duel-server.mjs / client.js / room.js   # 1v1 好友房服务端权威模拟与客户端同步
@@ -205,5 +205,6 @@ freighter-deck-arena/
 * **蝴蝶刀音效采样**：[Wyzowl SFX Kit](https://github.com/wyzowl/sfx-kit)（CC0 1.0，见 [assets/butterfly/NOTICE.txt](./assets/butterfly/NOTICE.txt)）
 * **枪械与机械开关音效**：The Free Firearm Sound Library & Equipment Clicks II，来自 OpenGameArt（CC0 1.0，见 [assets/guns/sfx/NOTICE.txt](./assets/guns/sfx/NOTICE.txt)）
 * **脚步声音效**：Metal Footsteps on Concrete & Fantozzi's Footsteps，来自 OpenGameArt（CC0 1.0，见 [assets/footsteps/NOTICE.txt](./assets/footsteps/NOTICE.txt)）
+* **苦无动作音效**：从用户提供的游戏录屏中截取并调整电平，见 [assets/kunai](./assets/kunai)
 * **爪刀模型**：[LOW POLY KARAMBİT BIÇAĞI](https://sketchfab.com/3d-models/low-poly-karambit-bicagi-9f48d6ee01584347ad54df3526170bd9) by OldTÜRK34（CC-BY 4.0，见 [assets/karambit/NOTICE.txt](./assets/karambit/NOTICE.txt)）
 * **玩法与美术参考**：经典团队竞技与爆破地图设计、CS / CF / VALORANT 战斗反馈；参考原作 [transport-ship](https://claude-opus-5-5-cf-transport-ship.pages.dev/)

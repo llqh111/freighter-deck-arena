@@ -5,6 +5,15 @@ import {classicCueNames,classicLayers,classicSound} from './classic-blade-audio.
 import {AK_PRISM_FINISH, M4_CHAMPIONS_FINISH, M4_GHOST_FINISH} from './rifle-finishes.js';
 import {makeRifleFinishCue, rifleFinishFoley} from './rifle-finish-audio.js';
 
+// Short, separately interruptible cues cut from the supplied gameplay capture.
+const kunaiAssets = {
+  kunaiUnsheath: new URL('./assets/kunai/draw.wav', import.meta.url).href,
+  kunaiSpin: new URL('./assets/kunai/spin.wav', import.meta.url).href,
+  kunaiWhip: new URL('./assets/kunai/whip.wav', import.meta.url).href,
+  kunaiCatch: new URL('./assets/kunai/catch.wav', import.meta.url).href,
+  kunaiLightAir: new URL('./assets/kunai/light.wav', import.meta.url).href,
+  kunaiHeavyAir: new URL('./assets/kunai/heavy.wav', import.meta.url).href
+};
 const butterflyAssets = {
   latch: new URL('./assets/butterfly/mechanical-latch-light.wav', import.meta.url).href,
   swish: new URL('./assets/butterfly/swish-hard.wav', import.meta.url).href
@@ -1238,7 +1247,7 @@ export function createDeckAudio() {
         master.connect(context.destination);
       }
       samples = {};
-      for (const [asset, url] of Object.entries({...butterflyAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...nocturnumAudioAssets, ...ionAwmAudioAssets, ...footstepAssets})) {
+      for (const [asset, url] of Object.entries({...butterflyAssets, ...kunaiAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...nocturnumAudioAssets, ...ionAwmAudioAssets, ...footstepAssets})) {
         fetch(url)
           .then(response => response.ok ? response.arrayBuffer() : null)
           .then(data => data && context.decodeAudioData(data))
@@ -1782,6 +1791,11 @@ export function createDeckAudio() {
         }
         return;
       }
+    }
+    if (Object.hasOwn(kunaiAssets, kind) && samples[kind]) {
+      const offset = kind === 'kunaiCatch' ? .074 : handling ? .018 : .045;
+      play(samples[kind], level, spread, offset, .985 + Math.random() * .03, 0, handling);
+      return;
     }
     const motion = bladeMotionSounds[kind] || bayonetLayers[kind] || kunaiLayers[kind] || classicLayers[kind];
     const tone = handling && handlingTone[weapon];
