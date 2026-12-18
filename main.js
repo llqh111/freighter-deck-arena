@@ -1,10 +1,10 @@
-import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=62';
+import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=63';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=8';
 import {createMatch} from './match.js?v=80';
-import {createViewModel} from './viewmodel.js?v=101';
+import {createViewModel} from './viewmodel.js?v=103';
 import {isMelee,melees} from './arsenal.js?v=39';
-import {createDeckAudio} from './deck-audio.js?v=70';
+import {createDeckAudio} from './deck-audio.js?v=71';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';
 import {createDuelClient} from './duel-client.js?v=59';
 import {createDuelRoom,invited} from './duel-room.js?v=27';
@@ -1541,6 +1541,7 @@ function render(time){
     const drift=Math.sin(t*.07)*.6;
     const mc=globalThis.__ARENA_CAM_OVERRIDE__||world.menuCamera||{pos:[19,11.3,28.8],lookAt:[-1.9,2.0,-6.3]};
     fly.position.set(mc.pos[0]+(globalThis.__ARENA_CAM_OVERRIDE__?0:drift),mc.pos[1],mc.pos[2]);fly.lookAt(...mc.lookAt);
+    if(prefs.melee==='m9')view.warmM9(renderer);
     renderer.clear();renderer.render(scene,fly);
   }else{
     if(mode==='playing'){

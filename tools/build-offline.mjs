@@ -28,6 +28,7 @@ const inlineTypes = {
   './assets/karambit/karambit_skin3.glb': 'model/gltf-binary',
   './assets/karambit/karambit_skin4.glb': 'model/gltf-binary',
   './assets/bayonet/m9_bayonet_fade.glb': 'model/gltf-binary',
+  ...Object.fromEntries(['draw','flip','spin','catch','grip','seat','sheen','light','heavy'].map(cue => [`./assets/bayonet/${cue}.wav`, 'audio/wav'])),
   ...Object.fromEntries(['draw','spin','whip','catch','light','heavy'].map(cue => [`./assets/kunai/${cue}.wav`, 'audio/wav'])),
   './assets/guns/ak47.glb': 'model/gltf-binary',
   './assets/guns/m4a1.glb': 'model/gltf-binary',

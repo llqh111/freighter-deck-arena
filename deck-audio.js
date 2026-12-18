@@ -16,6 +16,19 @@ const waveAssets = {
   waveSpin: new URL('./assets/blackwave/spin.wav', import.meta.url).href,
   waveReturn: new URL('./assets/blackwave/return.wav', import.meta.url).href
 };
+// M9 foley combines the local latch, swish and grip recordings with
+// steel resonances and glove noise. Keep synthesis as a loading fallback.
+const bayonetAssets = {
+  m9Unsheath: new URL('./assets/bayonet/draw.wav', import.meta.url).href,
+  m9Flip: new URL('./assets/bayonet/flip.wav', import.meta.url).href,
+  m9Spin: new URL('./assets/bayonet/spin.wav', import.meta.url).href,
+  m9Catch: new URL('./assets/bayonet/catch.wav', import.meta.url).href,
+  m9Cloth: new URL('./assets/bayonet/grip.wav', import.meta.url).href,
+  m9Seat: new URL('./assets/bayonet/seat.wav', import.meta.url).href,
+  m9Sheen: new URL('./assets/bayonet/sheen.wav', import.meta.url).href,
+  m9LightAir: new URL('./assets/bayonet/light.wav', import.meta.url).href,
+  m9HeavyAir: new URL('./assets/bayonet/heavy.wav', import.meta.url).href
+};
 const kunaiAssets = {
   kunaiUnsheath: new URL('./assets/kunai/draw.wav', import.meta.url).href,
   kunaiSpin: new URL('./assets/kunai/spin.wav', import.meta.url).href,
@@ -1257,7 +1270,7 @@ export function createDeckAudio() {
         master.connect(context.destination);
       }
       samples = {};
-      for (const [asset, url] of Object.entries({...butterflyAssets, ...kunaiAssets, ...waveAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...nocturnumAudioAssets, ...ionAwmAudioAssets, ...footstepAssets})) {
+      for (const [asset, url] of Object.entries({...butterflyAssets, ...bayonetAssets, ...kunaiAssets, ...waveAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...nocturnumAudioAssets, ...ionAwmAudioAssets, ...footstepAssets})) {
         fetch(url)
           .then(response => response.ok ? response.arrayBuffer() : null)
           .then(data => data && context.decodeAudioData(data))
@@ -1807,6 +1820,10 @@ export function createDeckAudio() {
       const clip = samples[kind];
       if (clip) play(clip, level, spread, offset, .99 + Math.random() * .02, 0, handling);
       else play(samples[kind === 'waveCatch' ? 'latch' : 'swish'], level * .66, spread, .028, 1, 0, handling);
+      return;
+    }
+    if (Object.hasOwn(bayonetAssets, kind) && samples[kind]) {
+      play(samples[kind], level * (handling ? .81 : .74), spread, 0, .98 + Math.random() * .04, 0, handling);
       return;
     }
     if (Object.hasOwn(kunaiAssets, kind) && samples[kind]) {

@@ -21,6 +21,7 @@ publicFiles.add('assets/karambit/karambit_skin3.glb');
 publicFiles.add('assets/karambit/karambit_skin4.glb');
 for(const cue of ['draw','catch','light','reverse','heavy','start','spin','return'])publicFiles.add('assets/blackwave/'+cue+'.wav');
 publicFiles.add('assets/bayonet/m9_bayonet_fade.glb');
+for(const cue of ['draw','flip','spin','catch','grip','seat','sheen','light','heavy'])publicFiles.add('assets/bayonet/'+cue+'.wav');
 for(const cue of ['draw','spin','whip','catch','light','heavy'])publicFiles.add('assets/kunai/'+cue+'.wav');
 for(const file of await readdir(new URL('./assets/guns/',import.meta.url))){
   if(file.endsWith('.glb'))publicFiles.add('assets/guns/'+file);

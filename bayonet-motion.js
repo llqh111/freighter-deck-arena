@@ -1,7 +1,7 @@
 // Physically grounded CS-style M9 Bayonet motion & C1 critically-damped spring-inertialized state machine.
 // Channels (14):
 //  0..2 : wristX, wristY, wristZ
-//  3..5 : wristPitch, wristYaw, wristRoll (neutral rest = [0.69, 0.65, -0.22])
+//  3..5 : wristPitch, wristYaw, wristRoll (neutral rest = [0.35, 0.94, 1.38])
 //  6..8 : spinX, spinY, spinZ (independent M9 rotation around palm spinPivot)
 //  9    : knifeLift (parabolic aerial toss offset along spinPivot Y)
 // 10    : fingerOpen (0 = gripped, <0 = catch/impact squeeze, 1 = splayed clear of spinning blade)
@@ -19,8 +19,6 @@ const ROT_MASK = new Uint8Array([0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0]);
 const REST_POS = [0, 0, 0];
 // CS2 natural dorsal-fist M9 hold (back of glove facing camera, blade pointing up-left, cutting edge up-right, sawback down-left)
 const REST_ROT = [0.35, 0.94, 1.38];
-const STOWED_POS = [0.028, -0.235, 0.065];
-const STOWED_ROT = [-0.24, 0.35, 0.28];
 const HIDDEN_POS = [0.035, -0.25, 0.08];
 const HIDDEN_ROT = [-0.26, 0.32, 0.24];
 
@@ -42,99 +40,96 @@ function kf(t, w, r, s, h = {}, cue = '', volume = 0.78) {
 export {kf as fixedBladeKeyframe};
 
 const IDLE = kf(0, REST_POS, REST_ROT, [0, 0, 0]);
-const drawCatchTimes = {equip: 0.305, rareEquip: 0.365};
-const quickGripTime = 0.028;
+const drawCatchTimes = {equip: .342};
+const quickGripTime = .028;
+const m9Loop = {start: .192, period: .328, cue: 'm9Flip', volume: .76};
 
+// Y is normal to the broad face. Keep the grip over the open palm during
+// a turn, then close the fingers before the wrist absorbs the catch.
+function palm(t, angle, cue = '', volume = .84) {
+  return kf(t, [-.098,.228,-.274], [.05,1.28,1.20], [0,angle,0],
+    {lift:.056,open:1,thumb:.97,sup:1}, cue, volume);
+}
+
+function settle(t, spin, weight = 1) {
+  return [
+    kf(t, [.006,-.023,.012], [.255,.87,1.28], spin, {open:-.14,kick:.94*weight}, 'm9Catch', .93*weight),
+    kf(t+.078, [-.006,.009,-.007], [.403,.99,1.42], spin, {open:.015,kick:-.23*weight}),
+    kf(t+.214, REST_POS, REST_ROT, spin)
+  ];
+}
+
+function palmRoll(direction) {
+  const {start,period} = m9Loop;
+  const angle = direction * TAU;
+  return [
+    IDLE,
+    kf(.074, [.018,-.021,.012], [.22,1.03,1.46], [0,-direction*.21,0], {open:.17}),
+    kf(.135, [-.03,.132,-.162], [.16,1.34,1.52], [0,.12*angle,0], {lift:.028,open:.84,sup:.6}, 'm9Flip'),
+    palm(start, .29*angle),
+    palm(start+.25*period, .54*angle),
+    palm(start+.50*period, .79*angle, 'm9Spin'),
+    palm(start+.75*period, 1.04*angle),
+    palm(start+period, 1.29*angle),
+    kf(.64, [-.064,.239,-.279], [.07,1.29,1.22], [0,1.66*angle,0], {lift:.042,open:.98,sup:.94}, 'm9Flip', .73),
+    kf(.724, [-.048,.136,-.091], [.48,1.25,1.49], [0,1.91*angle,0], {lift:.019,open:.59,sup:.48}),
+    ...settle(.803, [0,2*angle,0], .91)
+  ];
+}
+
+// Bring the blade broadside and close, then roll it along the handle.
+// The two holds have different pitches so the edge and sawback catch light in turn.
+function showcase(turn, delay = 0) {
+  const face = twist => [0,turn,twist];
+  const frames = [
+    kf(.378, [-.055,.073,.157], [.186,1.48,1.49], face(.035), {open:-.04,thumb:.18}, 'm9Sheen', .64),
+    kf(.705, [-.067,.083,.172], [.246,1.53,1.61], face(.105), {open:-.06,thumb:.23}),
+    kf(.962, [-.056,.068,.151], [.141,1.46,1.43], face(-.115), {thumb:.33}),
+    kf(1.046, [-.048,.066,.124], [.204,1.38,1.21], face(.32), {lift:.005,open:.27,thumb:.52}, 'm9Spin', .74),
+    kf(1.156, [-.016,.092,.082], [.476,1.25,1.11], face(2.43), {lift:.011,open:.48,thumb:.62}),
+    kf(1.248, [.004,.057,.082], [.689,1.31,1.21], face(3.19), {open:-.09,kick:.28}, 'm9Seat', .76),
+    kf(1.44, [.062,.066,.105], [.81,1.45,1.32], face(3.3), {thumb:.15}, 'm9Sheen', .48),
+    kf(1.872, [.058,.082,.119], [.696,1.52,1.52], face(3.08), {thumb:.21}),
+    kf(2.012, [-.035,.108,.075], [.81,1.38,1.48], face(3.37), {open:.18,thumb:.44}, 'm9Flip', .72),
+    kf(2.113, [-.048,.074,-.023], [.675,1.16,1.32], face(5.56), {lift:.014,open:.53,thumb:.59}),
+    ...settle(2.214, face(TAU), .78)
+  ];
+  for (const frame of frames) frame[0] += delay;
+  return frames;
+}
+
+const forward = palmRoll(-1);
 const clips = {
-  // Signature CS M9 Draw (0.70s): snappy unsheath -> centered 360° forward palm-roll (100% inside 16:9!) -> punchy catch!
+  // One repeatable cadence: pull, accelerate over the palm, snap shut.
+  // The air sample peaks 50 ms after its cue, at the fastest part of the arc.
   equip: [
-    kf(0.000, [0.008, -0.235, 0.060], [-0.28, 0.20, -0.72], [0.35, 0.00, 0.08], {lift: 0.000, open: 0.36, thumb: 0.34, sup: 0.04}, 'm9Unsheath', 0.80),
-    kf(0.072, [-0.058, -0.055, -0.045], [0.22, 0.16, -0.28], [-1.42, -0.32, 0.22], {lift: 0.028, open: 0.92, thumb: 0.90, sup: 0.10}),
-    kf(0.148, [-0.142, 0.022, -0.135], [0.58, -0.18, -0.04], [-3.52, -0.52, 0.20], {lift: 0.036, open: 0.98, thumb: 0.94, sup: 0.12}, 'm9Flip', 0.94),
-    kf(0.232, [-0.078, 0.028, -0.078], [0.76, 0.36, -0.10], [-5.48, -0.24, -0.04], {lift: 0.016, open: 0.62, thumb: 0.56, sup: 0.08}),
-    kf(drawCatchTimes.equip, [0.005, -0.018, 0.010], [0.24, 0.88, 1.24], [-TAU, 0.00, 0.04], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.02, kick: 0.92}, 'm9Catch', 0.78),
-    kf(0.415, [-0.002, 0.006, -0.004], [0.38, 0.96, 1.42], [-TAU, 0.00, -0.01], {lift: 0.000, open: 0.02, thumb: 0.02, sup: 0.00, kick: -0.22}),
-    kf(0.545, [0.001, -0.002, 0.001], [0.34, 0.93, 1.37], [-TAU, 0.00, 0.00], {lift: 0.000, open: 0.00, thumb: 0.00, sup: 0.00, kick: 0.04}),
-    kf(0.700, REST_POS, REST_ROT, [-TAU, 0, 0])
+    kf(0, [.124,-.274,.012], [-.18,1.13,1.08], [0,1.46,0], {open:.28}, 'm9Unsheath', .88),
+    kf(.057, [.061,.038,-.085], [.12,1.31,1.41], [0,.28,0], {lift:.018,open:.68,sup:.48}),
+    kf(.118, [-.036,.178,-.226], [.18,1.33,1.27], [0,-1.08,0], {lift:.048,open:.96,sup:.93}, 'm9Flip', .98),
+    palm(.182,-2.98),
+    palm(.245,-4.91),
+    kf(.292, [-.067,.125,-.086], [.53,1.23,1.41], [0,-5.97,0], {lift:.015,open:.46,sup:.41,kick:-.16}),
+    ...settle(drawCatchTimes.equip, [0,-TAU,0], 1.08)
   ],
-
-  // Rare CS M9 Pop-Flip Draw (0.84s): higher parabolic toss + longitudinal flash into heavy palm catch!
-  rareEquip: [
-    kf(0.000, [0.006, -0.230, 0.055], [-0.24, 0.22, -0.68], [0.25, 0.00, 0.00], {lift: 0.000, open: 0.38, thumb: 0.35, sup: 0.04}, 'm9Unsheath', 0.84),
-    kf(0.090, [-0.068, -0.028, -0.055], [0.30, 0.14, -0.26], [-1.56, -0.36, 0.26], {lift: 0.044, open: 0.94, thumb: 0.92, sup: 0.12}),
-    kf(0.195, [-0.148, 0.026, -0.142], [0.56, -0.20, -0.04], [-3.84, -0.48, 0.34], {lift: 0.048, open: 0.98, thumb: 0.94, sup: 0.14}, 'm9Flip', 0.95),
-    kf(0.285, [-0.082, 0.028, -0.082], [0.74, 0.38, -0.10], [-5.66, -0.20, 0.12], {lift: 0.022, open: 0.64, thumb: 0.58, sup: 0.08}),
-    kf(drawCatchTimes.rareEquip, [0.007, -0.024, 0.014], [0.22, 0.86, 1.20], [-TAU, 0.00, 0.05], {lift: 0.000, open: -0.14, thumb: -0.12, sup: 0.02, kick: 1.10}, 'm9Catch', 0.86),
-    kf(0.495, [-0.004, 0.008, -0.005], [0.39, 0.97, 1.43], [-TAU, 0.00, -0.02], {lift: 0.000, open: 0.02, thumb: 0.02, sup: 0.00, kick: -0.26}),
-    kf(0.655, [0.001, -0.002, 0.001], [0.34, 0.93, 1.37], [-TAU, 0.00, 0.00], {lift: 0.000, open: 0.00, thumb: 0.00, sup: 0.00, kick: 0.04}),
-    kf(0.840, REST_POS, REST_ROT, [-TAU, 0, 0])
-  ],
-
   holster: [
     IDLE,
-    kf(0.140, HIDDEN_POS, HIDDEN_ROT, [0.22, 0, 0], {open: 0.15, thumb: 0.15, sup: 0.05})
+    kf(.14, HIDDEN_POS, HIDDEN_ROT, [.22,0,0], {open:.15,thumb:.15,sup:.05})
   ],
-
-  // Standard CS M9 Inspect (2.48s): clean mid-frame bevel showcase -> sawback & hollow-grind sheen sweep ->
-  // crisp 180° flip showcasing guard ring & grooved handle -> snappy roll lock back to ready!
   inspect: [
     IDLE,
-    kf(0.180, [-0.032, 0.018, -0.022], [0.42, 1.12, 1.06], [0.02, 0.04, -0.10], {open: 0.08, thumb: 0.05, sup: 0.012}, 'm9Cloth', 0.28),
-    kf(0.420, [-0.024, 0.032, -0.024], [0.38, 1.18, 1.08], [0.00, 0.06, -0.14], {open: -0.06, thumb: -0.04, sup: 0.028}, 'm9Sheen', 0.56),
-    kf(0.760, [-0.020, 0.034, -0.026], [0.34, 1.22, 0.96], [0.00, 0.04, -0.22], {open: -0.08, thumb: -0.05, sup: 0.030}),
-    kf(1.060, [-0.030, 0.030, -0.032], [0.44, 1.26, 0.52], [-0.14, -0.08, 1.45], {lift: 0.012, open: 0.42, thumb: 0.36, sup: 0.024}, 'm9Spin', 0.52),
-    kf(1.300, [-0.036, 0.028, -0.034], [0.56, 1.14, 0.84], [0.00, -0.06, 2.86], {open: -0.04, thumb: -0.02, sup: 0.016, kick: 0.24}, 'm9Sheen', 0.50),
-    kf(1.740, [-0.032, 0.030, -0.032], [0.58, 1.10, 0.92], [0.00, -0.04, 3.04], {open: -0.06, thumb: -0.04, sup: 0.014}),
-    kf(2.010, [-0.018, 0.020, -0.022], [0.46, 1.02, 1.16], [-0.08, 0.04, 5.52], {lift: 0.010, open: 0.48, thumb: 0.40, sup: 0.008}, 'm9Flip', 0.58),
-    kf(2.180, [0.005, -0.010, 0.006], [0.28, 0.88, 1.28], [0.00, 0.00, TAU], {open: -0.08, thumb: -0.06, sup: 0.002, kick: 0.44}, 'm9Catch', 0.48),
-    kf(2.310, [-0.001, 0.003, -0.002], [0.37, 0.96, 1.41], [0.00, 0.00, TAU], {open: 0.00, thumb: 0.00, sup: 0.000, kick: -0.10}),
-    kf(2.480, REST_POS, REST_ROT, [0, 0, TAU])
+    kf(.081, [.017,-.028,.005], [.236,.855,1.17], [0,0,-.09], {open:.045}, 'm9Cloth', .68),
+    kf(.226, [-.018,.058,.064], [.505,1.337,1.29], [0,0,-.14], {thumb:.11}),
+    ...showcase(0)
   ],
-
-  // Rare CS M9 Toss-Flip Inspect (2.76s): upward palm toss -> 360° aerial flip -> heavy catch -> slow bevel sheen!
   rareInspect: [
-    IDLE,
-    kf(0.110, [-0.048, 0.016, -0.048], [0.48, 0.62, 0.42], [0.18, 0.04, 0.08], {lift: 0.018, open: 0.78, thumb: 0.72, sup: 0.014}, 'm9Unsheath', 0.62),
-    kf(0.280, [-0.118, 0.036, -0.118], [0.58, 0.14, 0.12], [-2.75, -0.32, 0.20], {lift: 0.048, open: 0.96, thumb: 0.92, sup: 0.026}, 'm9Flip', 0.84),
-    kf(0.455, [-0.096, 0.034, -0.096], [0.64, 0.48, 0.32], [-5.28, -0.14, 0.06], {lift: 0.024, open: 0.72, thumb: 0.66, sup: 0.028}),
-    kf(0.575, [-0.030, 0.022, -0.024], [0.32, 0.98, 1.12], [-TAU, 0.00, -0.10], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.024, kick: 0.88}, 'm9Catch', 0.76),
-    // Clean mid-frame bevel & sawback light sweep after the crisp catch
-    kf(1.060, [-0.026, 0.034, -0.024], [0.38, 1.18, 1.06], [-TAU, 0.04, -0.14], {open: -0.04, thumb: -0.02, sup: 0.030, kick: -0.16}, 'm9Sheen', 0.56),
-    kf(1.580, [-0.034, 0.032, -0.028], [0.54, 1.16, 0.82], [-TAU, -0.04, 0.76], {open: 0.08, thumb: 0.06, sup: 0.022}, 'm9Sheen', 0.44),
-    kf(2.040, [-0.024, 0.024, -0.022], [0.46, 1.06, 1.14], [-TAU, 0.02, 0.24], {open: 0.04, thumb: 0.02, sup: 0.014}),
-    kf(2.340, [-0.008, 0.010, -0.008], [0.32, 0.92, 1.32], [-TAU, 0.00, 0.02], {open: -0.04, thumb: -0.03, sup: 0.004, kick: 0.26}, 'm9Catch', 0.39),
-    kf(2.760, REST_POS, REST_ROT, [-TAU, 0, 0])
+    ...forward.slice(0,5),
+    kf(.389, [-.067,.156,-.096], [.28,1.24,1.33], [0,-5.68,0], {lift:.021,open:.74,sup:.6}),
+    kf(.476, [-.024,.046,.014], [.35,1.2,1.32], [0,-TAU,0], {open:-.12,kick:.66}, 'm9Catch', .84),
+    ...showcase(-TAU, .36)
   ],
-
-  // Fidget 1 (0.50s): Crisp CS Draw-Roll Replay (forward 360° palm roll + weighty catch!)
-  fidget1: [
-    IDLE,
-    kf(0.085, [-0.072, 0.028, -0.068], [0.52, 0.28, 0.16], [-1.72, -0.24, 0.14], {lift: 0.024, open: 0.92, thumb: 0.88, sup: 0.012}, 'm9Flip', 0.80),
-    kf(0.205, [-0.118, 0.036, -0.112], [0.62, 0.12, 0.14], [-4.38, -0.34, -0.06], {lift: 0.022, open: 0.96, thumb: 0.90, sup: 0.018}),
-    kf(0.325, [0.005, -0.014, 0.009], [0.24, 0.88, 1.24], [-TAU, 0.00, 0.03], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.004, kick: 0.72}, 'm9Catch', 0.63),
-    kf(0.415, [-0.002, 0.004, -0.002], [0.38, 0.96, 1.42], [-TAU, 0.00, -0.01], {open: 0.02, thumb: 0.02, kick: -0.16}),
-    kf(0.500, REST_POS, REST_ROT, [-TAU, 0, 0])
-  ],
-
-  // Fidget 2 (0.52s): Reverse Backhand 360° Roll + Longitudinal Flash
-  fidget2: [
-    IDLE,
-    kf(0.090, [-0.078, 0.028, -0.072], [0.46, 0.36, 0.26], [1.68, -0.22, 0.36], {lift: 0.022, open: 0.92, thumb: 0.88, sup: 0.014}, 'm9Spin', 0.78),
-    kf(0.215, [-0.118, 0.038, -0.110], [0.54, 0.24, 0.22], [4.32, -0.28, 0.28], {lift: 0.020, open: 0.96, thumb: 0.92, sup: 0.018}),
-    kf(0.340, [0.004, -0.012, 0.008], [0.26, 0.88, 1.26], [TAU, 0.00, -0.03], {lift: 0.000, open: -0.12, thumb: -0.10, sup: 0.004, kick: 0.66}, 'm9Catch', 0.61),
-    kf(0.430, [-0.001, 0.004, -0.002], [0.38, 0.96, 1.41], [TAU, 0.00, 0.01], {open: 0.02, thumb: 0.02, kick: -0.14}),
-    kf(0.520, REST_POS, REST_ROT, [TAU, 0, 0])
-  ],
-
-  // Fidget 3 (0.58s): Pommel-Pop Parabolic Aerial Flip Finisher!
-  fidget3: [
-    IDLE,
-    kf(0.092, [-0.068, 0.022, -0.066], [0.52, 0.32, 0.22], [-1.45, -0.24, 0.24], {lift: 0.030, open: 0.90, thumb: 0.86, sup: 0.014}, 'm9Unsheath', 0.68),
-    kf(0.230, [-0.120, 0.038, -0.114], [0.60, 0.14, 0.16], [-3.98, -0.32, 0.26], {lift: 0.048, open: 0.98, thumb: 0.94, sup: 0.024}, 'm9Flip', 0.84),
-    kf(0.375, [0.006, -0.018, 0.011], [0.22, 0.86, 1.22], [-TAU, 0.00, 0.04], {lift: 0.000, open: -0.14, thumb: -0.12, sup: 0.006, kick: 0.90}, 'm9Catch', 0.73),
-    kf(0.475, [-0.002, 0.005, -0.003], [0.38, 0.96, 1.42], [-TAU, 0.00, -0.01], {open: 0.02, thumb: 0.02, kick: -0.20}),
-    kf(0.580, REST_POS, REST_ROT, [-TAU, 0, 0])
-  ],
+  fidget1: forward,
+  fidget2: palmRoll(1),
+  fidget3: forward,
 
   // Light Slash 1 (0.368s): crisp forehand diagonal cut (broad blade face angled 35° to camera, exact contactTime)
   light: [
@@ -210,11 +205,14 @@ function evalClipAt(clip, time, section, outPose, outVel) {
   }
 }
 
-export function createBayonetMotion(play = () => {}, profile) {
-  const timeline=profile?.clips??clips;
-  const idle=profile?.idle??IDLE;
-  const contactTimes=profile?.contactTime??bayonetContactTime;
-  const catchTimes=profile?.catchTimes??drawCatchTimes;
+const m9Profile = {
+  clips, idle: IDLE, contactTime: bayonetContactTime, catchTimes: drawCatchTimes,
+  catchCue: 'm9Catch', fidgetLoop: m9Loop, spinTrailMax: .66
+};
+
+export function createBayonetMotion(play = () => {}, profile = m9Profile) {
+  const loop = profile.fidgetLoop;
+  const {clips: timeline, idle, contactTime: contactTimes, catchTimes} = profile;
   const position = new Vector3();
   const rotation = new Quaternion();
   const spin = new Quaternion();
@@ -308,13 +306,8 @@ export function createBayonetMotion(play = () => {}, profile) {
     contactFrame = quickGrip = reverse = false;
     impact = 0;
     lastSwing = Infinity;
-    const pick = timeline.rareEquip && Math.random() < 0.30 ? 'rareEquip' : 'equip';
-    if (!wasVisible) {
-      pose.set(timeline[pick][0].subarray(1, CHANNELS + 1));
-      vel.fill(0);
-    }
     visible = true;
-    begin(pick, wasVisible ? 0.085 : 0);
+    begin('equip', wasVisible ? 0.085 : 0);
     syncOutputs();
   }
 
@@ -326,9 +319,8 @@ export function createBayonetMotion(play = () => {}, profile) {
 
   function fidget() {
     if (!visible || clipName === 'holster') return;
-    if (profile && contactAt) return;
+    if (contactAt) return;
     // Queue just one more revolution, preserving the current direction and grip.
-    const loop = profile?.fidgetLoop;
     if (loop && clipName.startsWith('fidget') && time < loop.start + loop.period) {
       extraTurn = true;
       return;
@@ -346,10 +338,11 @@ export function createBayonetMotion(play = () => {}, profile) {
 
   function inspect() {
     if (!visible || clipName === 'holster') return;
-    if (profile && contactAt) return;
+    if (contactAt) return;
     if ((clipName === 'light' || clipName === 'backhand' || clipName === 'heavy') && time < 0.16) return;
+    if (profile === m9Profile && clipName.startsWith('fidget')) return fidget();
     if (clipName === 'inspect' || clipName === 'rareInspect') return fidget();
-    const rare = inspectAlt || !profile && Math.random() < 0.34;
+    const rare = inspectAlt;
     inspectAlt = !inspectAlt;
     // Blend immediately from the live pose, including unfinished draws and fidgets.
     begin(rare ? 'rareInspect' : 'inspect', clip ? 0.11 : 0.075);
@@ -367,8 +360,9 @@ export function createBayonetMotion(play = () => {}, profile) {
     reverse = kind === 'light' && !reverse;
     lastSwing = 0;
     contactAt = contactTimes[kind === 'heavy' ? 'heavy' : 'light'];
-    if (profile) firstFrame=frameTime;
-    else if (frameTime > 0) time = Math.min(frameTime, Math.max(0, contactAt - 1e-6));
+    // match schedules contact from the current simulation tick. Don't advance
+    // the blade or play its air cue for time already spent on the previous pose.
+    firstFrame = frameTime;
   }
 
   function contact(kind) {
@@ -400,17 +394,17 @@ export function createBayonetMotion(play = () => {}, profile) {
       const clipStep=Math.max(0,dt-firstFrame);
       firstFrame=0;
       if (!contactFrame) time = contactAt ? Math.min(time + clipStep, contactAt - 1e-6) : time + clipStep;
-      if (extraTurn && time >= profile.fidgetLoop.start + profile.fidgetLoop.period) {
-        time -= profile.fidgetLoop.period;
+      if (extraTurn && time >= loop.start + loop.period) {
+        time -= loop.period;
         extraTurn = false;
-        section = clip.findIndex(frame => frame[0] === profile.fidgetLoop.start);
-        play(clip[section + 2].cue, clip[section + 2].volume);
+        section = clip.findIndex(frame => frame[0] === loop.start);
+        play(loop.cue, loop.volume ?? clip[section + 2].volume);
       }
       contactFrame = false;
       if (quickGrip && time >= quickGripTime) {
         quickGrip = false;
         secondary.reboundVel += 0.14;
-        if (profile?.catchCue) play(profile.catchCue, 0.72);
+        if (profile.catchCue) play(profile.catchCue, .72);
       }
       while (section + 1 < clip.length && time >= clip[section + 1][0]) {
         section++;
@@ -465,12 +459,12 @@ export function createBayonetMotion(play = () => {}, profile) {
     const spinMag = Math.hypot(vel[6], vel[7], vel[8] * 0.65);
     secondary.spinSpeed = secondary.spinSpeed * Math.exp(-dt * 14) + spinMag * (1 - Math.exp(-dt * 14));
     const slashActive = clipName === 'light' || clipName === 'backhand' || clipName === 'heavy';
-    const spinCap = profile?.spinTrailMax ?? 0.28;
-    const spinFloor = profile?.spinTrailMax ? 4.2 : 9.0;
+    const spinCap = profile.spinTrailMax ?? .28;
+    const spinFloor = profile.spinTrailMax ? 4.2 : 9.0;
     const wantTrail = slashActive
       ? Math.min(0.88, Math.hypot(vel[0], vel[1], vel[2]) * 0.42 + spinMag * 0.05)
-      : Math.max(0, Math.min(spinCap, (spinMag - spinFloor) * (profile?.spinTrailMax ? 0.075 : 0.025)));
-    secondary.trailIntensity += (wantTrail * (profile?.trailStrength??1) - secondary.trailIntensity) * (1 - Math.exp(-dt * 28));
+      : Math.max(0, Math.min(spinCap, (spinMag - spinFloor) * (profile.spinTrailMax ? 0.075 : 0.025)));
+    secondary.trailIntensity += (wantTrail * (profile.trailStrength??1) - secondary.trailIntensity) * (1 - Math.exp(-dt * 28));
 
     syncOutputs();
   }
@@ -490,7 +484,7 @@ export function createBayonetMotion(play = () => {}, profile) {
     get camKick() { return pose[13]; },
     get impact() { return impact; },
     get activeGuard() {
-      return clipName === 'equip' || clipName === 'rareEquip' || clipName === 'inspect' ||
+      return clipName === 'equip' || clipName === 'inspect' ||
         clipName === 'rareInspect' || clipName.startsWith('fidget') || clipName === 'heavy' ? 1 : 0;
     },
     reset,

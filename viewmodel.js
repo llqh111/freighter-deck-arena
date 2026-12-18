@@ -6,7 +6,7 @@ import {isMelee} from './arsenal.js?v=39';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=28';
 import {createButterflyMotion} from './butterfly-motion.js?v=26';
 import {buildBayonet} from './bayonet-model.js?v=8';
-import {createBayonetMotion} from './bayonet-motion.js?v=14';
+import {createBayonetMotion} from './bayonet-motion.js?v=16';
 import {buildKunai} from './kunai-model.js?v=4';
 import {buildBlackwave} from './blackwave-model.js?v=2';
 import {createWaveMotion} from './blackwave-motion.js?v=2';
@@ -284,6 +284,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
   for (const entry of Object.values(arsenal)){rig.add(entry.root);entry.root.visible=false;}
   // One pending notch, consumed at the next catch. Y or a slot change takes precedence.
   let rolling=false, rollBuffer=0;
+  let m9Warmed=false;
   function bladeCue(weapon,kind,volume,pan=.12){
     if(kind.endsWith('Catch'))rolling=false;
     const handling=!/(?:Cut|Slash|Thrust|LightAir|HeavyAir)$/.test(kind);
@@ -350,7 +351,12 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     if(!arsenal[next])return;
     interruptHandling();
     if(current.resetTrail)current.resetTrail();
-    if(current.motion&&next!==id){current.model.resetTrail();current.motion.holster();}
+    if(id==='m9'){
+      // The next weapon draws immediately. Retire the M9 hand on the same frame.
+      current.model.resetTrail();
+      current.motion.reset();
+      current.root.visible=false;
+    }else if(current.motion&&next!==id){current.model.resetTrail();current.motion.holster();}
     else current.root.visible=false;
     id=next;current=arsenal[id];current.root.visible=true;
     current.root.position.set(0,0,0);draw=1;gesture=inspectT=1;loading=-1;reloadSignal=false;
@@ -490,6 +496,15 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         model.pivotOffset?model.pivotOffset.z:.045
       );
       sleeve.position.set(classic?Math.min(.38,aspect*.27):Math.min(.34,aspect*.24),classic?-.397:-.368,(classic?-.245:-.235)-narrow*.09-zoom);
+      // Draw the elbow out while the M9 rolls across the open palm.
+      if(model.root.name==='m9'){
+        const roll=T.MathUtils.smoothstep(brace,.16,1);
+        const framing=roll*Math.max(0,1.04-aspect);
+        right.position.x-=framing*.2;
+        right.position.z-=framing*.64;
+        sleeve.position.x+=roll*(.265+narrow*.16);
+        sleeve.position.z-=roll*(.302+narrow*.385)+framing*.64;
+      }
       sleeveDirection.copy(wristSocket).multiplyScalar(handScale).applyQuaternion(right.quaternion).add(right.position).sub(sleeve.position);
       sleeve.scale.set(handScale,sleeveDirection.length(),handScale);
       sleeve.quaternion.setFromUnitVectors(wristUp,sleeveDirection.normalize());
@@ -851,6 +866,22 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     setMp5Finish(finish){mp5Finish=finish;glbGuns.setMp5Finish(finish);},
     setDeagleFinish(finish){deagleFinish=finish;glbGuns.setDeagleFinish(finish);},
     setButterflyFinish(finish){arsenal.butterfly.setFinish(finish);},
+    warmM9(renderer){
+      const {root,right,knifeCarrier}=arsenal.m9.model;
+      if(m9Warmed||!knifeCarrier.children.length)return;
+      // Use the actual view lighting and output format. The menu clears this
+      // draw immediately. Leave child visibility and animation state alone.
+      const visible=root.visible,z=right.position.z;
+      try{
+        root.visible=true;
+        right.position.z=-.62;
+        renderer.render(scene,camera);
+        m9Warmed=true;
+      }finally{
+        root.visible=visible;
+        right.position.z=z;
+      }
+    },
     setM9Finish(finish){arsenal.m9.model.setFinish(finish);},
     setKunaiFinish(finish){arsenal.kunai.model.setFinish(finish);},
     setKarambitFinish(finish){arsenal.karambit.karambit.setFinish(finish);},
