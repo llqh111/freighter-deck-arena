@@ -69,7 +69,85 @@ check((tdm.state.actors || []).some(b => b.primary !== 'awm'), 'TDM 电脑应保
 const knife = make(() => {});
 knife.start({mode: 'knife', team: 0, goal: 15, diff: 'normal', primary: 'ak47', melee: 'malay'});
 check(knife.state.inventory.length === 1 && knife.state.inventory[0].id === 'malay', '刀战应为单槽纯近战');
-check(meleeSlotFor('sniper') === 2 && meleeSlotFor('tdm') === 2 && meleeSlotFor('knife') === 0 && meleeSlotFor('pistol') === 1 && meleeSlotFor('gunGame') === 1, 'meleeSlotFor 映射不对');
+check(meleeSlotFor('sniper') === 2 && meleeSlotFor('tdm') === 2 && meleeSlotFor('headshot') === 2 && meleeSlotFor('knife') === 0 && meleeSlotFor('pistol') === 1 && meleeSlotFor('gunGame') === 1, 'meleeSlotFor 映射不对');
+
+// === 爆头模式：3 槽（主枪/沙鹰/近战刀）、禁用手雷、仅爆头造成伤害 ===
+const hsEvents = [];
+const hs = make((type, data) => hsEvents.push([type, data]));
+hs.start({mode: 'headshot', team: 0, size: 6, goal: 30, diff: 'normal', primary: 'ak47', melee: 'butterfly'});
+const hss = hs.state;
+const hsInv = hss.inventory;
+
+check(hss.mode === 'headshot', '爆头模式 state.mode 应为 headshot，实际 ' + hss.mode);
+check(hss.target === 30, '爆头模式目标击杀应为 30，实际 ' + hss.target);
+check(hss.remaining === 600, '6v6 爆头模式时长应为 600s，实际 ' + hss.remaining);
+check(hsInv.length === 3, '爆头模式玩家应有 3 个槽位（无手雷），实际 ' + hsInv.length);
+check(hsInv[0].id === 'ak47' && hsInv[1].id === 'deagle' && hsInv[2].id === 'butterfly', '爆头模式槽位应为主武器/沙鹰/近战刀');
+check(!hsInv.some(w => w.id === 'he'), '爆头模式玩家不应携带手雷');
+for (const b of (hss.actors || [])) {
+  if (b.inventory.length !== 3 || b.inventory.some(w => w.id === 'he')) {
+    fail.push('爆头模式电脑 ' + b.name + ' 不应携带手雷');
+  }
+}
+
+// 切刀与禁雷槽测试
+hs.input('slot', 2);
+check(hss.slot === 2 && hss.weapon === 'butterfly', '爆头模式应支持 3 键切刀');
+hs.input('slot', 3);
+check(hss.slot === 2 && hss.weapon === 'butterfly', '爆头模式按 4 键（手雷槽）应无效');
+hs.input('slot', 0);
+check(hss.slot === 0 && hss.weapon === 'ak47', '爆头模式切回主武器应成功');
+
+// 确定性伤害验证：打身体 0 伤害，打头造成爆头伤害
+{
+  const enemy = (hss.actors || []).find(b => b.team !== hss.player.team);
+  for (const b of (hss.actors || [])) { if (b !== enemy) { b.alive = false; b.respawn = 999; } }
+  // 先等待拔枪硬直结束
+  for (let i = 0; i < 30; i++) { hss.player.alive = true; hss.player.hp = 100; enemy.alive = true; enemy.think = 999; hs.update(1 / 60); }
+  // 将玩家与目标摆在开阔甲板（距离 3m，确保首发射击散射远小于头部半径）且清空出生保护
+  const resetPose = () => {
+    hss.player.x = 0; hss.player.y = 0; hss.player.z = 3; hss.player.yaw = 0; hss.player.vx = 0; hss.player.vz = 0; hss.player.shield = 0; hss.player.alive = true; hss.player.hp = 100;
+    enemy.x = 0; enemy.y = 0; enemy.z = 0; enemy.yaw = Math.PI; enemy.vx = 0; enemy.vz = 0; enemy.shield = 0; enemy.alive = true; enemy.hp = 100; enemy.armor = 100; enemy.crouch = false; enemy.think = 999; enemy.enemy = null;
+  };
+  resetPose();
+  hs.look(0, 90); // 向下压枪瞄准身体
+  hsEvents.length = 0;
+  hs.input('fire', true);
+  hs.update(1 / 60);
+  hs.input('fire', false);
+  check(enemy.hp === 100 && enemy.armor === 100, '爆头模式打身体应为 0 伤害，实际 hp=' + enemy.hp + ' armor=' + enemy.armor);
+  check(!hsEvents.some(([t]) => t === 'hit'), '爆头模式打身体不应触发命中提示');
+
+  // 抬回准星水平瞄准头部（eyeHeight=1.63 与 headY=1.63 齐平）再开一枪
+  for (let i = 0; i < 20; i++) { resetPose(); hs.update(1 / 60); }
+  resetPose();
+  hs.look(0, -90); // 回到水平
+  hsEvents.length = 0;
+  hs.input('fire', true);
+  hs.update(1 / 60);
+  hs.input('fire', false);
+  check(enemy.hp < 100, '爆头模式打头应造成伤害，实际 hp=' + enemy.hp);
+  check(hsEvents.some(([t, d]) => t === 'hit' && d.head === true), '爆头模式打头应触发爆头命中事件');
+}
+
+// 跑 25 秒爆头模式无头对战：检查无手雷、无非爆头击杀、电脑能正常产生爆头击杀
+const hsSim = make((type, data) => {
+  if (type === 'feed' && !data.head) fail.push('爆头模式出现了非爆头击杀：' + JSON.stringify(data));
+});
+hsSim.start({mode: 'headshot', team: 0, size: 6, goal: 30, diff: 'normal', primary: 'ak47', melee: 'nepal'});
+let hsTicks = 0;
+try {
+  for (let i = 0; i < 1500; i++) {
+    hsSim.update(1 / 60);
+    if (hsSim.grenadePositions().length > 0) fail.push('爆头模式中出现了手雷');
+    hsTicks++;
+    if (hsSim.state.phase !== 'playing') break;
+  }
+} catch (e) {
+  fail.push('爆头模式模拟抛异常：' + e.message);
+}
+check(hsSim.state.score[0] + hsSim.state.score[1] > 0, '爆头模式 25 秒模拟内电脑应能产生爆头击杀，实际比分 ' + hsSim.state.score.join(':'));
+console.log('爆头模式：' + hsTicks + ' tick · 阶段 ' + hsSim.state.phase + ' · 比分 ' + hsSim.state.score.join(':') + ' · 槽位 ' + hsInv.map(w => w.id).join('/'));
 
 console.log('狙击对决：' + ticks + ' tick · 阶段 ' + s.phase + ' · 比分 ' + s.score.join(':') + ' · 弹药 ' + s.ammo + '/' + s.reserve + ' · ' + s.weapon);
 

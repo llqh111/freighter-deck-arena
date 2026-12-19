@@ -358,7 +358,7 @@ export function selectGoalLine({
       const timeoutNote = res?.endReason === 'timeout' && res?.outcome === 'win' ? '（超时领先，未通关）' : '';
       line = `停留在第 ${tier}/6 阶，进度 ${total}/10（距通关差 ${remain} 击杀）${timeoutNote}`;
     }
-  } else if (mode === 'tdm' || mode === 'pistol') {
+  } else if (mode === 'tdm' || mode === 'pistol' || mode === 'headshot') {
     const share = res?.teamKillShare;
     const prevMaxKills = receipt?.recordBefore?.maxKills;
     const kills = Number(res?.kills ?? data?.kills ?? 0);

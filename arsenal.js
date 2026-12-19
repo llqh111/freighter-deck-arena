@@ -44,6 +44,7 @@ export function loadout(primary,melee='nepal',mode='tdm',gunGameWeapon=null){
   let ids;
   if(mode==='knife')ids=[m];
   else if(mode==='pistol')ids=['deagle',m];
+  else if(mode==='headshot')ids=[primary,'deagle',m];
   else if(mode==='gunGame'){
     const gg=arsenal[gunGameWeapon]?gunGameWeapon:'mp5';
     ids=isMelee(gg)?[gg]:[gg,m];

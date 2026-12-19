@@ -69,7 +69,7 @@ const rooms=new Map();
 let nextId=1;
 const playersPerTeam=4;
 const validMaps=new Set(['ship','pyramid','alley','villa']);
-const validModes=new Set(['tdm','sniper','knife','duel']);
+const validModes=new Set(['tdm','headshot','sniper','knife','duel']);
 const validGoals=new Set([10,20,30,50]);
 const validDiffs=new Set(['easy','normal','hard','hell']);
 const defaultConfig=()=>({map:'ship',mode:'tdm',goal:20,bots:[0,0],diff:'normal'});

@@ -13,6 +13,8 @@ export const matchRules = {
   breach: breachRules,
   duel: {size: 1, goals: [10], goal: 10},
   tdm: {size: 6, goals: [30, 50, 100], goal: 50},
+  // 爆头模式：仅命中头部造成伤害，保留主武器/沙鹰/近战刀（可切刀），禁用手雷。
+  headshot: {size: 6, goals: [20, 30, 50], goal: 30},
   // 狙击对决：规则与团队竞技一致（人数 / 目标击杀 / 难度），但全场只发放 AWM。
   // 目标击杀下调一档，因为 AWM 拉栓 1.43s，节奏天然比步枪慢。
   sniper: {size: 6, goals: [20, 30, 50], goal: 30},
@@ -28,8 +30,8 @@ export function matchDuration(mode, size) {
   return mode === 'duel' || mode === 'knife' || size === 3 ? 300 : 600;
 }
 
-// 狙击对决沿用团队竞技的人数档位与时长规则。
-export const isSquadMode = mode => mode === 'tdm' || mode === 'sniper' || mode === 'pistol';
+// 狙击对决与爆头模式沿用团队竞技的人数档位与时长规则。
+export const isSquadMode = mode => mode === 'tdm' || mode === 'sniper' || mode === 'pistol' || mode === 'headshot';
 export const isSoloMode = mode => mode === 'ffa' || mode === 'gunGame';
 export const isTeamMode = mode => !isSoloMode(mode);
-export const isRivalMode = mode => mode === 'tdm' || mode === 'pistol' || mode === 'ffa' || mode === 'gunGame';
+export const isRivalMode = mode => mode === 'tdm' || mode === 'pistol' || mode === 'ffa' || mode === 'gunGame' || mode === 'headshot';

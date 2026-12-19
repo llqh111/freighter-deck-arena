@@ -1,13 +1,13 @@
-import {matchRules, isSoloMode} from './match-rules.js?v=26';
+import {matchRules, isSoloMode} from './match-rules.js?v=27';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 
 export const names={ak47:'AK-47',m4a1:'M4A1',awm:'AWM',mp5:'MP5',deagle:'沙漠之鹰',knife:'军刀',nepal:'尼泊尔军刀',malay:'马来剑',butterfly:'蝴蝶刀',karambit:'爪刀',m9:'M9 · 舰卫',kunai:'紫金苦无',blackwave:'黑波之刃',he:'手雷'};
 export const teams=['保卫者','潜伏者'];
 export const mapNames={ship:'运输船',pyramid:'新金字塔',alley:'巷战',villa:'雷霆山庄',breach:'中转站'};
-export const modeNames={tdm:'团队竞技',sniper:'狙击对决',duel:'单挑 1v1',knife:'3v3 刀战',pistol:'手枪战',ffa:'个人竞技 FFA',gunGame:'武器进阶',breach:'单点爆破'};
+export const modeNames={tdm:'团队竞技',headshot:'爆头模式',sniper:'狙击对决',duel:'单挑 1v1',knife:'3v3 刀战',pistol:'手枪战',ffa:'个人竞技 FFA',gunGame:'武器进阶',breach:'单点爆破'};
 export const diffNames={easy:'简单',normal:'普通',hard:'困难',hell:'地狱',pro:'魔王'};
 export const modeCategories=[
-  {label:'团队对抗',modes:[['tdm','团队竞技'],['sniper','狙击对决'],['knife','3v3 刀战'],['pistol','手枪战']]},
+  {label:'团队对抗',modes:[['tdm','团队竞技'],['headshot','爆头模式'],['sniper','狙击对决'],['knife','3v3 刀战'],['pistol','手枪战']]},
   {label:'个人对抗',modes:[['duel','单挑 1v1'],['ffa','个人竞技 FFA'],['gunGame','武器进阶']]},
   {label:'回合目标',modes:[['breach','单点爆破']]}
 ];
@@ -38,7 +38,7 @@ export function meleeChoices(selected){
 export const hiddenDiff=['pro','魔王'];
 export const groups={
   map:['地图',[['ship','运输船'],['pyramid','新金字塔'],['alley','巷战'],['villa','雷霆山庄']]],
-  mode:['对局模式',[['tdm','团队竞技'],['sniper','狙击对决'],['knife','3v3 刀战'],['pistol','手枪战'],['duel','单挑 1v1'],['ffa','个人竞技 FFA'],['gunGame','武器进阶'],['breach','单点爆破']]],
+  mode:['对局模式',[['tdm','团队竞技'],['headshot','爆头模式'],['sniper','狙击对决'],['knife','3v3 刀战'],['pistol','手枪战'],['duel','单挑 1v1'],['ffa','个人竞技 FFA'],['gunGame','武器进阶'],['breach','单点爆破']]],
   team:['阵营',[[0,'保卫者'],[1,'潜伏者']]],
   size:['队伍规模',[[3,'3v3'],[4,'4v4'],[6,'6v6'],[8,'8v8']]],
   pistolSize:['手枪战规模',matchRules.pistol.sizes.map(s=>[s,s+'v'+s])],
@@ -46,6 +46,7 @@ export const groups={
   gunGamePlayers:['武器进阶人数',matchRules.gunGame.playerChoices.map(n=>[n,n+' 人'])],
   breachSize:['爆破人数',[[3,'3v3'],[5,'5v5']]],
   goal:['团队竞技目标击杀',matchRules.tdm.goals.map(goal=>[goal,String(goal)])],
+  headshotGoal:['爆头模式目标击杀',matchRules.headshot.goals.map(goal=>[goal,String(goal)])],
   sniperGoal:['狙击对决目标击杀',matchRules.sniper.goals.map(goal=>[goal,String(goal)])],
   knifeGoal:['刀战目标击杀',matchRules.knife.goals.map(goal=>[goal,String(goal)])],
   pistolGoal:['手枪战目标击杀',matchRules.pistol.goals.map(goal=>[goal,String(goal)])],

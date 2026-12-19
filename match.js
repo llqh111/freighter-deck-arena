@@ -1,12 +1,12 @@
 import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=9';
 import * as T from './three.module.js';
-import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=39';
+import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=40';
 import {karambitContactTime} from './karambit-motion.js?v=25';
 import {butterflyContactTime} from './butterfly-motion.js?v=25';
 import {bayonetContactTime} from './bayonet-timing.js?v=3';
 import {kunaiContactTime} from './kunai-timing.js?v=1';
 import {classicBladeContact} from './classic-blade-timing.js?v=1';
-import {matchRules,matchDuration,isSoloMode,isRivalMode,GUN_GAME_TIERS} from './match-rules.js?v=26';
+import {matchRules,matchDuration,isSoloMode,isRivalMode,GUN_GAME_TIERS} from './match-rules.js?v=27';
 import {breachRules,createBreachRound} from './breach-round.js';
 import {createBreachSmoke} from './breach-smoke.js';
 import {localDateKey} from './career.js';
@@ -374,7 +374,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   const p={id:0,name:'你',team:0,x:0,y:0,z:0,yaw:0,hp:100,armor:100,inventory:loadout('ak47','nepal'),slot:0};
   if(network)Object.assign(p,network.player,{takeHit,playSfx});
   const bots=network?.round.bots??[], units=network?.round.players??[p], grenades=[], effects=[];
-  let animate=null, skill=skills.normal, primary='ak47', melee='nepal', sound=true, firstBlood=true, knifeMode=false, sniperMode=false, pistolMode=false, gunGameMode=false, ffaMode=false;
+  let animate=null, skill=skills.normal, primary='ak47', melee='nepal', sound=true, firstBlood=true, knifeMode=false, sniperMode=false, pistolMode=false, gunGameMode=false, ffaMode=false, headshotMode=false;
   let matchId='', startDate='', participated=false, maxDeficit=0, weaponKills={}, rivals=null, currentDiff='normal', currentDuration=ROUND, currentParticipants=12, currentRoster=[];
   let recentFfaSpawns=[], recentDeathSpots=[], spawnRetryLogged=false, spawnRetryAnomalies=0, respawnLog=[], debugMatch=false;
   const isSolo=()=>isSoloMode(state.mode);
@@ -972,6 +972,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   }
   function damage(a,b,amount,id,head=false,wall=false,limb=false){
     if(!b.alive||b.shield>0||state.phase!=='playing'||(a!==b&&!isEnemy(a,b)))return;
+    if(headshotMode&&!head)return;
     const healthBefore=b.hp;
     const absorb=Math.min(b.armor,amount*(1-arsenal[id].armor));b.armor-=absorb;b.hp=Math.max(0,b.hp-amount+absorb);
     const healthLost=healthBefore-b.hp;
@@ -1095,8 +1096,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     if(hit&&factor&&hit.unit.shield<=0){
       hitPos.copy(srcVec).addScaledVector(direction,hit.distance);
-      if(hit.head)world.fx.headshot?.(hitPos);else world.fx.wound?.(hitPos);
-      damage(a,hit.unit,def.damage*(hit.head?def.head:hit.limb?.78:1)*factor*rangeScale(id,hit.distance),id,hit.head,wood,hit.limb);if(a===p)hits++;
+      if(headshotMode&&!hit.head){
+        world.fx.impact(hitPos,direction.clone().negate(),'metal');
+        if(a===p)sfx('clang',id,hitPos,{volume:.12});
+      }else{
+        if(hit.head)world.fx.headshot?.(hitPos);else world.fx.wound?.(hitPos);
+        damage(a,hit.unit,def.damage*(hit.head?def.head:hit.limb?.78:1)*factor*rangeScale(id,hit.distance),id,hit.head,wood,hit.limb);if(a===p)hits++;
+      }
     }
     startVec.copy(srcVec).addScaledVector(direction,.56);startVec.y-=.14;
     destVec.copy(srcVec).addScaledVector(direction,end);
@@ -1109,6 +1115,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     for(const b of bots)if(isEnemy(a,b)&&Math.hypot(b.x-a.x,b.z-a.z)<28)b.lastHeard={x:a.x,z:a.z,t:clock};
   }
   function toss(a,direction){
+    if(headshotMode)return;
     a.shield=0;
     if(breach)breach.smoke[a.team]=Math.max(0,breach.smoke[a.team]-1);
     const m=new T.Mesh(nadeGeo,nadeMat);m.position.set(a.x,a.y+eyeHeight(a)-.13,a.z);scene.add(m);
@@ -1190,6 +1197,12 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     if(hit){
       if(timedMeleeContacts[id]&&hit.unit.shield>0)return 'air';
+      if(headshotMode&&!hit.head){
+        hitPos.copy(camera.position).addScaledVector(dir,hit.distance);
+        world.fx.impact(hitPos,dir.clone().negate(),'metal');
+        sfx('clang',id,p,{volume:.22});
+        return 'wall';
+      }
       const rear=Math.cos(hit.unit.yaw-p.yaw)>.5;
       const baseDmg=heavy?def.heavyDmg:def.lightDmg;
       if(surfaceCues){
@@ -1758,7 +1771,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           const shotRamp=isPro?(shotIdx===0?.62:shotIdx===1?.90:1):(shotIdx===0?.34:shotIdx===1?.72:1);
           const moveHeadScale=(foeAirborne?(isPro?.55:.45):1)/(1+foeSpeed*(isPro?.06:.09));
           const flinchHeadScale=b.flinch>0?Math.max(isPro?.45:.28,1-b.flinch*(isPro?1.4:2.0)):1;
-          const aimHead=Math.random()<skill.head*shotRamp*moveHeadScale*flinchHeadScale;
+          const aimHead=headshotMode||Math.random()<skill.head*shotRamp*moveHeadScale*flinchHeadScale;
           const targetY=foe.y+airLagY+(foe.crouch?(aimHead?1.06:.72):(aimHead?1.63:(sniper?1.24:1.15)));
           const aimPitch=Math.atan2(targetY-b.y-eyeHeight(b),Math.hypot(foe.x-b.x,foe.z-b.z));
           const sniperScale=sniper?(isPro?.56:.64):1;
@@ -1794,7 +1807,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     b.scopeTarget=null;b.fireTarget=null;b.fireShots=0;
     // Tactical grenade toward enemy last-known cover when they break line of sight.
-    if(!(knifeMode||meleeNow)&&!breach&&!reloading&&b.lastSeen&&clock-b.lastSeen.t>.35&&clock-b.lastSeen.t<2.4&&b.nadeReady<clock&&b.inventory[3]?.ammo){
+    if(!(knifeMode||meleeNow)&&!breach&&!headshotMode&&!reloading&&b.lastSeen&&clock-b.lastSeen.t>.35&&clock-b.lastSeen.t<2.4&&b.nadeReady<clock&&b.inventory[3]?.ammo){
       const range=Math.hypot(b.x-b.lastSeen.x,b.z-b.lastSeen.z);
       const mateNear=units.some(u=>u.alive&&isAlly(b,u)&&Math.hypot(u.x-b.lastSeen.x,u.z-b.lastSeen.z)<5.5);
       if(range>6.5&&range<16.5&&!mateNear){
@@ -2037,7 +2050,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }else if(state.mode==='pistol'){
       size=rules.sizes.includes(opts.size)?opts.size:rules.size;
       currentParticipants=size*2;
-    }else if(state.mode==='tdm'||state.mode==='sniper'){
+    }else if(state.mode==='tdm'||state.mode==='sniper'||state.mode==='headshot'){
       size=[3,4,6,8].includes(opts.size)?opts.size:rules.size;
       currentParticipants=size*2;
     }else{
@@ -2048,7 +2061,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     breach=state.mode==='breach'?createBreachRound(world.site,state.target,size):null;
     state.breach=breach;state.spectating='';
     if(breach)breach.attack=1;
-    knifeMode=state.mode==='knife';sniperMode=state.mode==='sniper';pistolMode=state.mode==='pistol';gunGameMode=state.mode==='gunGame';ffaMode=state.mode==='ffa';
+    knifeMode=state.mode==='knife';sniperMode=state.mode==='sniper';pistolMode=state.mode==='pistol';gunGameMode=state.mode==='gunGame';ffaMode=state.mode==='ffa';headshotMode=state.mode==='headshot';
     // 狙击对决把主武器钉在 AWM 上；爆破模式尊重玩家所选主武器与近战刀！
     primary=sniperMode?sniperPrimary:primaries.includes(opts.primary)?opts.primary:'ak47';
     melee=melees.includes(opts.melee)?opts.melee:'nepal';

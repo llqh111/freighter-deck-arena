@@ -1,19 +1,19 @@
-import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=63';
+import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=64';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=8';
-import {createMatch} from './match.js?v=80';
+import {createMatch} from './match.js?v=81';
 import {createViewModel} from './viewmodel.js?v=103';
-import {isMelee,melees} from './arsenal.js?v=39';
+import {isMelee,melees} from './arsenal.js?v=40';
 import {createDeckAudio} from './deck-audio.js?v=71';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';
 import {createDuelClient} from './duel-client.js?v=59';
-import {createDuelRoom,invited} from './duel-room.js?v=27';
-import {matchRules,matchDuration,isSoloMode,isRivalMode} from './match-rules.js?v=26';
+import {createDuelRoom,invited} from './duel-room.js?v=28';
+import {matchRules,matchDuration,isSoloMode,isRivalMode} from './match-rules.js?v=27';
 import {breachRules,sideName} from './breach-round.js';
 import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=2';
 import {AK_PRISM_FINISH,drawRifleBadge,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {createCareerStore,formatRatio,localDateKey} from './career.js';
-import {createBootController,createFpsAdvisor,createFrameSampler,getFrustrationOffer,selectGoalLine,selectSecondaryAction} from './v12-flow.js?v=2';
+import {createBootController,createFpsAdvisor,createFrameSampler,getFrustrationOffer,selectGoalLine,selectSecondaryAction} from './v12-flow.js?v=3';
 
 const fpsAdvisor = createFpsAdvisor();
 const frameSampler = createFrameSampler(60000);
@@ -125,7 +125,7 @@ watchCrosshairScale();
 let proUnlocked=false;
 try{proUnlocked=localStorage.getItem('df-pro-unlocked')==='1';}catch{}
 function unlockPro(){if(proUnlocked)return false;proUnlocked=true;try{localStorage.setItem('df-pro-unlocked','1');}catch{}return true;}
-const prefs={map:'ship',mode:'tdm',team:0,size:matchRules.tdm.size,pistolSize:matchRules.pistol.size,ffaPlayers:matchRules.ffa.players,gunGamePlayers:matchRules.gunGame.players,breachSize:matchRules.breach.size,goal:matchRules.tdm.goal,knifeGoal:matchRules.knife.goal,sniperGoal:matchRules.sniper.goal,pistolGoal:matchRules.pistol.goal,ffaGoal:matchRules.ffa.goal,breachGoal:matchRules.breach.goal,diff:'normal',botPrimary:'random',primary:'ak47',melee:'nepal',akFinish:'gaia',m4Finish:M4_CHAMPIONS_FINISH,awmFinish:'reaver',mp5Finish:'overdrive',deagleFinish:'singularity',butterflyFinish:'steel',m9Finish:'fade',kunaiFinish:'prime',karambitFinish:'default',wheel:'val',tod:'day',quality:coarse?'low':'high',vol:.8,fov:78};
+const prefs={map:'ship',mode:'tdm',team:0,size:matchRules.tdm.size,pistolSize:matchRules.pistol.size,ffaPlayers:matchRules.ffa.players,gunGamePlayers:matchRules.gunGame.players,breachSize:matchRules.breach.size,goal:matchRules.tdm.goal,headshotGoal:matchRules.headshot.goal,knifeGoal:matchRules.knife.goal,sniperGoal:matchRules.sniper.goal,pistolGoal:matchRules.pistol.goal,ffaGoal:matchRules.ffa.goal,breachGoal:matchRules.breach.goal,diff:'normal',botPrimary:'random',primary:'ak47',melee:'nepal',akFinish:'gaia',m4Finish:M4_CHAMPIONS_FINISH,awmFinish:'reaver',mp5Finish:'overdrive',deagleFinish:'singularity',butterflyFinish:'steel',m9Finish:'fade',kunaiFinish:'prime',karambitFinish:'default',wheel:'val',tod:'day',quality:coarse?'low':'high',vol:.8,fov:78};
 try{const saved=JSON.parse(localStorage.getItem('df-lobby')||'{}');
   for(const [key,[,opts]] of Object.entries(groups))if(opts.some(([v])=>v===saved[key]))prefs[key]=saved[key];
   if(saved.diff===hiddenDiff[0]&&proUnlocked)prefs.diff=hiddenDiff[0];
@@ -144,8 +144,8 @@ if(invited)prefs.mode='duel';
 else if(Object.hasOwn(matchRules,openMode))prefs.mode=openMode;
 const currentMap=()=>prefs.mode==='breach'?maps.breach:(maps[prefs.map]||maps.ship);
 function save(){try{localStorage.setItem('df-lobby',JSON.stringify(prefs));}catch{}}
-const roundGoal=()=>prefs.mode==='breach'?prefs.breachGoal:prefs.mode==='duel'?matchRules.duel.goal:prefs.mode==='knife'?prefs.knifeGoal:prefs.mode==='sniper'?prefs.sniperGoal:prefs.mode==='pistol'?prefs.pistolGoal:prefs.mode==='ffa'?prefs.ffaGoal:prefs.mode==='gunGame'?matchRules.gunGame.goal:prefs.goal;
-const currentPlayersCount=()=>prefs.mode==='ffa'?prefs.ffaPlayers:prefs.mode==='gunGame'?prefs.gunGamePlayers:prefs.mode==='pistol'?prefs.pistolSize:prefs.mode==='breach'?prefs.breachSize:(prefs.mode==='tdm'||prefs.mode==='sniper')?prefs.size:matchRules[prefs.mode].size;
+const roundGoal=()=>prefs.mode==='breach'?prefs.breachGoal:prefs.mode==='duel'?matchRules.duel.goal:prefs.mode==='knife'?prefs.knifeGoal:prefs.mode==='sniper'?prefs.sniperGoal:prefs.mode==='headshot'?prefs.headshotGoal:prefs.mode==='pistol'?prefs.pistolGoal:prefs.mode==='ffa'?prefs.ffaGoal:prefs.mode==='gunGame'?matchRules.gunGame.goal:prefs.goal;
+const currentPlayersCount=()=>prefs.mode==='ffa'?prefs.ffaPlayers:prefs.mode==='gunGame'?prefs.gunGamePlayers:prefs.mode==='pistol'?prefs.pistolSize:prefs.mode==='breach'?prefs.breachSize:(prefs.mode==='tdm'||prefs.mode==='sniper'||prefs.mode==='headshot')?prefs.size:matchRules[prefs.mode].size;
 const clockText=seconds=>[Math.floor(seconds/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':');
 let dailyCollapsed=true;
 function renderDailyLobby(){
@@ -184,7 +184,7 @@ function renderDailyLobby(){
 }
 function summary(){
   const m=currentMap();
-  const knife=prefs.mode==='knife',duel=prefs.mode==='duel',sniper=prefs.mode==='sniper',breach=prefs.mode==='breach',pistol=prefs.mode==='pistol',ffa=prefs.mode==='ffa',gunGame=prefs.mode==='gunGame';
+  const knife=prefs.mode==='knife',duel=prefs.mode==='duel',sniper=prefs.mode==='sniper',headshot=prefs.mode==='headshot',breach=prefs.mode==='breach',pistol=prefs.mode==='pistol',ffa=prefs.mode==='ffa',gunGame=prefs.mode==='gunGame';
   const solo=isSoloMode(prefs.mode);
   const sz=currentPlayersCount();
   put('modeName',modeNames[prefs.mode]);
@@ -197,6 +197,7 @@ function summary(){
     :duel?(isOfflineBuild?'单挑电脑':'单挑电脑或局域网好友')+'，先得 '+goal+' 分获胜。'
     :knife?'仅限近战，队伍先得 '+goal+' 分获胜。'
     :sniper?'全场统一 AWM，队伍先得 '+goal+' 分获胜。'
+    :headshot?'仅爆头造成伤害，可切刀，禁用手雷，队伍先得 '+goal+' 分获胜。'
     :pistol?'全员使用沙漠之鹰（可切刀），队伍先得 '+goal+' 分获胜。'
     :ffa?'全场都是对手，个人先得 '+goal+' 分获胜。'
     :gunGame?'自动换装（可切刀），率先完成 6 阶共 10 次击杀获胜。'
@@ -226,7 +227,7 @@ function summary(){
   for(const btn of $('mapPick').querySelectorAll('[data-pref=map]')){
     btn.setAttribute('aria-pressed',String(btn.dataset.value===prefs.map));
   }
-  if(!$('deploy').disabled)put('deployLabel',breach?'开始爆破':duel?'开始单挑':knife?'开始刀战':sniper?'开始狙击对决':pistol?'开始手枪战':ffa?'开始个人竞技':gunGame?'开始武器进阶':'开始对局');
+  if(!$('deploy').disabled)put('deployLabel',breach?'开始爆破':duel?'开始单挑':knife?'开始刀战':sniper?'开始狙击对决':headshot?'开始爆头模式':pistol?'开始手枪战':ffa?'开始个人竞技':gunGame?'开始武器进阶':'开始对局');
   const prof=careerStore.getProfile();
   $('openCareer').title='个人生涯　'+prof.rank.rank+' Lv.'+prof.rank.level;
   if($('careerRankMini')){
@@ -275,7 +276,7 @@ function applyPref(key){
   frameDirty=true;save();summary();
 }
 // 每个设置项只在对应模式下出现；各模式人数与目标互不覆盖。
-const setupOwners={size:['tdm','sniper'],pistolSize:['pistol'],ffaPlayers:['ffa'],gunGamePlayers:['gunGame'],breachSize:['breach'],goal:['tdm'],sniperGoal:['sniper'],knifeGoal:['knife'],pistolGoal:['pistol'],ffaGoal:['ffa'],breachGoal:['breach'],botPrimary:['duel']};
+const setupOwners={size:['tdm','sniper','headshot'],pistolSize:['pistol'],ffaPlayers:['ffa'],gunGamePlayers:['gunGame'],breachSize:['breach'],goal:['tdm'],headshotGoal:['headshot'],sniperGoal:['sniper'],knifeGoal:['knife'],pistolGoal:['pistol'],ffaGoal:['ffa'],breachGoal:['breach'],botPrimary:['duel']};
 function syncSetupLocks(){
   for(const [key,modes] of Object.entries(setupOwners)){
     const group=panel.querySelector('[data-pref='+key+']')?.closest('fieldset');
@@ -302,14 +303,15 @@ function bindPrefs(container=panel){
 function armory(inGame=false){
   if(inGame){if(mode==='playing')match.pause();setMode('paused');release();}
   const currentMode=inGame?match?.state?.mode:prefs.mode;
-  const knife=currentMode==='knife',sniper=currentMode==='sniper',breach=currentMode==='breach',pistol=currentMode==='pistol',gunGame=currentMode==='gunGame';
+  const knife=currentMode==='knife',sniper=currentMode==='sniper',headshot=currentMode==='headshot',breach=currentMode==='breach',pistol=currentMode==='pistol',gunGame=currentMode==='gunGame';
   const note=knife?'当前为 3v3 刀战模式，全场仅使用近战武器。出生区内更换近战立即生效，离开出生区后在下次复活时领取。'
     :sniper?'当前为狙击对决：真人与电脑只能使用相同的枪械，主武器统一 AWM，副武器（沙漠之鹰）与手雷随身配备。近战武器可选，出生区内更换立即生效。'
+    :headshot?'当前为爆头模式：仅命中头部才会造成伤害，禁用手雷，主武器、副武器（沙漠之鹰）与近战刀均可自由切换。出生区内更换主武器或近战武器立即生效，离开出生区后在下次复活时领取。'
     :pistol?'当前为手枪战：全场统一沙漠之鹰并配备近战武器（支持 2/3/Q/滚轮切刀），出生区内更换近战立即生效。'
     :gunGame?'当前为武器进阶：系统按阶段自动换装（MP5 → M4A1 → AK-47 → AWM → 沙鹰 → 军刀），1–5 阶随身配备近战武器（支持切刀），下方可更换近战与涂装。'
     :breach?'当前为单点爆破：支持 3v3 / 5v5 切换，可自由携带任意主武器与近战刀，副武器为沙漠之鹰，每队每回合配发 1–2 颗战术烟雾弹（4 号槽）。准备期更换立即生效，开战后在下回合领取。'
     :'副武器和手雷随身配备。出生区内更换主武器或近战武器立即生效，离开出生区后在下次复活时领取。';
-  showDialog(inGame?'loadout':'armory','LOADOUT',knife?'选择近战武器（3v3 刀战）':sniper?'狙击对决 · 近战选择':pistol?'手枪战 · 近战与涂装':gunGame?'武器进阶 · 近战与涂装':breach?((inGame?match.state.breach?.size:prefs.breachSize)+'v'+(inGame?match.state.breach?.size:prefs.breachSize)+' 单点爆破 · 装备选择'):'选择主武器与近战',
+  showDialog(inGame?'loadout':'armory','LOADOUT',knife?'选择近战武器（3v3 刀战）':sniper?'狙击对决 · 近战选择':headshot?'爆头模式 · 主武器与近战':pistol?'手枪战 · 近战与涂装':gunGame?'武器进阶 · 近战与涂装':breach?((inGame?match.state.breach?.size:prefs.breachSize)+'v'+(inGame?match.state.breach?.size:prefs.breachSize)+' 单点爆破 · 装备选择'):'选择主武器与近战',
     (pistol?'<div class="sectionTitle">手枪战 · 已锁定主枪</div><div class="weapons"><div class="weaponCard locked" aria-disabled="true"><small>副武器 · 全场同枪</small>'+weaponIcon('deagle')+'<b>沙漠之鹰</b><span>7 发 · 可切近战刀</span></div></div>'
       :gunGame?'<div class="sectionTitle">武器进阶 · 固定 6 阶</div><p class="panelNote">1 阶 MP5 → 2 阶 M4A1 → 3 阶 AK-47 → 4 阶 AWM → 5 阶 沙漠之鹰 → 6 阶 制式军刀（1–5 阶可切近战刀）</p>'
       :(knife?'':sniper
@@ -356,7 +358,7 @@ function mountHiddenDiff(group){
   };
 }
 function setup(){
-  showDialog('setup','MATCH SETUP','对局配置',selectors(prefs,['map','mode','team','size','pistolSize','ffaPlayers','gunGamePlayers','breachSize','goal','sniperGoal','knifeGoal','pistolGoal','ffaGoal','breachGoal','diff','botPrimary','tod','quality'])+'<div class="actions"><button id="setupDone" class="primary">完成</button></div>');
+  showDialog('setup','MATCH SETUP','对局配置',selectors(prefs,['map','mode','team','size','pistolSize','ffaPlayers','gunGamePlayers','breachSize','goal','headshotGoal','sniperGoal','knifeGoal','pistolGoal','ffaGoal','breachGoal','diff','botPrimary','tod','quality'])+'<div class="actions"><button id="setupDone" class="primary">完成</button></div>');
   bindPrefs();
   const diffGroup=panel.querySelector('[data-pref=diff]')?.closest('fieldset');
   if(proUnlocked){
@@ -1039,7 +1041,7 @@ function hudEvent(type,data){
       put('blue',String(data.score[0]).padStart(2,'0'));put('red',String(data.score[1]).padStart(2,'0'));
       const round=data.breach;
       const goal=round?'第 '+round.number+' 回合 · 先到 '+data.target+(round.bomb.status==='planted'&&round.phase==='live'?' · 引爆':'')
-        :(data.mode==='knife'?'3v3 刀战 · ':data.mode==='duel'?'单挑 1v1 · ':data.mode==='sniper'?'狙击对决 · ':data.mode==='pistol'?'手枪战 · ':'')+'目标 '+data.target;
+        :(data.mode==='knife'?'3v3 刀战 · ':data.mode==='duel'?'单挑 1v1 · ':data.mode==='sniper'?'狙击对决 · ':data.mode==='headshot'?'爆头模式 · ':data.mode==='pistol'?'手枪战 · ':'')+'目标 '+data.target;
       put('goalText',goal);
       put('clock',clockText(Math.ceil(data.remaining)));
     }
@@ -1164,7 +1166,7 @@ function hudEvent(type,data){
       outcome:res?.outcome||(win?'win':draw?'draw':'loss'),
       maxZeroKillDeathStreak:res?.maxZeroKillDeathStreak||0
     });
-    const modeTitle=data.breach?(data.breach.size+'v'+data.breach.size+' 单点爆破'):knife?'刀战':data.mode==='duel'?'单挑 1v1':data.mode==='sniper'?'狙击对决':data.mode==='pistol'?'手枪战':data.mode==='ffa'?'个人竞技':data.mode==='gunGame'?'武器进阶':'团队竞技';
+    const modeTitle=data.breach?(data.breach.size+'v'+data.breach.size+' 单点爆破'):knife?'刀战':data.mode==='duel'?'单挑 1v1':data.mode==='sniper'?'狙击对决':data.mode==='headshot'?'爆头模式':data.mode==='pistol'?'手枪战':data.mode==='ffa'?'个人竞技':data.mode==='gunGame'?'武器进阶':'团队竞技';
     const mapTitle=mapNames[data.map]||data.map;
     const diffTitle=diffNames[data.diff]||data.diff;
     const partLabel=solo?(data.participants+' 人'):data.mode==='duel'?'1v1':((data.participants/2)+'v'+(data.participants/2));
