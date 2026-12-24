@@ -40,6 +40,7 @@ const inlineTypes = {
   './assets/guns/sfx/shot_m4a1.wav': 'audio/wav',
   './assets/guns/sfx/shot_awm.wav': 'audio/wav',
   './assets/guns/sfx/shot_mp5.wav': 'audio/wav',
+  './assets/guns/sfx/deagle_inspect.mp3': 'audio/mpeg',
   './assets/guns/sfx/shot_deagle.wav': 'audio/wav',
   './assets/guns/sfx/click_heavy.wav': 'audio/wav',
   './assets/guns/sfx/click_latch.wav': 'audio/wav',

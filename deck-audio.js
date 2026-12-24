@@ -42,6 +42,7 @@ const butterflyAssets = {
   swish: new URL('./assets/butterfly/swish-hard.wav', import.meta.url).href
 };
 const gunAudioAssets = {
+  eagleInspect: new URL('./assets/guns/sfx/deagle_inspect.mp3', import.meta.url).href,
   shot_ak47: new URL('./assets/guns/sfx/shot_ak47.mp3', import.meta.url).href,
   shot_m4a1: new URL('./assets/guns/sfx/shot_m4a1.wav', import.meta.url).href,
   shot_awm: new URL('./assets/guns/sfx/shot_awm.wav', import.meta.url).href,
@@ -1535,6 +1536,10 @@ export function createDeckAudio() {
     if (!enabled || !samples) return;
     if (level < .025) return;
     const spread = Math.max(-1, Math.min(1, pan));
+    if (kind === 'eagleInspect') {
+      play(samples.eagleInspect, level, spread, 0, 1, 0, true);
+      return;
+    }
     const finish = activeRifleFinish(weapon);
     if (finish && ((kind === 'shot' && local) || rifleFinishFoley.includes(kind))) {
       const rate = .98 + Math.random() * .04;

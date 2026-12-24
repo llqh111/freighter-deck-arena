@@ -1146,7 +1146,7 @@ async function loadGunGlb(id, spec) {
 }
 
 // Seamless 5-finger tactical gloves & forearms matching the knife viewmodels.
-function buildTacticalArm(parent, parts, cfg, isLeft) {
+function buildTacticalArm(parent, parts, cfg, isLeft, grip = null) {
   const {tube, pad, box, cloth, clothFold, glove, knuckle, sleeveBand, rubber, alloy} = parts;
   const side = isLeft ? -1 : 1;
   const s = new T.Vector3(...cfg.shoulder);
@@ -1201,7 +1201,16 @@ function buildTacticalArm(parent, parts, cfg, isLeft) {
       } else {
         tube(f, glove, [0, 0, 0], [-0.022, -0.004, -0.012], 0.0078, 0.0068, 8);
         pad(f, knuckle, -0.022, -0.004, -0.012, 0.0072, 0.0068, 0.0072);
-        tube(f, glove, [-0.022, -0.004, -0.012], [-0.026, -0.009, 0.008], 0.0066, 0.0055, 8);
+        if (grip) {
+          const tip = new T.Group();
+          tip.position.set(-.022, -.004, -.012);
+          tube(tip, glove, [0,0,0], [-.004,-.005,.020], .0066, .0055, 8);
+          pad(tip, glove, -.004,-.005,.020, .0056,.0056,.0056);
+          f.add(tip);
+          grip.fingers.push({base:f, tip});
+        } else {
+          tube(f, glove, [-0.022, -0.004, -0.012], [-0.026, -0.009, 0.008], 0.0066, 0.0055, 8);
+        }
       }
     }
     handGroup.add(f);
@@ -1215,7 +1224,19 @@ function buildTacticalArm(parent, parts, cfg, isLeft) {
   } else {
     thumb.position.set(-0.016, 0.014, 0.012);
     tube(thumb, glove, [0, 0, 0], [-0.020, 0.010, -0.016], 0.0090, 0.0078, 8);
-    tube(thumb, knuckle, [-0.020, 0.010, -0.016], [-0.026, 0.005, -0.032], 0.0078, 0.0065, 8);
+    const tip = grip ? [-.032,.012,-.031] : [-.026,.005,-.032];
+    tube(thumb, knuckle, [-.020,.010,-.016], tip, .0078, .0065, 8);
+    if (grip) pad(thumb, glove, ...tip, .0067, .0066, .0072);
+  }
+  if (grip) {
+    grip.thumb = thumb;
+    pad(thumb, glove, -.020, .010, -.016, .0079, .0079, .008);
+    // Back-of-hand reinforcement exposed by the overhand roll.
+    pad(handGroup, glove, .021, 0, -.003, .016, .031, .040);
+    pad(handGroup, knuckle, .033, 0, -.012, .005, .024, .019);
+    for (let i=-1; i<=1; i++) {
+      tube(handGroup, rubber, [.036, i*.011, -.023], [.037, i*.012, -.003], .0023, .0016, 7);
+    }
   }
   handGroup.add(thumb);
   return handGroup;
@@ -1367,7 +1388,8 @@ export function buildGlbGuns(parts, priority = []) {
     gunCarrier.add(body, mag, action, boltHandlePivot, hammerPivot, trigger);
     root.add(gunSpinPivot, rightArm, hand);
 
-    buildTacticalArm(rightArm, parts, spec.rightHand, false);
+    const grip = id === 'deagle' ? {fingers: [], thumb: null} : null;
+    buildTacticalArm(rightArm, parts, spec.rightHand, false, grip);
     buildTacticalArm(hand, parts, spec.leftHand, true);
     parts.bake(rightArm);
     parts.bake(hand);
@@ -1401,7 +1423,7 @@ export function buildGlbGuns(parts, priority = []) {
 
     const entry = {
       id, root, body, mag, action,
-      spinPivot: gunSpinPivot,
+      spinPivot: gunSpinPivot, grip,
       boltHandle: boltHandlePivot,
       hammer: hammerPivot,
       trigger,

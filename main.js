@@ -2,9 +2,9 @@ import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,melee
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=8';
 import {createMatch} from './match.js?v=81';
-import {createViewModel} from './viewmodel.js?v=103';
+import {createViewModel} from './viewmodel.js?v=105';
 import {isMelee,melees} from './arsenal.js?v=40';
-import {createDeckAudio} from './deck-audio.js?v=71';
+import {createDeckAudio} from './deck-audio.js?v=73';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';
 import {createDuelClient} from './duel-client.js?v=59';
 import {createDuelRoom,invited} from './duel-room.js?v=28';

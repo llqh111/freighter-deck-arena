@@ -1,6 +1,6 @@
 import {buildArmory} from './armory-models.js?v=49';
-import {buildGlbGuns} from './gun-models.js?v=18';
-import {createGunMotion} from './gun-motion.js?v=4';
+import {buildGlbGuns} from './gun-models.js?v=20';
+import {createGunMotion} from './gun-motion.js?v=6';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {isMelee} from './arsenal.js?v=39';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=28';
@@ -335,7 +335,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     (cue,volume)=>bladeCue('karambit',cue,volume,.13),
     ()=>Math.min(.17,Math.max(0,16/9-aspect)*.21)
   );
-  const gunMotion=createGunMotion(playMotionSound);
+  const gunMotion=createGunMotion(playMotionSound,stopBladeSounds);
   const sleeveDirection=new T.Vector3(),wristUp=new T.Vector3(0,1,0);
   const wristSocket=new T.Vector3(.049,-.046,.102);
   const bayonetAdditive=new T.Quaternion(),bayonetEuler=new T.Euler(0,0,0,'YXZ');
@@ -548,7 +548,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     const melee=isMelee(id);
     if(values.reloading&&!reloadSignal)reload();reloadSignal=!!values.reloading;
     if(loading>=0){loading+=dt/loadDuration;if(loading>=1){loading=-1;reloadMagOutFired=reloadSeatFired=reloadRackPullFired=reloadRackRelFired=false;}}
-    const gPose=gunMotion.update(dt,!!current.isGlbGun,!!(values.aiming||values.reloading||loading>=0));
+    const gPose=gunMotion.update(dt,!!current.isGlbGun,!!(values.aiming||values.reloading||loading>=0||(id==='deagle'&&values.alive===false)));
     if(values.aiming&&current.isGlbGun)gunMotion.interruptDraw();
     const gImp=gunMotion.consumeImpulse();
     if(gImp){
@@ -682,7 +682,27 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
       current.hammer.rotation.x=gPose.hammerRotX-Math.min(.65,recoil*.42);
     }
     if(current.spinPivot&&current.isGlbGun){
-      current.spinPivot.rotation.set(gPose.gunSpinX,0,gPose.gunSpinZ);
+      current.spinPivot.rotation.x=gPose.gunSpinX;
+    }
+    if(current.grip){
+      current.hand.visible=!gPose.hideSupport;
+      current.root.rotation.set(0,-1.48*gPose.overhand,3.18*gPose.overhand,'ZYX');
+      // Open the grip around the index finger without moving the trigger pivot.
+      const arm=current.rightArm, pivot=current.spinPivot.position;
+      const openGrip=gPose.release, over=gPose.overhand;
+      arm.rotation.set((.04-.64*over)*openGrip,(1.06-.72*over)*openGrip,(-.23+.36*over)*openGrip,'YXZ');
+      arm.scale.setScalar(1+(.17+.24*over)*openGrip);
+      arm.position.copy(pivot).multiplyScalar(arm.scale.x).applyQuaternion(arm.quaternion).negate().add(pivot);
+      const {fingers,thumb}=current.grip;
+      thumb.rotation.set((1.27-.15*over)*openGrip,0,(-.13-.46*over)*openGrip,'ZXY');
+      thumb.scale.setScalar(1+.69*openGrip);
+      for(let i=0;i<fingers.length;i++){
+        const open=smooth(.09*i,.80+.09*i,gPose.release);
+        const {base,tip}=fingers[i];
+        base.rotation.set(0,-(.93-i*.11+.32*over)*open,(.16+i*.11+.18*over)*open);
+        tip.rotation.y=-(.63+1.18*over-i*.10)*open;
+        base.scale.setScalar(1+.38*open*over);
+      }
     }
     const offset=Math.min(current.hipX,.160*aspect),idle=1-aim;
     const throwing=id==='he'?movement:0;

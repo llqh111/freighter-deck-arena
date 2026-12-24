@@ -54,7 +54,82 @@ const DRAW_CONFIG = {
   }
 };
 
-export function createGunMotion(onSound = () => {}) {
+// Source time (s), wrist travel (m), pitch/yaw/roll (rad), turns, grip release,
+// overhand blend. Keep the spin continuous across changes of hand orientation.
+const eagleStart = 1.30;
+const eagleKeys = [
+  [ 1.300,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000,  0.00,  0.00,  0.00],
+  [ 1.480,  0.004,  0.012,  0.102,  0.530, -0.240, -0.130,  0.00,  0.00,  0.00],
+  [ 1.660,  0.014,  0.007,  0.151,  0.590, -0.240, -0.200,  0.00,  0.00,  0.00],
+  [ 1.800, -0.027, -0.025,  0.012, -0.050, -0.040, -0.130,  0.00,  0.32,  0.00],
+  [ 1.970, -0.092, -0.215, -0.010, -0.060, -0.327,  0.020,  0.40,  1.00,  0.00],
+  [ 2.180, -0.099, -0.108, -0.040,  0.020, -0.312,  0.040,  1.00,  1.00,  0.00],
+  [ 2.340, -0.105, -0.067, -0.030,  0.050, -0.299,  0.090,  1.53,  1.00,  0.00],
+  [ 2.550, -0.126, -0.109, -0.020,  0.020, -0.253,  0.100,  2.05,  1.00,  0.00],
+  [ 2.720, -0.144, -0.155,  0.000, -0.100, -0.214,  0.080,  2.59,  1.00,  0.00],
+  [ 2.880, -0.094, -0.088,  0.006,  0.040, -0.323, -0.160,  3.00,  1.00,  0.00],
+  [ 3.100, -0.049,  0.021,  0.022,  0.040, -0.420, -0.272,  3.62,  1.00,  0.00],
+  [ 3.320, -0.080, -0.022,  0.014,  0.030, -0.353, -0.182,  4.27,  1.00,  0.00],
+  [ 3.620, -0.063,  0.006,  0.008,  0.040, -0.390, -0.232,  5.25,  1.00,  0.00],
+  [ 3.930, -0.070, -0.007,  0.017,  0.020, -0.375, -0.222,  6.25,  1.00,  0.00],
+  [ 4.240, -0.062, -0.001,  0.015,  0.050, -0.392, -0.192,  7.25,  1.00,  0.00],
+  [ 4.550, -0.064,  0.013,  0.009,  0.030, -0.388, -0.212,  8.25,  1.00,  0.00],
+  [ 4.720, -0.045, -0.018,  0.022,  0.050,  0.060, -0.190,  8.85,  0.75,  0.00],
+  [ 4.830, -0.015, -0.003,  0.030,  0.100, -0.050, -0.120,  9.00,  0.00,  0.00],
+  [ 4.960,  0.015,  0.013,  0.140,  0.780, -0.400, -0.240,  9.00,  0.00,  0.00],
+  [ 5.100, -0.022, -0.047,  0.052, -0.130,  0.560, -0.490,  9.00,  0.14,  0.00],
+  [ 5.320, -0.070, -0.110,  0.123, -0.120,  0.060, -0.180,  9.08,  0.55,  0.83],
+  [ 5.480, -0.045,  0.044,  0.099, -0.040, -0.100,  0.040,  8.89,  0.86,  0.96],
+  [ 5.700, -0.072,  0.196,  0.070,  0.020, -0.170,  0.040,  8.54,  1.00,  1.00],
+  [ 5.900, -0.119,  0.197,  0.050,  0.040, -0.220,  0.130,  7.97,  1.00,  1.00],
+  [ 6.110, -0.104,  0.180,  0.069,  0.020, -0.150,  0.090,  7.28,  1.00,  1.00],
+  [ 6.300, -0.069,  0.161,  0.072,  0.010, -0.180, -0.040,  6.97,  0.93,  1.00],
+  [ 6.450, -0.072, -0.028,  0.098, -0.100,  0.080, -0.220,  7.01,  0.54,  0.94],
+  [ 6.550, -0.123, -0.129,  0.025, -0.050,  0.200, -0.170,  6.98,  0.18,  0.62],
+  [ 6.690, -0.067,  0.015,  0.062,  0.540,  0.120, -0.220,  7.00,  0.00,  0.00],
+  [ 6.820, -0.042, -0.003,  0.032,  0.100, -0.140, -0.320,  7.22,  0.92,  0.00],
+  [ 6.990, -0.064,  0.015,  0.010,  0.030, -0.388, -0.242,  7.38,  1.00,  0.00],
+  [ 7.280, -0.067, -0.005,  0.016,  0.030, -0.381, -0.172,  8.41,  1.00,  0.00],
+  [ 7.610, -0.060, -0.015,  0.019,  0.050, -0.397, -0.232,  9.50,  1.00,  0.00],
+  [ 7.930, -0.057, -0.001,  0.012,  0.040, -0.403, -0.202, 10.55,  1.00,  0.00],
+  [ 8.250, -0.066, -0.004,  0.020,  0.040, -0.383, -0.232, 11.58,  1.00,  0.00],
+  [ 8.540, -0.057,  0.014,  0.026,  0.060, -0.403, -0.232, 12.54,  0.98,  0.00],
+  [ 8.690, -0.018, -0.027,  0.014,  0.020, -0.030, -0.150, 13.00,  0.00,  0.00],
+  [ 8.840,  0.006,  0.003,  0.105,  0.610, -0.240, -0.210, 13.00,  0.00,  0.00],
+  [ 9.070,  0.019,  0.021,  0.144,  0.810, -0.460, -0.140, 13.00,  0.00,  0.00],
+  [ 9.230,  0.013,  0.009,  0.126,  0.690, -0.460, -0.120, 13.00,  0.00,  0.00],
+  [ 9.430, -0.055, -0.032, -0.020, -0.090, -0.150,  0.050, 13.00,  0.00,  0.00],
+  [ 9.680,  0.000,  0.000,  0.000,  0.000,  0.000,  0.000, 13.00,  0.00,  0.00]
+];
+
+// Monotone Hermite tangents avoid overshooting a hold or reversing the spin.
+const eagleSlopes = eagleKeys.map((key, i, keys) => key.map((v, j) => {
+  const a = keys[i-1], b = keys[i+1];
+  if (!a || !b) return 0;
+  const left = (v-a[j])/(key[0]-a[0]), right = (b[j]-v)/(b[0]-key[0]);
+  return left*right > 0 ? 2*left*right/(left+right) : 0;
+}));
+const wristFields = ['x','y','z','rx','ry','rz','gunSpinX','release','overhand'];
+function eagleInspect(pose, t) {
+  let i = 0;
+  while (i < eagleKeys.length-2 && t > eagleKeys[i+1][0]) i++;
+  const a = eagleKeys[i], b = eagleKeys[i+1], span = b[0]-a[0];
+  const u = clamp((t-a[0])/span, 0, 1), w = u*u*(3-2*u);
+  for (let j = 1; j < a.length; j++) {
+    pose[wristFields[j-1]] += a[j] + (b[j]-a[j])*w +
+      span*u*(1-u)*((1-u)*eagleSlopes[i][j]-u*eagleSlopes[i+1][j]);
+  }
+  pose.gunSpinX *= 2*Math.PI;
+  const drop = smooth(1.63,1.90,t)*(1-smooth(8.69,9.02,t));
+  pose.handX -= .13*drop;
+  pose.handY -= .36*drop;
+  pose.handZ += .04*drop;
+  pose.handRx += .42*drop;
+  pose.handRz -= .33*drop;
+  pose.hideSupport = drop >= 1;
+}
+
+export function createGunMotion(onSound = () => {}, stopSounds = () => {}) {
   let weapon = 'm4a1';
   let drawTime = 99;
   let drawDuration = 0.48;
@@ -75,7 +150,7 @@ export function createGunMotion(onSound = () => {}) {
     boltRotZ: 0,
     hammerRotX: 0,
     gunSpinX: 0,
-    gunSpinZ: 0
+    release: 0, overhand: 0, hideSupport: false
   };
 
   let pendingImpulse = null;
@@ -101,12 +176,14 @@ export function createGunMotion(onSound = () => {}) {
 
   function inspect() {
     if (drawTime < drawDuration * 0.75) return;
-    inspectDuration = weapon === 'deagle' ? 2.45 : 2.65;
+    if (weapon === 'deagle' && inspectTime < inspectDuration) return;
+    inspectDuration = weapon === 'deagle' ? eagleKeys.at(-1)[0] - eagleStart : 2.65;
     inspectTime = 0;
     firedInspectCues.clear();
   }
 
   function stopInspect() {
+    if (weapon === 'deagle' && inspectTime < inspectDuration) stopSounds();
     inspectTime = 99;
     firedInspectCues.clear();
   }
@@ -123,7 +200,8 @@ export function createGunMotion(onSound = () => {}) {
     pose.handX = pose.handY = pose.handZ = 0;
     pose.handRx = pose.handRy = pose.handRz = 0;
     pose.boltZ = pose.boltRotZ = pose.hammerRotX = 0;
-    pose.gunSpinX = pose.gunSpinZ = 0;
+    pose.gunSpinX = pose.release = pose.overhand = 0;
+    pose.hideSupport = false;
 
     if (!isActiveFirearm || !DRAW_CONFIG[weapon]) return pose;
 
@@ -238,60 +316,17 @@ export function createGunMotion(onSound = () => {}) {
       pose.rx += Math.sin(t * Math.PI * 3.5) * 0.008 * settle * w;
     }
 
-    // CS2-style firearm inspect:
-    // Desert Eagle gets the iconic rare continuous index-finger spinning flourish + catch snap!
-    if (blockInspect) { inspectTime = 99; firedInspectCues.clear(); }
+    if (blockInspect) stopInspect();
     if (inspectTime < inspectDuration) {
       inspectTime += dt;
       const u = clamp(inspectTime / inspectDuration, 0, 1);
 
       if (weapon === 'deagle') {
-        const enter = smooth(0.0, 0.14, u);
-        const exit = 1 - smooth(0.84, 1.0, u);
-        const env = enter * exit;
-        // 3 continuous forward revolutions around trigger guard (smooth ramp-up -> spin -> crisp catch)
-        const spinU = clamp((u - 0.12) / 0.68, 0, 1);
-        const spinEase = spinU < 0.5
-          ? 2 * spinU * spinU
-          : 1 - ((-2 * spinU + 2) ** 2) * 0.5;
-        const revolutions = 3;
-        const spinAngle = -spinEase * revolutions * Math.PI * 2;
-        const spinActive = smooth(0.10, 0.18, u) * (1 - smooth(0.76, 0.84, u));
-        const catchPulse = pulse(0.78, 0.88, u);
-
-        // Timed CS2 spin whooshes & crisp catch snap
-        const spinCues = [
-          {at: 0.24, kind: 'gunSpinWhoosh', vol: 0.62},
-          {at: 0.68, kind: 'gunSpinWhoosh', vol: 0.72},
-          {at: 1.14, kind: 'gunSpinWhoosh', vol: 0.68},
-          {at: 1.56, kind: 'gunSpinWhoosh', vol: 0.56},
-          {at: 1.96, kind: 'gunSlideClick', vol: 0.90, impulse: {z: -0.22, p: 0.58, r: -0.38, camP: 0.0032, camR: -0.0034}}
-        ];
-        for (let i = 0; i < spinCues.length; i++) {
-          if (!firedInspectCues.has(i) && inspectTime >= spinCues[i].at) {
-            firedInspectCues.add(i);
-            const c = spinCues[i];
-            onSound({kind: c.kind, weapon: 'deagle', volume: c.vol, pan: 0.10});
-            if (c.impulse) pendingImpulse = c.impulse;
-          }
+        eagleInspect(pose, eagleStart + inspectTime);
+        if (!firedInspectCues.has(0)) {
+          firedInspectCues.add(0);
+          onSound({kind:'eagleInspect', weapon, volume:.88, pan:.10, handling:true});
         }
-
-        // Lift pistol into hero view, pump wrist gently with each spin, snap on catch
-        const wristBob = Math.sin(spinEase * revolutions * Math.PI * 2) * 0.011 * spinActive;
-        pose.x += env * -0.036;
-        pose.y += env * 0.036 + wristBob + catchPulse * 0.010;
-        pose.z += env * -0.020 - catchPulse * 0.012;
-        pose.rx += env * 0.08 + Math.cos(spinEase * revolutions * Math.PI * 2) * 0.05 * spinActive + catchPulse * 0.12;
-        pose.ry += env * -0.26;
-        pose.rz += env * -0.22 - spinActive * 0.10;
-        pose.gunSpinX = spinAngle;
-        pose.gunSpinZ = Math.sin(spinU * Math.PI) * 0.14;
-
-        // Left support hand drops cleanly away during the one-handed spin, then sweeps back to cup grip!
-        const leftDrop = smooth(0.0, 0.12, u) * (1 - smooth(0.80, 0.96, u));
-        pose.handX += -leftDrop * 0.095;
-        pose.handY += -leftDrop * 0.21;
-        pose.handZ += leftDrop * 0.07;
       } else {
         if ((weapon === 'ak47' || weapon === 'm4a1') && inspectTime >= .36 && !firedInspectCues.has(0)) {
           firedInspectCues.add(0);
