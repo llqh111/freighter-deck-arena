@@ -499,6 +499,7 @@ body[data-mode=menu]{--edge:clamp(24px,5vw,100px);--top:clamp(76px,12vh,118px);-
 .settleStrip .dot{font-style:normal;opacity:.45}
 .settleStrip.warn,.settleWarn{margin:6px 0;padding:7px 10px;border-left:3px solid var(--red);background:#3c1a18b0;color:#ffd9d2;font-size:13px}
 .settleActions{margin-top:10px}
+.dialogResumeActions{position:sticky;bottom:0;margin-top:16px;padding:10px 0 4px;background:#17242a;border-top:1px solid var(--border);z-index:2}
 dialog#panel[data-dialog="end"] .settleActions{position:sticky;bottom:0;padding-top:6px;background:#17242a;z-index:2}
 dialog#panel[data-dialog="end"] .fullStatsDrawer{margin-top:6px;padding-top:6px}
 dialog#panel[data-dialog="end"] .fullStatsDrawer summary{cursor:pointer;font-size:13px;color:#c7d8d4;user-select:none}

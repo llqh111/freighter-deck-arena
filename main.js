@@ -84,7 +84,8 @@ addEventListener('keydown',()=>deckAudio.prime(),{once:true});
 const canvas=$('viewport'), panel=$('panel'), coarse=matchMedia('(pointer:coarse)').matches;
 let renderer,world,match,localMatch,onlineMatch,view, elapsed=0, mode='menu', dialogKind='',lockPending=false, frameDirty=true, lastIdleRender=0;
 let sensitivity=1, sound=true, draggingMouse=false, touchLook=null, locker=0;
-let pointerLockFailed=false;
+let pointerLockFailed=false, unadjustedSupported=true, lockToken=0, expectedRelease=false, lockFromUnadjusted=false, lockUsedPromise=false;
+let dialogCleanup=null;
 try {sensitivity=Number(localStorage.getItem('df-sensitivity'))||1;sound=localStorage.getItem('df-sound')!=='off';}catch{}
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(72,1,.06,550);
 const fly=new T.PerspectiveCamera(51,1,.15,550);
@@ -96,8 +97,12 @@ function icon(key){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 function setSound(){deckAudio.enable(sound && mode==='playing');match?.input('sound',sound);if(!sound)globalThis.speechSynthesis?.cancel();$('sound').innerHTML=icon(sound?'sound':'mute');$('sound').setAttribute('aria-label',sound?'关闭声音':'开启声音');$('sound').setAttribute('aria-pressed',String(sound));try{localStorage.setItem('df-sound',sound?'on':'off');}catch{}}
 $('options').innerHTML=icon('options');setSound();
 $('sound').onclick=()=>{sound=!sound;setSound();};
-function setMode(next){fireFingers.clear();mobileCrouch=false;document.querySelector('[data-touch=crouch]').setAttribute('aria-pressed','false');if(next!=='playing'){fpsAdvisor.resetWindow();globalThis.speechSynthesis?.cancel();}if(next==='menu')$('notice').hidden=true;$('roster').hidden=true;mode=next;frameDirty=true;draggingMouse=false;touchLook=null;deckAudio.enable(sound && next==='playing');document.body.dataset.mode=mode;$('hud').hidden=mode==='menu';$('touch').hidden=!(coarse&&mode==='playing');}
+function setMode(next){fireFingers.clear();mobileCrouch=false;document.querySelector('[data-touch=crouch]').setAttribute('aria-pressed','false');if(next!=='playing'){lockToken++;lockPending=false;clearTimeout(locker);fpsAdvisor.resetWindow();globalThis.speechSynthesis?.cancel();}if(next==='menu')$('notice').hidden=true;$('roster').hidden=true;mode=next;frameDirty=true;draggingMouse=false;touchLook=null;deckAudio.enable(sound && next==='playing');document.body.dataset.mode=mode;$('hud').hidden=mode==='menu';$('touch').hidden=!(coarse&&mode==='playing');}
+function clearDialogCleanup(){if(dialogCleanup){dialogCleanup();dialogCleanup=null;}}
 function showDialog(kind,sub,title,html){
+  clearDialogCleanup();
+  lockToken++;lockPending=false;clearTimeout(locker);
+  if(document.pointerLockElement===canvas)release();
   dialogKind=kind;panel.dataset.dialog=kind;$('panelSub').textContent=sub;$('panelTitle').textContent=title;$('panelContent').innerHTML=html;
   if(!panel.open)panel.showModal();
 }
@@ -319,8 +324,13 @@ function armory(inGame=false){
         :'<div class="sectionTitle">主武器 PRIMARY</div>'+choices(prefs.primary)))+
       '<div class="sectionTitle">近战武器 MELEE（F / Y 检视 · R 把玩）</div>'+meleeChoices(prefs.melee)+
     selectors(prefs,['akFinish','m4Finish','awmFinish','mp5Finish','deagleFinish','butterflyFinish','karambitFinish','m9Finish','kunaiFinish'])+
-    '<p class="panelNote">'+note+'</p>');
+    '<p class="panelNote">'+note+'</p>'+
+    (inGame?'<div class="actions dialogResumeActions"><button id="loadoutResume" type="button" class="primary">返回对局</button><button id="loadoutToPause" type="button" class="secondary">暂停菜单</button></div>':''));
   bindPrefs();
+  if(inGame){
+    const back=$('loadoutResume');if(back)back.onclick=resume;
+    const toPause=$('loadoutToPause');if(toPause)toPause.onclick=pauseUI;
+  }
   for(const b of panel.querySelectorAll('[data-weapon]'))b.onclick=()=>{
     if(pistol||gunGame)return;
     prefs.primary=b.dataset.weapon;save();summary();
@@ -334,14 +344,19 @@ function armory(inGame=false){
   };
 }
 function crosshairStudio(){
-  showDialog('crosshair','CROSSHAIR STUDIO','准星工坊',studioMarkup());
+  const inMatch=mode==='paused';
+  showDialog('crosshair','CROSSHAIR STUDIO','准星工坊',studioMarkup()+(inMatch?'<div class="actions dialogResumeActions"><button id="crosshairResume" type="button" class="primary">返回对局</button><button id="crosshairToPause" type="button" class="secondary">返回暂停菜单</button></div>':''));
   panel.scrollTop=0;
   const refresh=bindCrosshairStudio(panel,crosshairCfg,cfg=>{
     crosshairCfg=saveCrosshair(cfg);
     updateCrosshair();
   });
+  if(inMatch){
+    const back=$('crosshairResume');if(back)back.onclick=resume;
+    const toPause=$('crosshairToPause');if(toPause)toPause.onclick=pauseUI;
+  }
   window.addEventListener('resize',refresh);
-  panel.addEventListener('close',()=>window.removeEventListener('resize',refresh),{once:true});
+  dialogCleanup=()=>window.removeEventListener('resize',refresh);
 }
 function mountHiddenDiff(group){
   if(!group||group.querySelector('[data-value='+hiddenDiff[0]+']'))return;
@@ -392,7 +407,7 @@ function controlRows(){
 function settings(){
   stopRebind();
   let ranges='';for(const [id,name,min,max,step,value] of [['sens','视角灵敏度',.2,3,.05,sensitivity],['fov','视野',65,100,1,prefs.fov],['vol','音量',0,1,.05,prefs.vol]])ranges+='<div class="row"><label for="'+id+'">'+name+'</label><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"><output>'+value+'</output></div>';
-  showDialog('settings','CONTROLS','设置与操作',ranges+selectors(prefs,['wheel','tod','quality'])+'<div class="row"><span>自定义准星</span><button id="openXhFromSet" class="secondary">打开准星工坊</button></div>'+controlRows()+'<div class="row"><span>游戏声音</span><button id="audioToggle" class="secondary">'+(sound?'开启':'关闭')+'</button></div>'+(mode==='paused'?'<div class="actions"><button id="settingsResume" class="primary">返回对局</button></div>':'')+'<p class="panelNote">爪刀模型 <a href="https://sketchfab.com/3d-models/low-poly-karambit-bicagi-9f48d6ee01584347ad54df3526170bd9" target="_blank" rel="noopener">OldTÜRK34</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · 已适配握持与材质</p>');
+  showDialog('settings','CONTROLS','设置与操作',ranges+selectors(prefs,['wheel','tod','quality'])+'<div class="row"><span>自定义准星</span><button id="openXhFromSet" class="secondary">打开准星工坊</button></div>'+controlRows()+'<div class="row"><span>游戏声音</span><button id="audioToggle" class="secondary">'+(sound?'开启':'关闭')+'</button></div><p class="panelNote">爪刀模型 <a href="https://sketchfab.com/3d-models/low-poly-karambit-bicagi-9f48d6ee01584347ad54df3526170bd9" target="_blank" rel="noopener">OldTÜRK34</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · 已适配握持与材质</p>'+(mode==='paused'?'<div class="actions dialogResumeActions"><button id="settingsResume" type="button" class="primary">返回对局</button><button id="settingsToPause" type="button" class="secondary">返回暂停菜单</button></div>':''));
   for(const el of panel.querySelectorAll('input'))el.oninput=()=>{
     el.nextElementSibling.value=el.value;if(el.id==='sens'){sensitivity=+el.value;try{localStorage.setItem('df-sensitivity',sensitivity);}catch{}}
     else{prefs[el.id]=+el.value;applyPref(el.id);}
@@ -415,8 +430,12 @@ function settings(){
   $('openXhFromSet').onclick=crosshairStudio;
   const setResume=$('settingsResume');
   if(setResume)setResume.onclick=resume;
+  const setToPause=$('settingsToPause');
+  if(setToPause)setToPause.onclick=pauseUI;
   if(location.protocol!=='file:'){
-    const download=document.createElement('a');download.className='offline';download.href='./transport-ship.html';download.download='运输船-离线版.html';download.textContent='下载单文件离线版';$('panelContent').append(download);
+    const download=document.createElement('a');download.className='offline';download.href='./transport-ship.html';download.download='运输船-离线版.html';download.textContent='下载单文件离线版';
+    const sticky=$('panelContent').querySelector('.dialogResumeActions');
+    if(sticky)sticky.before(download);else $('panelContent').append(download);
   }
   $('audioToggle').onclick=()=>{sound=!sound;setSound();$('audioToggle').textContent=sound?'开启':'关闭';};
 }
@@ -583,25 +602,87 @@ $('openMap').onclick=()=>{
 };
 function notify(msg){$('notice').hidden=false;$('notice').textContent=msg;clearTimeout(notify.timer);notify.timer=setTimeout(()=>{$('notice').hidden=true;},4200);}
 function lock(){
-  if(coarse||document.pointerLockElement===canvas)return;
-  if(!canvas.requestPointerLock){notify('拖动鼠标转向，按住左键开火。');return;}
+  if(coarse||mode!=='playing'||panel.open)return;
+  if(document.pointerLockElement===canvas&&!expectedRelease)return;
+  if(!canvas.requestPointerLock){
+    pointerLockFailed=true;
+    notify('拖动鼠标转向，按住左键开火。');
+    return;
+  }
+  const token=++lockToken;
   pointerLockFailed=false;
-  lockPending=true;clearTimeout(locker);locker=setTimeout(()=>{lockPending=false;},700);
-  const unavailable=()=>{
-    lockPending=false;pointerLockFailed=true;
-    notify('无法锁定鼠标，拖动转向，按住左键开火。');
+  lockPending=true;
+  lockFromUnadjusted=false;
+  lockUsedPromise=false;
+  clearTimeout(locker);
+  locker=setTimeout(()=>{if(token===lockToken)lockPending=false;},700);
+  const stale=()=>token!==lockToken||mode!=='playing'||panel.open;
+  const onLocked=()=>{
+    if(stale()){
+      if(document.pointerLockElement===canvas)release();
+      return;
+    }
+    lockPending=false;clearTimeout(locker);
+    pointerLockFailed=false;
   };
-  const fallback=()=>{
-    try{const req=canvas.requestPointerLock();req?.catch(unavailable);}
-    catch{unavailable();}
+  const onError=err=>{
+    if(stale())return;
+    lockPending=false;clearTimeout(locker);
+    const name=err?.name||'';
+    const transient=name==='SecurityError'||name==='WrongDocumentError'||name==='AbortError'||name==='InvalidStateError';
+    if(transient){
+      if(document.pointerLockElement!==canvas)notify('点击画面锁定鼠标视角');
+    }else{
+      pointerLockFailed=true;
+      notify('无法锁定鼠标，拖动转向，按住左键开火。');
+    }
   };
+  const tryPlain=()=>{
+    if(stale())return;
+    lockFromUnadjusted=false;
+    try{
+      const req=canvas.requestPointerLock();
+      if(req&&typeof req.then==='function'){
+        lockUsedPromise=true;
+        req.then(onLocked,onError);
+      }
+    }catch(err){onError(err);}
+  };
+  if(!unadjustedSupported){tryPlain();return;}
+  lockFromUnadjusted=true;
   try{
     const req=canvas.requestPointerLock({unadjustedMovement:true});
-    if(req&&typeof req.catch==='function')req.catch(fallback);
-  }catch{fallback();}
+    if(req&&typeof req.then==='function'){
+      lockUsedPromise=true;
+      req.then(onLocked,err=>{
+        if(stale())return;
+        if(err?.name==='NotSupportedError'||err?.name==='TypeError'){
+          unadjustedSupported=false;
+          tryPlain();
+        }else{
+          onError(err);
+        }
+      });
+    }
+  }catch(err){
+    if(err?.name==='NotSupportedError'||err?.name==='TypeError'||!err?.name){
+      unadjustedSupported=false;
+      tryPlain();
+    }else{
+      onError(err);
+    }
+  }
 }
-function release(){if(document.pointerLockElement)document.exitPointerLock();}
-function closePanel(){stopRebind();if(panel.open)panel.close();dialogKind='';}
+function release(){
+  lockToken++;
+  lockPending=false;
+  clearTimeout(locker);
+  if(document.pointerLockElement){
+    expectedRelease=true;
+    try{document.exitPointerLock();}catch{expectedRelease=false;}
+  }
+}
+function closePanel(){clearDialogCleanup();stopRebind();if(panel.open)panel.close();dialogKind='';}
 function resetFeedback(){clearAnnouncement();clearCombatOverlays();deckAudio.reset();$('feed').replaceChildren();$('notice').hidden=true;}
 let firstHintTimer=0, firstHintActive=false;
 function dismissFirstHint(){
@@ -635,7 +716,9 @@ function start(extraOpts={}){
   resetFeedback();closePanel();setMode('playing');setSound();
   const sz=currentPlayersCount();
   match.start({...prefs,debug:localMapInspect,size:sz,players:sz,goal:roundGoal(),roster:opts.roster||null});
-  match.input('fov',prefs.fov);canvas.focus();lock();
+  match.input('fov',prefs.fov);
+  fireGraceUntil=Math.max(fireGraceUntil,performance.now()+140);
+  canvas.focus({preventScroll:true});lock();
   if(careerStore.getProfile().overview.matches===0)showFirstHint();
   else dismissFirstHint();
 }
@@ -655,8 +738,11 @@ function botWeapon(){
   showDialog('botWeapon','1V1 DUEL','电脑对手武器',
     selectors(prefs,['botPrimary'])+
     '<p class="panelNote" id="botWeaponState">切换对当前对局立即生效：电脑存活时会在它下次复活后换枪。「跟随玩家」会同步你此刻装备的主武器。</p>'+
-    '<p class="panelNote">把电脑钉在一把枪上，就是最省事的专项练习：AWM 练爆头线与卡点反制，MP5 练近距离身法拉扯，AK 练中距离压枪对枪。好友房不受此项影响。</p>');
+    '<p class="panelNote">把电脑钉在一把枪上，就是最省事的专项练习：AWM 练爆头线与卡点反制，MP5 练近距离身法拉扯，AK 练中距离压枪对枪。好友房不受此项影响。</p>'+
+    '<div class="actions dialogResumeActions"><button id="botWeaponResume" type="button" class="primary">返回对局</button><button id="botWeaponToPause" type="button" class="secondary">返回暂停菜单</button></div>');
   bindPrefs();
+  $('botWeaponResume').onclick=resume;
+  $('botWeaponToPause').onclick=pauseUI;
 }
 function stopOnlineMatch(){
   if(!onlineMatch)return;
@@ -689,7 +775,12 @@ const duelRoom=createDuelRoom({
     }else if(packet.type==='event'||packet.type==='fx'||packet.type==='view')match.visual(packet);
   }
 });
-function resume(){closePanel();setMode('playing');match.resume();canvas.focus();lock();}
+function resume(){
+  if(!match||mode!=='paused')return;
+  closePanel();setMode('playing');match.clearKeys?.();match.resume();
+  fireGraceUntil=Math.max(fireGraceUntil,performance.now()+140);
+  canvas.focus({preventScroll:true});lock();
+}
 function toMenu(){dismissFirstHint();resetFeedback();duelRoom.leave();stopOnlineMatch();localMatch?.clearScene();closePanel();release();setMode('menu');switchMap(currentMap().id);drawMap($('chart'),null,true);summary();}
 function renderFpsAdviceBanner(){
   const prompt=fpsAdvisor.consumePrompt(prefs.quality);
@@ -721,10 +812,23 @@ function pauseUI(){
   showDialog('pause','MATCH MENU',onlineMatch?'好友对局进行中':'对局已暂停',fpsBanner+'<div class="actions"><button id="resume" class="primary">继续对局</button>'+swapButton+(botSwap?'<button id="inBotWeapon" class="secondary">电脑武器</button>':'')+'<button id="inCrosshair" class="secondary">自定义准星</button><button id="inBoard" class="secondary">查看战绩</button><button id="inSettings" class="secondary">设置与操作</button><button id="leave" class="secondary">返回甲板首页</button></div>');
   bindFpsAdviceBanner();
   if(swapButton)$('inLoadout').onclick=()=>armory(true);
-  if(botSwap)$('inBotWeapon').onclick=botWeapon;$('inCrosshair').onclick=crosshairStudio;$('inBoard').onclick=()=>showDialog('board','SCOREBOARD',match.state.solo?'个人排行':'团队战绩',board(match.state));$('resume').onclick=resume;$('inSettings').onclick=settings;$('leave').onclick=toMenu;
+  if(botSwap)$('inBotWeapon').onclick=botWeapon;$('inCrosshair').onclick=crosshairStudio;$('inBoard').onclick=()=>{showDialog('board','SCOREBOARD',match.state.solo?'个人排行':'团队战绩',board(match.state)+'<div class="actions dialogResumeActions"><button id="boardResume" type="button" class="primary">返回对局</button><button id="boardToPause" type="button" class="secondary">返回暂停菜单</button></div>');$('boardResume').onclick=resume;$('boardToPause').onclick=pauseUI;};$('resume').onclick=resume;$('inSettings').onclick=settings;$('leave').onclick=toMenu;
 }
-function dismiss(){if(dialogKind==='duelRoom'){duelRoom.leave();closePanel();return;}if(dialogKind==='duelEnter'){resume();return;}if(dialogKind==='loadout'){resume();return;}if(dialogKind==='end'){if(onlineMatch)duelRoom.lobby();else toMenu();return;}if(dialogKind==='pause'){resume();return;}closePanel();if(mode==='paused')pauseUI();}
-$('closePanel').onclick=dismiss;panel.oncancel=e=>{e.preventDefault();dismiss();};
+function dismiss(fromCancel=false){
+  if(dialogKind==='duelRoom'){duelRoom.leave();closePanel();return;}
+  if(dialogKind==='end'){if(onlineMatch)duelRoom.lobby();else toMenu();return;}
+  if(dialogKind==='duelEnter'||dialogKind==='loadout'||dialogKind==='pause'){
+    if(fromCancel&&navigator.userActivation&&!navigator.userActivation.isActive){
+      if(dialogKind==='loadout'){pauseUI();return;}
+      $(dialogKind==='duelEnter'?'duelEnter':'resume')?.focus();
+      notify('点击按钮恢复视角锁定');
+      return;
+    }
+    resume();return;
+  }
+  closePanel();if(mode==='paused')pauseUI();
+}
+$('closePanel').onclick=()=>dismiss(false);panel.oncancel=e=>{e.preventDefault();dismiss(true);};
 $('deploy').onclick=chooseOpponent;$('pauseHud').onclick=pauseUI;
 let calloutAnimation,hitAnimation,damageAnimation,bearingAnimation,breachBannerAnim;
 let activeHitPriority=0,activeHitUntil=0,wasPlayerAlive=true;
@@ -1428,7 +1532,7 @@ window.addEventListener('mousedown',e=>{
     commitRebind(mouseCode(e.button));
     return;
   }
-  if(mode!=='playing'||e.sourceCapabilities?.firesTouchEvents)return;
+  if(mode!=='playing'||panel.open||e.sourceCapabilities?.firesTouchEvents)return;
   if(e.target!==canvas&&document.pointerLockElement!==canvas)return;
   if(e.button>=1)e.preventDefault();
   if(!coarse&&canvas.requestPointerLock&&document.pointerLockElement!==canvas&&!(match.state.breach&&pointerLockFailed)){
@@ -1436,7 +1540,7 @@ window.addEventListener('mousedown',e=>{
     e.preventDefault();
     return;
   }
-  if(document.pointerLockElement===canvas&&performance.now()<lockGraceUntil){
+  if(performance.now()<fireGraceUntil){
     e.preventDefault();
     return;
   }
@@ -1453,7 +1557,7 @@ window.addEventListener('mouseup',e=>{
   draggingMouse=!!(e.buttons&3);
   dispatchBind(mouseCode(e.button),false,false);
 });
-let lockGraceUntil=0,skipMoves=0,recentMoveMag=0,lastMoveTs=0;
+let lockGraceUntil=0,fireGraceUntil=0,skipMoves=0,recentMoveMag=0,lastMoveTs=0;
 document.addEventListener('mousemove',e=>{
   const locked=document.pointerLockElement===canvas;
   if(mode!=='playing'||(!locked&&!draggingMouse))return;
@@ -1484,9 +1588,33 @@ canvas.addEventListener('lostpointercapture',e=>{if(touchLook?.id===e.pointerId)
 let hadLock=false;
 document.addEventListener('pointerlockchange',()=>{
   const active=document.pointerLockElement===canvas;
-  if(active){lockGraceUntil=performance.now()+85;skipMoves=2;recentMoveMag=0;lastMoveTs=0;}
-  if(hadLock&&!active&&mode==='playing')pauseUI();
-  hadLock=active;lockPending=false;
+  if(active){
+    expectedRelease=false;
+    if(mode!=='playing'||panel.open){
+      hadLock=true;
+      release();
+      return;
+    }
+    lockGraceUntil=performance.now()+85;fireGraceUntil=Math.max(fireGraceUntil,lockGraceUntil);skipMoves=2;recentMoveMag=0;lastMoveTs=0;
+    pointerLockFailed=false;
+    if($('notice').textContent==='点击画面锁定鼠标视角')$('notice').hidden=true;
+    hadLock=true;lockPending=false;clearTimeout(locker);
+    return;
+  }
+  const wasExpected=expectedRelease;
+  expectedRelease=false;
+  if(hadLock&&mode==='playing'&&!wasExpected&&!lockPending)pauseUI();
+  hadLock=false;
+  if(!wasExpected){lockPending=false;clearTimeout(locker);}
+});
+document.addEventListener('pointerlockerror',()=>{
+  if(mode!=='playing'||panel.open){lockPending=false;clearTimeout(locker);return;}
+  if(lockPending&&lockFromUnadjusted&&!lockUsedPromise){
+    unadjustedSupported=false;
+    lock();
+    return;
+  }
+  lockPending=false;clearTimeout(locker);
 });
 addEventListener('blur',()=>{fpsAdvisor.resetWindow();if(mode==='playing')pauseUI();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){fpsAdvisor.resetWindow();if(mode==='playing')pauseUI();}});
