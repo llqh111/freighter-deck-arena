@@ -450,7 +450,7 @@ export function buildAlleyWorld(scene) {
 
   for (const hs of houses) {
     block(hs.x, hs.z, hs.w, hs.d, 0, hs.h, hs.col, {material: 'stone', style: 'building'}, {skin: hs.skin});
-    put(hs.x, 0.24, hs.z, hs.w + 0.14, 0.48, hs.d + 0.14, stoneTrim, null, {skin: 'bridge'});
+    put(hs.x, 0.24, hs.z, hs.w + 0.02, 0.48, hs.d + 0.02, stoneTrim, null, {skin: 'bridge'});
     put(hs.x, hs.h + 0.14, hs.z, hs.w + 0.24, 0.28, hs.d + 0.24, stoneTrim, null, {skin: 'bridge'});
 
     if (hs.roof === 'gable') {
@@ -458,7 +458,7 @@ export function buildAlleyWorld(scene) {
       put(hs.x, hs.h + 0.80, hs.z, hs.w - 1.8, 0.34, hs.d - 0.2, '#5a524c', null, {skin: 'slate'});
       put(hs.x, hs.h + 1.06, hs.z, hs.w - 3.6, 0.22, hs.d - 0.2, '#4d4641', null, {skin: 'slate'});
       // 西侧面向 1道 的老城铁艺阳台
-      put(hs.x - hs.w / 2 - 0.34, 3.05, hs.z, 0.68, 0.18, 4.8, stoneTrim, null, {skin: 'bridge'});
+      block(hs.x - hs.w / 2 - 0.34, hs.z, 0.68, 4.8, 2.96, 3.14, stoneTrim, {material: 'stone', style: 'building'}, {skin: 'bridge'});
       put(hs.x - hs.w / 2 - 0.64, 3.82, hs.z, 0.08, 0.08, 4.7, ironMat);
       for (let dz = -2.2; dz <= 2.25; dz += 0.44) {
         put(hs.x - hs.w / 2 - 0.64, 3.46, hs.z + dz, 0.05, 0.70, 0.05, ironMat);
@@ -485,8 +485,8 @@ export function buildAlleyWorld(scene) {
         put(wx, 3.55, hs.z + wz, 0.10, 1.04, 0.80, darkTimber, null, {skin: 'woodDark'});
         put(wx + faceX * 0.04, 3.55, hs.z + wz, 0.04, 0.86, 0.62, hs.x < 0 ? shutterBlue : '#6f5940', null, {noMap: true});
       }
-      put(wx, 1.46, hs.z - 0.7, 0.12, 2.20, 1.20, darkTimber, null, {skin: 'woodDark'});
-      put(wx + faceX * 0.05, 1.42, hs.z - 0.7, 0.05, 1.98, 0.98, '#4a3a2b', null, {skin: 'woodDark'});
+      put(hs.x + faceX * (hs.w / 2 + 0.012), 1.46, hs.z - 0.7, 0.024, 2.20, 1.20, darkTimber, null, {skin: 'woodDark'});
+      put(hs.x + faceX * (hs.w / 2 + 0.026), 1.42, hs.z - 0.7, 0.012, 1.98, 0.98, '#4a3a2b', null, {skin: 'woodDark'});
       // 面向 1道 / 3道 或中路外侧安装四斜撑木雨檐
       if ((hs.x < 0 && faceX === 1) || (hs.x > 0 && faceX === -1)) {
         const ex = hs.x + faceX * (hs.w / 2 + 0.42);
@@ -543,7 +543,7 @@ export function buildAlleyWorld(scene) {
   for (const sz of [-1, 1]) {
     for (const sx of [-1, 1]) {
       block(sx * 1.92, sz * 2.33, 2.34, 0.24, BRIDGE_TOP, BRIDGE_TOP + 0.84, bridgeCol, {material: 'stone'}, {skin: 'bridge'});
-      put(sx * 1.92, BRIDGE_TOP + 0.88, sz * 2.33, 2.42, 0.08, 0.32, stoneTrim, null, {skin: 'bridge'});
+      block(sx * 1.92, sz * 2.33, 2.42, 0.32, BRIDGE_TOP + 0.84, BRIDGE_TOP + 0.92, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'bridge'});
     }
   }
 
@@ -573,9 +573,9 @@ export function buildAlleyWorld(scene) {
     const lz = sz * 10.55;
     block(0, lz, 6.20, 0.56, 3.25, 4.85, stuccoPale, {material: 'stone', style: 'wall'}, {skin: 'cool'});
     put(0, 4.96, lz, 6.32, 0.22, 0.72, stoneTrim, null, {skin: 'bridge'});
-    // 两侧墙角贴壁门柱装饰（不缩窄中路）
+    // 两侧墙角贴壁门柱（实体碰撞，杜绝透过视觉墙角单向穿射）
     for (const sx of [-1, 1]) {
-      put(sx * 2.98, 1.62, lz, 0.24, 3.25, 0.62, stoneTrim, null, {skin: 'bridge'});
+      block(sx * 2.98, lz, 0.24, 0.62, 0, 3.25, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'bridge'});
     }
   }
   // 东西上桥入口顶部拱梁（y = 3.25..4.85m，不挡上桥通行与视野）
@@ -605,15 +605,15 @@ export function buildAlleyWorld(scene) {
     // 左右条石拱门门垛（复刻视频 00:06 灰砖石砌门框）
     block(-16.55, doorZ, 0.90, 0.68, 0, 4.85, bridgeCol, {material: 'stone', style: 'wall'}, {skin: 'bridge'});
     block(-11.25, doorZ, 0.90, 0.68, 0, 4.85, bridgeCol, {material: 'stone', style: 'wall'}, {skin: 'bridge'});
-    // 门洞上方条石过梁 (y = 2.82..4.85m) + 阶梯弧角拱肩 + 深色木门框
+    // 门洞上方条石过梁 (y = 2.82..4.85m) + 阶梯弧角拱肩 + 深色木门框（全部具备实体碰撞）
     block(-13.90, doorZ, 4.40, 0.62, doorH, 4.85, bridgeCol, {material: 'stone', style: 'wall'}, {skin: 'bridge'});
-    put(-13.90, doorH - 0.04, doorZ, 4.48, 0.14, 0.72, darkTimber, null, {skin: 'woodDark'});
+    block(-13.90, doorZ, 4.48, 0.72, doorH - 0.11, doorH + 0.03, darkTimber, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
     put(-13.90, 4.96, doorZ, 6.24, 0.22, 0.78, stoneTrim, null, {skin: 'bridge'});
-    // 石拱双角微斜倒角装饰（还原视频石拱门轮廓）
-    put(-15.92, doorH - 0.18, doorZ, 0.34, 0.36, 0.70, stoneTrim, null, {skin: 'bridge'});
-    put(-11.88, doorH - 0.18, doorZ, 0.34, 0.36, 0.70, stoneTrim, null, {skin: 'bridge'});
+    // 石拱双角倒角拱肩（实体碰撞）
+    block(-15.92, doorZ, 0.34, 0.70, doorH - 0.36, doorH, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'bridge'});
+    block(-11.88, doorZ, 0.34, 0.70, doorH - 0.36, doorH, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'bridge'});
     for (const jx of [-16.06, -11.74]) {
-      put(jx, doorH * 0.5, doorZ, 0.18, doorH, 0.70, darkTimber, null, {skin: 'woodDark'});
+      block(jx, doorZ, 0.18, 0.70, 0, doorH, darkTimber, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
     }
     // 门槛地面暗色金属排水铁栅（视频 00:06 / 00:46 门下标志性铁栅！）
     put(-13.90, 0.016, doorZ, 4.35, 0.03, 0.68, ironMat);
@@ -629,9 +629,9 @@ export function buildAlleyWorld(scene) {
     solid(rx, rz, leafW, leafThick, 0, doorH, {yaw: yawR, material: 'wood', style: 'door'});
   }
 
-  put(-15.9, 3.78, -0.1, 2.20, 0.24, 9.0, stuccoPale, null, {skin: 'cool'});
+  block(-15.9, -0.1, 2.20, 9.0, 3.66, 3.90, stuccoPale, {material: 'stone', style: 'wall'}, {skin: 'cool'});
   for (const pz of [-4.3, -1.4, 1.4, 4.1]) {
-    put(-14.92, 1.88, pz, 0.20, 3.76, 0.20, stoneTrim, null, {skin: 'bridge'});
+    block(-14.92, pz, 0.20, 0.20, 0, 3.76, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'bridge'});
   }
   block(-16.0, -0.1, 1.9, 4.2, 0, 0.54, bridgeCol, {walkSurface: true, material: 'stone', style: 'ramp'}, {skin: 'bridge'});
   for (const sz of [-1, 1]) {
@@ -652,7 +652,7 @@ export function buildAlleyWorld(scene) {
   // =========================================================================
   put(15.75, 3.58, -5.8, 2.50, 0.12, 5.0, awningMat, new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), 0.14));
   for (const pz of [-8.1, -3.5]) {
-    put(14.58, 1.78, pz, 0.14, 3.56, 0.14, darkTimber, null, {skin: 'woodDark'});
+    block(14.58, pz, 0.14, 0.14, 0, 3.56, darkTimber, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
   }
   crate(15.85, -6.0, 1.24, 1.24, 0, 1.24);
   crate(16.05, -9.6, 1.22, 1.22, 0, 1.24);
@@ -666,7 +666,7 @@ export function buildAlleyWorld(scene) {
   crate(16.20, 5.7, 1.22, 1.22, 0.54, 1.84);
   // 3道中段经典毛石矮护墙（复刻视频 01:20 侧巷石砌矮墙掩体）
   block(15.85, 0.0, 1.32, 2.40, 0, 1.18, bridgeCol, {material: 'stone', style: 'wall'}, {skin: 'bridge'});
-  put(15.85, 1.21, 0.0, 1.44, 0.08, 2.52, stoneTrim, null, {skin: 'bridge'});
+  block(15.85, 0.0, 1.44, 2.52, 1.17, 1.25, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'bridge'});
 
   // =========================================================================
   // 6. 南北防堵家出生区 + 经典「白房」方窗架点位 (z ∈ [±14.2, ±19.6])
@@ -691,15 +691,15 @@ export function buildAlleyWorld(scene) {
       block(side * 16.15, wz, 1.70, 0.78, 0, 4.55, whiteWash, {material: 'stone', style: 'wall'}, {skin: 'white'});
       block(side * 14.55, wz, 1.50, 0.78, 0, 1.24, whiteWash, {material: 'stone', style: 'wall'}, {skin: 'white'});
       block(side * 14.55, wz, 1.50, 0.78, 2.34, 4.55, whiteWash, {material: 'stone', style: 'wall'}, {skin: 'white'});
-      put(side * 14.55, 1.26, wz, 1.56, 0.08, 0.90, stoneTrim, null, {skin: 'bridge'});
-      put(side * 14.55, 2.34, wz, 1.60, 0.14, 0.90, darkTimber, null, {skin: 'woodDark'});
+      block(side * 14.55, wz, 1.56, 0.90, 1.22, 1.30, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'bridge'});
+      block(side * 14.55, wz, 1.60, 0.90, 2.27, 2.41, darkTimber, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
       put(side * 14.50, 4.64, sign * 15.9, 5.0, 0.24, 3.4, whiteWash, null, {skin: 'white'});
 
-      // 双 3.8m 宽主出口拱门（门洞两侧带敞开木门扇装饰，中间完整 3.4m 畅通，8v8 零拥堵）
-      put(side * 10.10, 4.08, wz, 3.9, 1.24, 0.86, stuccoPale, null, {skin: 'cool'});
+      // 双 3.8m 宽主出口拱门（门洞两侧敞开木门扇贴壁内开实体化、零铰链缝隙，门外转向空间与 8v8 通行全畅通）
+      block(side * 10.10, wz, 3.9, 0.86, 3.46, 4.70, stuccoPale, {material: 'stone', style: 'wall'}, {skin: 'cool'});
       put(side * 10.10, 4.80, wz, 4.0, 0.20, 0.98, stoneTrim, null, {skin: 'bridge'});
-      put(side * 8.35, 1.55, wz - sign * 0.55, 0.18, 3.10, 0.95, doorMat);
-      put(side * 11.85, 1.55, wz - sign * 0.55, 0.18, 3.10, 0.95, doorMat);
+      block(side * 8.29, wz + sign * 0.32, 0.18, 0.88, 0, 3.10, doorMat, {material: 'wood', style: 'wall'});
+      block(side * 11.91, wz + sign * 0.32, 0.18, 0.88, 0, 3.10, doorMat, {material: 'wood', style: 'wall'});
       crate(side * 10.4, sign * 12.2, 1.12, 1.12, 0, 1.16);
     }
 

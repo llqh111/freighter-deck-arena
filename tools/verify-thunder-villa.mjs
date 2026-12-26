@@ -939,4 +939,39 @@ for (const cfg of [
   console.log('[PASS] Open wooden stairwell rails verified: visual gaps, LOS/projectile consistency, and player/bot fall protection on both houses');
 }
 
+// 10. Visual-vs-Collider Parity for Spawn Gate Piers, Door/Window Frames, Sills, Shutters, Underpass Corners & Ramp Posts
+{
+  const blockedPairs = [
+    // Spawn courtyard corner stone gate piers (both sides, outer protrusion x=±11.20)
+    ['South-West spawn corner pier', {x: -11.20, y: 1.60, z: 13.5}, {x: -11.20, y: 1.60, z: 16.0}],
+    ['South-East spawn corner pier', {x: 11.20, y: 1.60, z: 13.5}, {x: 11.20, y: 1.60, z: 16.0}],
+    ['North-West spawn corner pier', {x: -11.20, y: 1.60, z: -13.5}, {x: -11.20, y: 1.60, z: -16.0}],
+    ['North-East spawn corner pier', {x: 11.20, y: 1.60, z: -13.5}, {x: 11.20, y: 1.60, z: -16.0}],
+    // Doorway timber jambs (1F near/far/inner & 2F partition/span window)
+    ['West 1F near door left jamb', {x: -11.55, y: 1.60, z: 5.2}, {x: -11.55, y: 1.60, z: 6.8}],
+    ['West 1F inner door jamb', {x: -6.4, y: 1.60, z: 1.15}, {x: -8.0, y: 1.60, z: 1.15}],
+    ['East 1F near door right jamb', {x: 11.55, y: 1.60, z: -5.2}, {x: 11.55, y: 1.60, z: -6.8}],
+    ['West 2F partition door jamb', {x: -14.15, y: P.upperTop + 1.50, z: 1.1}, {x: -14.15, y: P.upperTop + 1.50, z: 2.5}],
+    ['West 2F open window shutter', {x: -6.4, y: P.upperTop + 1.50, z: 1.44}, {x: -7.6, y: P.upperTop + 1.50, z: 1.44}],
+    ['East 2F open window shutter', {x: 6.4, y: P.upperTop + 1.50, z: -1.44}, {x: 7.6, y: P.upperTop + 1.50, z: -1.44}],
+    // 2F window stone sill blocks crouch eye height (upperTop + 1.07)
+    ['West 2F South window stone sill (crouch height)', {x: -9.6, y: P.upperTop + 1.06, z: 5.3}, {x: -9.6, y: P.upperTop + 1.06, z: 6.7}],
+    ['East 2F North window stone sill (crouch height)', {x: 9.6, y: P.upperTop + 1.06, z: -5.3}, {x: 9.6, y: P.upperTop + 1.06, z: -6.7}],
+    // Sealed underpass corner wall joints (x=±6.90, z=±1.98)
+    ['South-East underpass wall corner joint', {x: 6.90, y: 1.50, z: 1.2}, {x: 6.90, y: 1.50, z: 2.8}],
+    ['North-West underpass wall corner joint', {x: -6.90, y: 1.50, z: -1.2}, {x: -6.90, y: 1.50, z: -2.8}],
+    // Courtyard ramp support posts & dumpster lids
+    ['South ramp wooden support post', {x: 3.58, y: 1.20, z: 2.2}, {x: 3.58, y: 1.20, z: 3.5}],
+    ['North ramp wooden support post', {x: -3.58, y: 1.20, z: -2.2}, {x: -3.58, y: 1.20, z: -3.5}],
+    ['South dumpster lid top edge', {x: 0.45, y: 1.28, z: 2.0}, {x: 0.45, y: 1.28, z: 3.6}],
+  ];
+  for (const [label, a, b] of blockedPairs) {
+    assert(!hasLOS(a, b), `Thunder Villa parity failure: ${label} must block LOS!`);
+  }
+  // Open air underneath courtyard ramps must NOT have invisible walls
+  assert(hasLOS({x: 3.0, y: 0.90, z: 4.5}, {x: 5.8, y: 0.90, z: 4.5}), 'Open air beneath South courtyard ramp must allow LOS!');
+  assert(hasLOS({x: -3.0, y: 0.90, z: -4.5}, {x: -5.8, y: 0.90, z: -4.5}), 'Open air beneath North courtyard ramp must allow LOS!');
+  console.log(`[PASS] Thunder Villa solid-parity audit: ${blockedPairs.length}/${blockedPairs.length} piers, frames, sills, shutters, corners & posts block LOS; open air under ramps clear`);
+}
+
 console.log('\nALL THUNDER VILLA AUDITS PASSED!');

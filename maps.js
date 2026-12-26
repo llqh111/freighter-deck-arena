@@ -1,8 +1,8 @@
 import {buildWorld} from './world.js?v=26';
 import {buildPyramidWorld} from './pyramid-world.js?v=5';
 import {buildBreachWorld} from './breach-world.js';
-import {buildAlleyWorld} from './alley-world.js?v=2';
-import {buildThunderVillaWorld} from './thunder-villa-world.js?v=2';
+import {buildAlleyWorld} from './alley-world.js?v=3';
+import {buildThunderVillaWorld} from './thunder-villa-world.js?v=3';
 
 export const maps={
   ship:{

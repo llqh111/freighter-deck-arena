@@ -1,6 +1,6 @@
 import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=64';
 import * as T from './three.module.js';
-import {maps,mapOrder} from './maps.js?v=8';
+import {maps,mapOrder} from './maps.js?v=9';
 import {createMatch} from './match.js?v=81';
 import {createViewModel} from './viewmodel.js?v=105';
 import {isMelee,melees} from './arsenal.js?v=40';

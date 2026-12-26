@@ -403,15 +403,15 @@ export function buildThunderVillaWorld(scene) {
       if (op.a > cur + 0.01) boxRange(cur, op.a, zCenter - thick / 2, zCenter + thick / 2, bot, top, col, extra, opts);
       if (op.sill > bot + 0.01) boxRange(op.a, op.b, zCenter - thick / 2, zCenter + thick / 2, bot, op.sill, col, extra, opts);
       if (op.head < top - 0.01) boxRange(op.a, op.b, zCenter - thick / 2, zCenter + thick / 2, op.head, top, col, extra, opts);
-      // 装饰窗框/门框
+      // 实体窗框/门框（视觉与视线/弹道碰撞严格一致，杜绝透过门窗框边缘单向穿射）
       if (op.frame !== false) {
         const cx = (op.a + op.b) * 0.5, ow = op.b - op.a;
-        put(cx, op.head - 0.06, zCenter, ow + 0.14, 0.12, thick + 0.08, woodDarkCol, null, {skin: 'woodDark'});
+        block(cx, zCenter, ow + 0.14, thick + 0.08, op.head - 0.12, op.head, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
         if (op.sill > bot + 0.05) {
-          put(cx, op.sill + 0.04, zCenter, ow + 0.18, 0.09, thick + 0.12, stoneTrim, null, {skin: 'trim'});
+          block(cx, zCenter, ow + 0.18, thick + 0.12, op.sill - 0.005, op.sill + 0.085, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'trim'});
         }
-        put(op.a + 0.05, (op.sill + op.head) * 0.5, zCenter, 0.10, op.head - op.sill, thick + 0.06, woodDarkCol, null, {skin: 'woodDark'});
-        put(op.b - 0.05, (op.sill + op.head) * 0.5, zCenter, 0.10, op.head - op.sill, thick + 0.06, woodDarkCol, null, {skin: 'woodDark'});
+        block(op.a + 0.05, zCenter, 0.10, thick + 0.06, op.sill, op.head, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
+        block(op.b - 0.05, zCenter, 0.10, thick + 0.06, op.sill, op.head, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
       }
       cur = op.b;
     }
@@ -428,18 +428,18 @@ export function buildThunderVillaWorld(scene) {
       if (op.head < top - 0.01) boxRange(xCenter - thick / 2, xCenter + thick / 2, op.a, op.b, op.head, top, col, extra, opts);
       if (op.frame !== false) {
         const cz = (op.a + op.b) * 0.5, ow = op.b - op.a;
-        put(xCenter, op.head - 0.06, cz, thick + 0.08, 0.12, ow + 0.14, woodDarkCol, null, {skin: 'woodDark'});
+        block(xCenter, cz, thick + 0.08, ow + 0.14, op.head - 0.12, op.head, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
         if (op.sill > bot + 0.05) {
-          put(xCenter, op.sill + 0.04, cz, thick + 0.12, 0.09, ow + 0.18, stoneTrim, null, {skin: 'trim'});
+          block(xCenter, cz, thick + 0.12, ow + 0.18, op.sill - 0.005, op.sill + 0.085, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'trim'});
         }
-        put(xCenter, (op.sill + op.head) * 0.5, op.a + 0.05, thick + 0.06, op.head - op.sill, 0.10, woodDarkCol, null, {skin: 'woodDark'});
-        put(xCenter, (op.sill + op.head) * 0.5, op.b - 0.05, thick + 0.06, op.head - op.sill, 0.10, woodDarkCol, null, {skin: 'woodDark'});
-        // 敞开木百叶窗扇（二层通向中央长跨屋顶的标志性双开窗）
+        block(xCenter, op.a + 0.05, thick + 0.06, 0.10, op.sill, op.head, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
+        block(xCenter, op.b - 0.05, thick + 0.06, 0.10, op.sill, op.head, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
+        // 敞开木百叶窗扇（实体木质碰撞，二层通向中央长跨屋顶的标志性双开窗）
         if (op.shutters) {
           const outSign = op.shutterDir || 1;
           for (const sz of [-1, 1]) {
             const pivotZ = sz < 0 ? op.a - 0.34 : op.b + 0.34;
-            put(xCenter + outSign * (thick * 0.5 + 0.12), (op.sill + op.head) * 0.5, pivotZ, 0.08, op.head - op.sill - 0.08, 0.62, woodDarkCol, null, {skin: 'woodDark'});
+            block(xCenter + outSign * (thick * 0.5 + 0.12), pivotZ, 0.08, 0.62, op.sill + 0.04, op.head - 0.04, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
           }
         }
       }
@@ -668,12 +668,12 @@ export function buildThunderVillaWorld(scene) {
     const putStripX = (xa, xb, zFace, outZ, y, h, thick) => {
       const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb);
       if (x1 - x0 <= 0.01) return;
-      put((x0 + x1) * 0.5, y, zFace + outZ * (thick * 0.5), x1 - x0, h, thick, stoneTrim, null, {skin: 'trim'});
+      block((x0 + x1) * 0.5, zFace + outZ * (thick * 0.5), x1 - x0, thick, y - h * 0.5, y + h * 0.5, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'trim'});
     };
     const putStripZ = (za, zb, xFace, outX, y, h, thick) => {
       const z0 = Math.min(za, zb), z1 = Math.max(za, zb);
       if (z1 - z0 <= 0.01) return;
-      put(xFace + outX * (thick * 0.5), y, (z0 + z1) * 0.5, thick, h, z1 - z0, stoneTrim, null, {skin: 'trim'});
+      block(xFace + outX * (thick * 0.5), (z0 + z1) * 0.5, thick, z1 - z0, y - h * 0.5, y + h * 0.5, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'trim'});
     };
 
     const nearExtZ = sign < 0 ? zMax : zMin;
@@ -718,9 +718,12 @@ export function buildThunderVillaWorld(scene) {
   boxRange(-P.houseSpanX, P.houseSpanX, 0.45, 1.15, upperBot, upperTop, spanRoofCol, {walkSurface: true, material: 'wood', penetrable: false, style: 'bridge'}, {skin: 'spanRoof'});
   boxRange(-P.houseSpanX, P.houseSpanX, -0.45, 0.45, ridgeBot, ridgeTop, ridgeCol, {walkSurface: true, material: 'stone', penetrable: false, style: 'bridge'}, {skin: 'trim'});
 
-  // 屋檐木椽压条视觉装饰
+  // 屋檐木椽压条（实体碰撞，且在院场斜板搭接口让开缺口避免顶脚与穿模）
   for (const sz of [-1, 1]) {
-    put(0, eaveBot + 0.08, sz * 2.26, spanLen + 0.2, 0.16, 0.14, woodDarkCol, null, {skin: 'woodDark'});
+    const rampCx = sz * 4.40;
+    const gapHalf = P.rampWidth * 0.5 + 0.04;
+    boxRange(-P.houseSpanX - 0.1, rampCx - gapHalf, sz * 2.26 - 0.07, sz * 2.26 + 0.07, eaveBot, eaveBot + 0.16, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
+    boxRange(rampCx + gapHalf, P.houseSpanX + 0.1, sz * 2.26 - 0.07, sz * 2.26 + 0.07, eaveBot, eaveBot + 0.16, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
   }
 
   // 下层承重石柱（对齐实景 4 跨木壁石柱阵列：x = -3.5, 0, +3.5）
@@ -730,14 +733,14 @@ export function buildThunderVillaWorld(scene) {
     }
   }
   // 下层错位半封木护墙（还原 PC-2026-09-return_f58/f88：
-  //   南面 z=+1.98：西跨 x ∈ [-6.8, -3.72] 敞开通道！其余跨度为深木壁板（可穿射木质掩体）
-  //   北面 z=-1.98：东跨 x ∈ [+3.72, +6.8] 敞开通道！其余跨度为深木壁板（180° 对称）
+  //   南面 z=+1.98：西跨 x ∈ [-6.8, -3.72] 敞开通道！其余跨度为深木壁板（可穿射木质掩体，东端贴齐主楼墙面无墙角缝隙）
+  //   北面 z=-1.98：东跨 x ∈ [+3.72, +6.8] 敞开通道！其余跨度为深木壁板（180° 对称，西端贴齐主楼墙面无墙角缝隙）
   //   中跨留有一道 1.6m 宽中央穿插门，使下层既防直穿出生线、又可在桥下双向穿梭交火）
   boxRange(-3.28, -0.82, 1.88, 2.08, 0, eaveBot, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
   boxRange(0.82, 3.28, 1.88, 2.08, 0, eaveBot, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
-  boxRange(3.72, 6.78, 1.88, 2.08, 0, eaveBot, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
+  boxRange(3.72, 7.00, 1.88, 2.08, 0, eaveBot, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
 
-  boxRange(-6.78, -3.72, -2.08, -1.88, 0, eaveBot, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
+  boxRange(-7.00, -3.72, -2.08, -1.88, 0, eaveBot, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
   boxRange(-3.28, -0.82, -2.08, -1.88, 0, eaveBot, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
   boxRange(0.82, 3.28, -2.08, -1.88, 0, eaveBot, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
 
@@ -757,10 +760,10 @@ export function buildThunderVillaWorld(scene) {
     const rampLen = Math.hypot(P.rampSteps * P.rampRun, eaveTop);
     const slopeAng = Math.atan2(eaveTop, P.rampSteps * P.rampRun) * (sign > 0 ? 1 : -1);
 
-    // 碰撞采用平滑微阶梯 walkSurface（0.18m × 0.36m），视觉为整片倾斜木板与横防滑条
+    // 碰撞采用平滑微阶梯 walkSurface（0.18m × 0.36m），下沿贴合斜板厚度消除下方空气墙
     for (let i = 1; i <= P.rampSteps; i++) {
       const top = +(i * P.rampRise).toFixed(3);
-      const bot = i <= 10 ? 0 : +(top - 0.32).toFixed(3);
+      const bot = Math.max(0, +(top - 0.32).toFixed(3));
       const cz = baseZ + dirZ * ((i - 0.5) * P.rampRun);
       solid(rx, cz, P.rampWidth, P.rampRun + 0.04, bot, top, {walkSurface: true, material: 'wood', style: 'ramp'});
     }
@@ -777,9 +780,9 @@ export function buildThunderVillaWorld(scene) {
       const cy = i * P.rampRise + 0.02;
       put(rx, cy, cz, P.rampWidth - 0.16, 0.04, 0.07, woodDarkCol, null, {skin: 'woodDark'});
     }
-    // 斜板高段双木支撑柱
+    // 斜板高段双木支撑柱（实体碰撞）
     for (const sx of [-1, 1]) {
-      put(rx + sx * (P.rampWidth * 0.42), eaveTop * 0.44, sign * 2.85, 0.14, eaveTop * 0.88, 0.14, woodDarkCol, null, {skin: 'woodDark'});
+      block(rx + sx * (P.rampWidth * 0.42), sign * 2.85, 0.14, 0.14, 0, eaveTop * 0.88, woodDarkCol, {material: 'wood', style: 'wall'}, {skin: 'woodDark'});
     }
   }
   buildCourtyardRamp(1);
@@ -791,7 +794,7 @@ export function buildThunderVillaWorld(scene) {
     for (const dx of [0.45, 2.00]) {
       const bx = sign * dx;
       block(bx, dz, 1.32, 1.18, 0, 1.24, dumpsterMat, {material: 'metal', style: 'mid'});
-      put(bx, 1.28, dz, 1.38, 0.08, 1.24, '#394147', null, {noMap: true});
+      block(bx, dz, 1.38, 1.24, 1.24, 1.32, '#394147', {material: 'metal', style: 'mid'}, {noMap: true});
     }
   }
 
@@ -812,11 +815,13 @@ export function buildThunderVillaWorld(scene) {
     put(cabX, 1.50, cabZ, 1.88, 0.76, 2.05, vehCabMat, q);
     put(cabX, 1.48, cabZ, 1.92, 0.42, 1.86, vehGlassMat, q);
     solid(cabX, cabZ, 1.88, 2.05, 1.14, 1.90, {yaw, material: 'metal', style: 'mid'});
-    // 前后保险杠与引擎盖格栅
+    // 前后保险杠与引擎盖格栅（实体金属碰撞）
     const [frontX, frontZ] = localToWorld(0, 2.14);
     const [rearX, rearZ] = localToWorld(0, -2.14);
     put(frontX, 0.50, frontZ, 2.06, 0.24, 0.18, ironMat, q);
+    solid(frontX, frontZ, 2.06, 0.18, 0.38, 0.62, {yaw, material: 'metal', style: 'mid'});
     put(rearX, 0.50, rearZ, 2.06, 0.24, 0.18, ironMat, q);
+    solid(rearX, rearZ, 2.06, 0.18, 0.38, 0.62, {yaw, material: 'metal', style: 'mid'});
     // 四只车轮（视觉）
     if (!headless) {
       const wheelRot = q.clone().multiply(new T.Quaternion().setFromAxisAngle(axisZ, Math.PI / 2));
@@ -868,11 +873,11 @@ export function buildThunderVillaWorld(scene) {
 
     // 主遮蔽石墙 x ∈ [-10.8, +10.8]，高 4.10m（彻底遮蔽对侧二层窗与中央长跨屋顶向下俯视出生点）
     boxRange(-10.8, 10.8, wz - 0.38, wz + 0.38, 0, 4.10, stoneCol, {material: 'stone', style: 'wall'}, {skin: 'stone'});
-    put(0, 4.24, wz, 22.0, 0.28, 0.96, stoneTrim, null, {skin: 'trim'});
-    // 石砌方垛柱（复刻 PC-2026-03-side-reference.png 标志性石门墩！）
+    block(0, wz, 22.0, 0.96, 4.10, 4.38, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'trim'});
+    // 石砌方垛柱（实体碰撞，杜绝出生院场墙角单向穿射！）
     for (const px of [-10.8, -4.5, 4.5, 10.8]) {
-      put(px, 2.24, wz, 1.12, 4.48, 1.12, stoneTrim, null, {skin: 'trim'});
-      put(px, 4.60, wz, 1.32, 0.24, 1.32, '#868074', null, {skin: 'trim'});
+      block(px, wz, 1.12, 1.12, 0, 4.48, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'trim'});
+      block(px, wz, 1.32, 1.32, 4.48, 4.72, '#868074', {material: 'stone', style: 'wall'}, {skin: 'trim'});
     }
     // 阵营识别色带
     put(0, 3.15, wz - sign * 0.42, 5.2, 0.30, 0.08, accent, null, {noMap: true});
@@ -883,7 +888,7 @@ export function buildThunderVillaWorld(scene) {
       const wingZ0 = sign > 0 ? wz : wz - 2.6;
       const wingZ1 = sign > 0 ? wz + 2.6 : wz;
       boxRange(sx * 10.8 - 0.38, sx * 10.8 + 0.38, wingZ0, wingZ1, 0, 3.90, stoneCol, {material: 'stone', style: 'wall'}, {skin: 'stone'});
-      put(sx * 10.8, 4.02, (wingZ0 + wingZ1) * 0.5, 0.96, 0.24, 2.76, stoneTrim, null, {skin: 'trim'});
+      block(sx * 10.8, (wingZ0 + wingZ1) * 0.5, 0.96, 2.76, 3.90, 4.14, stoneTrim, {material: 'stone', style: 'wall'}, {skin: 'trim'});
     }
 
     // 南北外围高围墙（z = ±22.4）

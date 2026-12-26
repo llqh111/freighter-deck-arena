@@ -422,4 +422,37 @@ for (const size of sizes) {
   assert(underpassVisitors.size >= 1, `${size}v${size}: Bots must actively traverse the 2道 underpass beneath the bridge!`);
 }
 
+// 5. Visual-vs-Collider Parity for Doors, Door Jambs, Corner Pilasters, Pillars & Coping
+{
+  const blockedPairs = [
+    // Spawn courtyard open wooden doors (all 4 archways, both leaves)
+    ['South-West archway inner door', {x: -7.8, y: 1.5, z: 14.52}, {x: -8.9, y: 1.5, z: 14.52}],
+    ['South-West archway outer door', {x: -11.3, y: 1.5, z: 14.52}, {x: -12.5, y: 1.5, z: 14.52}],
+    ['South-East archway inner door', {x: 7.8, y: 1.5, z: 14.52}, {x: 8.9, y: 1.5, z: 14.52}],
+    ['South-East archway outer door', {x: 11.3, y: 1.5, z: 14.52}, {x: 12.5, y: 1.5, z: 14.52}],
+    ['North-West archway inner door', {x: -7.8, y: 1.5, z: -14.52}, {x: -8.9, y: 1.5, z: -14.52}],
+    ['North-West archway outer door', {x: -11.3, y: 1.5, z: -14.52}, {x: -12.5, y: 1.5, z: -14.52}],
+    ['North-East archway inner door', {x: 7.8, y: 1.5, z: -14.52}, {x: 8.9, y: 1.5, z: -14.52}],
+    ['North-East archway outer door', {x: 11.3, y: 1.5, z: -14.52}, {x: 12.5, y: 1.5, z: -14.52}],
+    // 2道 mid doorway corner stone pilasters (all 4 corners)
+    ['2道 NW mid corner pilaster', {x: -2.96, y: 1.6, z: -11.4}, {x: -2.96, y: 1.6, z: -9.6}],
+    ['2道 NE mid corner pilaster', {x: 2.96, y: 1.6, z: -11.4}, {x: 2.96, y: 1.6, z: -9.6}],
+    ['2道 SW mid corner pilaster', {x: -2.96, y: 1.6, z: 11.4}, {x: -2.96, y: 1.6, z: 9.6}],
+    ['2道 SE mid corner pilaster', {x: 2.96, y: 1.6, z: 11.4}, {x: 2.96, y: 1.6, z: 9.6}],
+    // 1道 double door timber jambs
+    ['1道 door west jamb', {x: -16.04, y: 1.6, z: -5.5}, {x: -16.04, y: 1.6, z: -7.5}],
+    ['1道 door east jamb', {x: -11.76, y: 1.6, z: -5.5}, {x: -11.76, y: 1.6, z: -7.5}],
+    // 1道 west arcade stone pillars & 3道 east awning timber posts
+    ['1道 arcade stone pillar', {x: -14.92, y: 1.6, z: -2.2}, {x: -14.92, y: 1.6, z: -0.6}],
+    ['3道 awning timber post', {x: 14.58, y: 1.6, z: -4.2}, {x: 14.58, y: 1.6, z: -2.8}],
+    // Bridge parapet cap & 3道 low wall cap
+    ['Bridge parapet stone cap', {x: 1.9, y: BRIDGE_Y + 0.88, z: 1.5}, {x: 1.9, y: BRIDGE_Y + 0.88, z: 3.1}],
+    ['3道 low wall stone cap', {x: 15.85, y: 1.21, z: -2.0}, {x: 15.85, y: 1.21, z: 2.0}],
+  ];
+  for (const [label, a, b] of blockedPairs) {
+    assert(!hasLOS(a, b), `Alley parity failure: ${label} must block LOS!`);
+  }
+  console.log(`[PASS] Alley solid-parity audit: ${blockedPairs.length}/${blockedPairs.length} doors, jambs, corner pilasters, pillars & caps block LOS`);
+}
+
 console.log('\nALL HORIZONTAL-BRIDGE ALLEY AUDITS PASSED!');
