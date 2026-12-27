@@ -84,7 +84,7 @@ addEventListener('keydown',()=>deckAudio.prime(),{once:true});
 const canvas=$('viewport'), panel=$('panel'), coarse=matchMedia('(pointer:coarse)').matches;
 let renderer,world,match,localMatch,onlineMatch,view, elapsed=0, mode='menu', dialogKind='',lockPending=false, frameDirty=true, lastIdleRender=0;
 let sensitivity=1, sound=true, draggingMouse=false, touchLook=null, locker=0;
-let pointerLockFailed=false, unadjustedSupported=true, lockToken=0, expectedRelease=false, lockFromUnadjusted=false, lockUsedPromise=false;
+let pointerLockFailed=false, unadjustedSupported=true, lockToken=0, expectedRelease=false, lockFromUnadjusted=false, lockUsedPromise=false, lockRetryRaf=0;
 let dialogCleanup=null;
 try {sensitivity=Number(localStorage.getItem('df-sensitivity'))||1;sound=localStorage.getItem('df-sound')!=='off';}catch{}
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(72,1,.06,550);
@@ -97,11 +97,11 @@ function icon(key){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 function setSound(){deckAudio.enable(sound && mode==='playing');match?.input('sound',sound);if(!sound)globalThis.speechSynthesis?.cancel();$('sound').innerHTML=icon(sound?'sound':'mute');$('sound').setAttribute('aria-label',sound?'关闭声音':'开启声音');$('sound').setAttribute('aria-pressed',String(sound));try{localStorage.setItem('df-sound',sound?'on':'off');}catch{}}
 $('options').innerHTML=icon('options');setSound();
 $('sound').onclick=()=>{sound=!sound;setSound();};
-function setMode(next){fireFingers.clear();mobileCrouch=false;document.querySelector('[data-touch=crouch]').setAttribute('aria-pressed','false');if(next!=='playing'){lockToken++;lockPending=false;clearTimeout(locker);fpsAdvisor.resetWindow();globalThis.speechSynthesis?.cancel();}if(next==='menu')$('notice').hidden=true;$('roster').hidden=true;mode=next;frameDirty=true;draggingMouse=false;touchLook=null;deckAudio.enable(sound && next==='playing');document.body.dataset.mode=mode;$('hud').hidden=mode==='menu';$('touch').hidden=!(coarse&&mode==='playing');}
+function setMode(next){fireFingers.clear();mobileCrouch=false;document.querySelector('[data-touch=crouch]').setAttribute('aria-pressed','false');if(next!=='playing'){lockToken++;lockPending=false;clearTimeout(locker);cancelAnimationFrame(lockRetryRaf);lockRetryRaf=0;fpsAdvisor.resetWindow();globalThis.speechSynthesis?.cancel();}if(next==='menu')$('notice').hidden=true;$('roster').hidden=true;mode=next;frameDirty=true;draggingMouse=false;touchLook=null;deckAudio.enable(sound && next==='playing');document.body.dataset.mode=mode;$('hud').hidden=mode==='menu';$('touch').hidden=!(coarse&&mode==='playing');}
 function clearDialogCleanup(){if(dialogCleanup){dialogCleanup();dialogCleanup=null;}}
 function showDialog(kind,sub,title,html){
   clearDialogCleanup();
-  lockToken++;lockPending=false;clearTimeout(locker);
+  lockToken++;lockPending=false;clearTimeout(locker);cancelAnimationFrame(lockRetryRaf);lockRetryRaf=0;
   if(document.pointerLockElement===canvas)release();
   dialogKind=kind;panel.dataset.dialog=kind;$('panelSub').textContent=sub;$('panelTitle').textContent=title;$('panelContent').innerHTML=html;
   if(!panel.open)panel.showModal();
@@ -608,9 +608,10 @@ $('openMap').onclick=()=>{
   drawMap($('fullChart'),null,true);
 };
 function notify(msg){$('notice').hidden=false;$('notice').textContent=msg;clearTimeout(notify.timer);notify.timer=setTimeout(()=>{$('notice').hidden=true;},4200);}
-function lock(){
+function lock(allowRetry=true){
   if(coarse||mode!=='playing'||panel.open)return;
   if(document.pointerLockElement===canvas&&!expectedRelease)return;
+  if(document.pointerLockElement!==canvas)expectedRelease=false;
   if(!canvas.requestPointerLock){
     pointerLockFailed=true;
     notify('拖动鼠标转向，按住左键开火。');
@@ -622,7 +623,8 @@ function lock(){
   lockFromUnadjusted=false;
   lockUsedPromise=false;
   clearTimeout(locker);
-  locker=setTimeout(()=>{if(token===lockToken)lockPending=false;},700);
+  cancelAnimationFrame(lockRetryRaf);lockRetryRaf=0;
+  locker=setTimeout(()=>{if(token===lockToken)lockPending=false;},350);
   const stale=()=>token!==lockToken||mode!=='playing'||panel.open;
   const onLocked=()=>{
     if(stale()){
@@ -638,6 +640,14 @@ function lock(){
     const name=err?.name||'';
     const transient=name==='SecurityError'||name==='WrongDocumentError'||name==='AbortError'||name==='InvalidStateError';
     if(transient){
+      // Dialog top-layer teardown or brief focus transitions can reject same-tick locks; retry once on next frame while activation is still valid.
+      if(allowRetry&&document.pointerLockElement!==canvas&&navigator.userActivation?.isActive){
+        lockRetryRaf=requestAnimationFrame(()=>{
+          lockRetryRaf=0;
+          if(!stale()&&document.pointerLockElement!==canvas&&navigator.userActivation?.isActive)lock(false);
+        });
+        return;
+      }
       if(document.pointerLockElement!==canvas)notify('点击画面锁定鼠标视角');
     }else{
       pointerLockFailed=true;
@@ -663,27 +673,21 @@ function lock(){
       lockUsedPromise=true;
       req.then(onLocked,err=>{
         if(stale())return;
-        if(err?.name==='NotSupportedError'||err?.name==='TypeError'){
-          unadjustedSupported=false;
-          tryPlain();
-        }else{
-          onError(err);
-        }
+        if(err?.name==='NotSupportedError'||err?.name==='TypeError')unadjustedSupported=false;
+        // Always fall back to standard pointer lock if unadjustedMovement transiently fails on Windows/Chromium.
+        tryPlain();
       });
     }
   }catch(err){
-    if(err?.name==='NotSupportedError'||err?.name==='TypeError'||!err?.name){
-      unadjustedSupported=false;
-      tryPlain();
-    }else{
-      onError(err);
-    }
+    if(err?.name==='NotSupportedError'||err?.name==='TypeError'||!err?.name)unadjustedSupported=false;
+    tryPlain();
   }
 }
 function release(){
   lockToken++;
   lockPending=false;
   clearTimeout(locker);
+  cancelAnimationFrame(lockRetryRaf);lockRetryRaf=0;
   if(document.pointerLockElement){
     expectedRelease=true;
     try{document.exitPointerLock();}catch{expectedRelease=false;}
@@ -719,13 +723,15 @@ function start(extraOpts={}){
   perfMetrics.firstInputPresentedAt=null;
   fpsAdvisor.resetWindow();
   frameSampler.start();
+  resetFeedback();closePanel();setMode('playing');
+  fireGraceUntil=Math.max(fireGraceUntil,performance.now()+140);
+  // Request pointer lock immediately while the click gesture is fresh, before heavy map/match init stalls the main thread.
+  canvas.focus({preventScroll:true});lock();
   switchMap(currentMap().id);
-  resetFeedback();closePanel();setMode('playing');setSound();
+  setSound();
   const sz=currentPlayersCount();
   match.start({...prefs,debug:localMapInspect,size:sz,players:sz,goal:roundGoal(),roster:opts.roster||null});
   match.input('fov',prefs.fov);
-  fireGraceUntil=Math.max(fireGraceUntil,performance.now()+140);
-  canvas.focus({preventScroll:true});lock();
   if(careerStore.getProfile().overview.matches===0)showFirstHint();
   else dismissFirstHint();
 }
@@ -1486,6 +1492,11 @@ for(const kind of ['keydown','keyup'])addEventListener(kind,e=>{
   if(down&&e.key==='?'&&mode==='menu'&&!panel.open)settings();
   if(mode!=='playing'||!match)return;
   if(down&&!e.repeat){
+    // If initial pointer lock hit a transient browser cooldown (e.g. right after Esc), seamlessly capture on the first movement/action key.
+    if(!coarse&&!panel.open&&!pointerLockFailed&&canvas.requestPointerLock&&document.pointerLockElement!==canvas&&!lockPending&&
+      e.code!==binds.loadout&&e.code!==binds.roster&&e.key!=='Tab'&&e.code!=='F8'&&e.code!=='F9'){
+      lock(false);
+    }
     if(/^Digit[1-4]$/.test(e.code)&&!codeMap[e.code])match.input('slot',Number(e.code.at(-1))-1);
     // Keep debug toggles away from the gameplay inspect and fidget keys.
     if(e.code==='F8'&&view?.isKarambitActive?.()){
@@ -1605,7 +1616,7 @@ document.addEventListener('pointerlockchange',()=>{
     lockGraceUntil=performance.now()+85;fireGraceUntil=Math.max(fireGraceUntil,lockGraceUntil);skipMoves=2;recentMoveMag=0;lastMoveTs=0;
     pointerLockFailed=false;
     if($('notice').textContent==='点击画面锁定鼠标视角')$('notice').hidden=true;
-    hadLock=true;lockPending=false;clearTimeout(locker);
+    hadLock=true;lockPending=false;clearTimeout(locker);cancelAnimationFrame(lockRetryRaf);lockRetryRaf=0;
     return;
   }
   const wasExpected=expectedRelease;
