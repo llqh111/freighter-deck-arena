@@ -677,7 +677,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       a.respawnCount=(a.respawnCount||0)+1;
       a.lastRespawnAt=clock;
     }
-    a.strike=null;a.scopeTarget=null;a.fireTarget=null;a.fireShots=0;a.lastSniperSpot=null;
+    a.strike=null;a.scopeTarget=null;a.fireTarget=null;a.fireShots=0;a.lastSniperSpot=null;a.swingUntil=0;a.swingDir=0;
     if(breach){
       a.inventory[3].ammo=0;
       a.routeIndex=0;
@@ -1327,6 +1327,35 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(id==='deagle')return {min:5,max:16};
     return {min:9.5,max:23};
   }
+  function pickWideSwingDir(b,aimYaw,preferFlip=false){
+    const rx=Math.cos(aimYaw),rz=-Math.sin(aimYaw);
+    let preferred=0;
+    if(preferFlip&&b.strafeDir){
+      preferred=Math.random()<.65?-b.strafeDir:b.strafeDir;
+    }else if(b.path?.length){
+      const q=b.path[0],dx=q.x-b.x,dz=q.z-b.z,len=Math.hypot(dx,dz);
+      if(len>.15){
+        const lat=(dx*rx+dz*rz)/len;
+        if(Math.abs(lat)>.24)preferred=Math.sign(lat);
+      }
+    }
+    const clearance=s=>{
+      eye.set(b.x,b.y+1.1,b.z);aim.set(rx*s,0,rz*s);
+      const d=wallDistance(eye,aim,2.2);
+      if(d<1.05)return 0;
+      if(b.y>.2){
+        const tx=b.x+rx*s*1.05,tz=b.z+rz*s*1.05;
+        if(Math.abs(treadHeight(tx,tz,treadGrid,b.y+STEP)-b.y)>.35)return 0;
+      }
+      return d;
+    };
+    const cPos=clearance(1),cNeg=clearance(-1);
+    if(preferred>0&&cPos>=1.05)return 1;
+    if(preferred<0&&cNeg>=1.05)return -1;
+    if(cPos<1.05&&cNeg<1.05)return 0;
+    if(cPos>=1.05&&cNeg>=1.05)return Math.abs(cPos-cNeg)>.35?(cPos>cNeg?1:-1):(Math.random()<.5?1:-1);
+    return cPos>=1.05?1:-1;
+  }
   function friendlyInLine(b,tx,tz,range,maxProj=4.0,maxPerp=.52){
     if(isSolo())return false;
     const dx=tx-b.x,dz=tz-b.z,len=Math.hypot(dx,dz);
@@ -1718,6 +1747,21 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         b.fireTarget=foe;
         b.fireShots=0;
         b.fireAt=clock+(.075+skill.response*.31)*(preAimed?.56:1);
+        b.swingUntil=0;
+        // Mix wide swings (大拉) with tight peeks when rounding corners on foot so bots do not always dead-stop on pixel #1.
+        if(wasWalking&&b.path.length&&!reloading&&!b.crouch&&w.id!=='awm'&&range>4.5&&range<25&&skill.strafe>=.30&&w.ammo>0){
+          const styleBoost=b.style==='aggressive'||b.role==='flanker'?.18:b.style==='roamer'?.10:b.style==='steady'?-.12:0;
+          const swingChance=clamp((isPro?.38:isHell?.34:skill.strafe>=.60?.30:.18)+styleBoost,0,.62);
+          if(Math.random()<swingChance){
+            const dirSign=pickWideSwingDir(b,aimYaw,false);
+            if(dirSign){
+              const dur=(isPro?.20:isHell?.21:.22)+Math.random()*.13;
+              b.swingDir=dirSign;b.strafeDir=dirSign;b.swingUntil=clock+dur;
+              b.strafeAt=b.swingUntil+.35+Math.random()*.45;
+              if(w.id!=='mp5')b.fireAt=Math.max(b.fireAt,b.swingUntil+.035);
+            }
+          }
+        }
       }
       // A fast detection should still leave time to settle after a large turn.
       if(!aligned)b.fireAt=Math.max(b.fireAt,clock+BOT_AIM_SETTLE);
@@ -1741,26 +1785,34 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         if(dist<.18)b.path.shift();
         else{const spd=dt*(b.tag>0?.55:1)*3.1;move(b,dx/dist*Math.min(spd,dist),dz/dist*Math.min(spd,dist));b.walking=true;moveSpd=spd/Math.max(1e-4,dt);}
       }else{
-        // Counter-strafe to steady aim before AWM shots and (on high skill) rifle/Deagle bursts so strafing does not blow up moving spread.
+        // Counter-strafe to steady aim before AWM shots and (on high skill) rifle/Deagle bursts,
+        // while letting wide swings (大拉) carry full lateral momentum before stopping to fire.
+        const wideSwinging=clock<(b.swingUntil||0)&&!reloading&&!b.crouch&&!sniper;
         const steadySniper=sniper&&!reloading&&aligned&&(settling||b.shot<=.22)&&w.ammo>0;
-        const steadyRifle=!sniper&&w.id!=='mp5'&&!reloading&&aligned&&foe.shield<=0&&b.shot<=(isPro?.15:isHell?.12:.06)&&w.ammo>0&&skill.strafe>=.60;
+        const steadyRifle=!wideSwinging&&!sniper&&w.id!=='mp5'&&!reloading&&aligned&&foe.shield<=0&&b.shot<=(isPro?.08:isHell?.07:.05)&&w.ammo>0&&skill.strafe>=.60;
         const steadyAim=steadySniper||steadyRifle;
-        if(clock>=b.strafeAt){b.strafeDir*=-1;b.strafeAt=clock+(isPro?.36:isHell?.45:.55)+Math.random()*(isPro?.52:isHell?.68:.95);}
-        const strafeSpd=steadyAim?0:skill.strafe*1.75*(b.crouch?.45:1)*(b.tag>0?.55:1);
-        let mx=Math.cos(b.yaw)*b.strafeDir*strafeSpd,mz=-Math.sin(b.yaw)*b.strafeDir*strafeSpd;
+        if(!wideSwinging&&clock>=b.strafeAt){b.strafeDir*=-1;b.strafeAt=clock+(isPro?.36:isHell?.45:.55)+Math.random()*(isPro?.52:isHell?.68:.95);}
+        const activeDir=wideSwinging?(b.swingDir||b.strafeDir):b.strafeDir;
+        const strafeSpd=steadyAim?0:(wideSwinging?(3.6+skill.strafe*.95):(1.15+skill.strafe*2.15))*def.speed*(b.crouch?.45:1)*(b.tag>0?.55:1);
+        let mx=Math.cos(b.yaw)*activeDir*strafeSpd,mz=-Math.sin(b.yaw)*activeDir*strafeSpd;
         const fwdX=-Math.sin(b.yaw),fwdZ=-Math.cos(b.yaw);
-        if(!steadyAim){
+        if(!steadyAim&&!wideSwinging){
           if(range<pref.min&&!inSpawnZone(b)){mx-=fwdX*1.6;mz-=fwdZ*1.6;}
           else if(range>pref.max&&!sniper){mx+=fwdX*1.85;mz+=fwdZ*1.85;}
         }
         // Fan out laterally when a teammate is right ahead so 8v8 lanes spread into firing lines instead of stacking.
-        if(friendlyInLine(b,foe.x,foe.z,range,4.0,.52)){mx+=Math.cos(b.yaw)*b.strafeDir*2.2;mz+=-Math.sin(b.yaw)*b.strafeDir*2.2;}
+        if(!wideSwinging&&friendlyInLine(b,foe.x,foe.z,range,4.0,.52)){mx+=Math.cos(b.yaw)*activeDir*2.2;mz+=-Math.sin(b.yaw)*activeDir*2.2;}
         const oldX=b.x,oldZ=b.z;
+        if(wideSwinging&&b.y>.2){
+          const probeX=b.x+mx*Math.max(dt,.06),probeZ=b.z+mz*Math.max(dt,.06);
+          if(Math.abs(treadHeight(probeX,probeZ,treadGrid,b.y+STEP)-b.y)>.35){b.swingUntil=0;b.fireAt=Math.min(b.fireAt,clock+.04);b.shot=Math.min(b.shot,.04);mx=0;mz=0;}
+        }
         move(b,mx*dt,mz*dt);
         const moved=Math.hypot(b.x-oldX,b.z-oldZ);
         moveSpd=dt>1e-5?moved/dt:0;
         b.walking=moved>dt*.25;
-        if(moved<dt*.15&&strafeSpd>.2){b.strafeDir*=-1;b.strafeAt=clock+.5;}
+        if(wideSwinging&&moved<dt*.9){b.swingUntil=0;b.fireAt=Math.min(b.fireAt,clock+.04);b.shot=Math.min(b.shot,.04);}
+        else if(!wideSwinging&&moved<dt*.15&&strafeSpd>.2){b.strafeDir*=-1;b.strafeAt=clock+.5;}
       }
       if(!reloading&&b.slot===0&&sniper&&range<9.5&&b.shot>.65&&foe.shield<=0&&b.inventory[1]?.ammo>0){
         b.slot=1;b.burst=newBurst();b.shot=.28;sfx('equip','deagle',b);
@@ -1812,6 +1864,19 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           if(autoGun&&b.burstLeft<=0){
             b.burstLeft=isHell?(3+Math.floor(Math.random()*2)):(3+Math.floor(Math.random()*3));
             b.shot=def.interval+(isPro?.08:isHell?.13:.16)+skill.response*(isPro?.22:isHell?.30:.38);
+            // Between rifle bursts, occasionally wide-step laterally to break the opponent's crosshair placement.
+            if(w.id!=='mp5'&&skill.strafe>=.60&&!b.crouch&&range>4.5&&range<24){
+              const reSwingChance=(b.style==='aggressive'||b.style==='roamer')?.46:.34;
+              if(Math.random()<reSwingChance){
+                const dirSign=pickWideSwingDir(b,aimYaw,true);
+                if(dirSign){
+                  const dur=(isPro?.15:isHell?.17:.19)+Math.random()*.10;
+                  b.swingDir=dirSign;b.strafeDir=dirSign;b.swingUntil=clock+dur;
+                  b.strafeAt=b.swingUntil+.35+Math.random()*.45;
+                  b.shot=Math.max(b.shot,dur+.04);
+                }
+              }
+            }
           }else{
             b.shot=def.interval+skill.response*(autoGun?(isPro?.05:isHell?.09:.14):(isPro?.12:isHell?.20:.26))*(.5+Math.random()*(isHell?.65:.7));
           }
@@ -1826,7 +1891,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
       return;
     }
-    b.scopeTarget=null;b.fireTarget=null;b.fireShots=0;
+    b.scopeTarget=null;b.fireTarget=null;b.fireShots=0;b.swingUntil=0;
     // Tactical grenade toward enemy last-known cover when they break line of sight.
     if(!(knifeMode||meleeNow)&&!breach&&!headshotMode&&!reloading&&b.lastSeen&&clock-b.lastSeen.t>.35&&clock-b.lastSeen.t<2.4&&b.nadeReady<clock&&b.inventory[3]?.ammo){
       const range=Math.hypot(b.x-b.lastSeen.x,b.z-b.lastSeen.z);
