@@ -85,6 +85,67 @@ export const KARAMBIT_KEYFRAMES = [
   inspectKey(85, '上翻',        .681, .580, -113,  160,    3, 1593, 1.00, 1.00, null, 1710)
 ];
 
+// 30 fps, relative to 13.700 s. The ring is the origin of the hand and blade.
+// Keep turns unwrapped. Frames 10 and 21 meet at the same grip for repeated input.
+function ringKey(frame, phase, x, y, depth, roll, twist, yaw, spin, open, thumb, cue, tangent) {
+  const k=inspectKey(frame+15, phase, x,y,roll,twist,yaw,spin,open,thumb,cue,tangent);
+  const height=2*(.585-depth)*Math.tan(24*deg2rad);
+  k.armPos=[(x-.5)*height*16/9-.098, (.5-y)*height+.142, depth];
+  k.armRot=[0,0,(x-.68)*.85];
+  k.refTime=13.7+k.time;
+  return k;
+}
+const ringTurnStart=10/30, ringTurnEnd=21/30, ringCatchStart=17/30;
+const ringTurnDur=ringTurnEnd-ringTurnStart;
+// Closed C-infinity periodic spin orbit for smooth single-turn & continuous F-spam spinning.
+function ringOrbit(u) {
+  const th = tau * u;
+  const s = Math.sin(th), c = 1 - Math.cos(th);
+  return {
+    x: .720 + .015 * s + .004 * c,
+    y: .620 - .022 * c - .008 * s,
+    depth: .046 + .007 * c,
+    roll: -106 - 2.5 * c - 1.5 * s,
+    twist: 164 + 2.5 * c + 1.0 * s,
+    yaw: 14 + 2.0 * c + 1.0 * s,
+    spin: 60 + 360 * u + 4 * s,
+    spinVel: (360 + 4 * tau * Math.cos(th)) / ringTurnDur,
+    open: .93 + .035 * c,
+    thumb: .97 + .015 * c
+  };
+}
+function ringOrbitKey(frame, phase, cue = null) {
+  const o = ringOrbit((frame - 10) / 11);
+  return ringKey(frame, phase, o.x, o.y, o.depth, o.roll, o.twist, o.yaw, o.spin, o.open, o.thumb, cue, o.spinVel);
+}
+const ringInspect=[
+  ringKey(0,'反握',.606,.773,0,0,0,0,0,0,0,null,0),
+  ringKey(4,'沉腕',.624,.778,.014,-36,56,8,2,.28,.36,null,40),
+  ringKey(7,'翻掌',.682,.690,.032,-82,130,12,18,.72,.82,'ringLift',360),
+  ringOrbitKey(10,'露环'),
+  ringOrbitKey(12,'左摆'),
+  ringOrbitKey(13,'绕指','ringFlick'),
+  ringOrbitKey(15,'挑起'),
+  ringOrbitKey(17,'过掌'),
+  ringKey(19,'回勾',.710,.614,.052,-106,165,14,338,.80,.86,null,460),
+  ringKey(21,'接柄',.715,.622,.056,-105,165,11,356,.38,.52,null,140),
+  ringKey(23,'扣指',.714,.612,.066,-104,166,7,360,.03,.26,'ringClose',0),
+  ringKey(27,'提腕',.726,.495,.105,-105,169,4,360,.02,.19,null,0),
+  ringKey(34,'展刃',.724,.412,.166,-109,179,5,360,0,.18,null,0),
+  ringKey(43,'迎光',.704,.381,.204,-118,182,4,360,.03,.20,null,0),
+  ringKey(55,'亮刃',.711,.397,.256,-124,171,7,360,.02,.19,null,0),
+  ringKey(88,'悬停',.715,.388,.253,-123,173,6,360,.01,.18,null,0),
+  ringKey(101,'回腕',.712,.389,.19,-115,188,12,360,.03,.24,null,0),
+  ringKey(107,'松指',.741,.56,.064,-96,165,11,360,.60,.86,null,0),
+  ringKey(112,'外送',.770,.588,.018,-79,101,9,366,.97,.96),
+  ringKey(115,'过指',.766,.546,.018,-50,47,5,412,1,.94,null),
+  ringKey(118,'抛向左上',.745,.548,.018,-32,9,4,520,.97,.92),
+  ringKey(121,'下旋',.742,.588,.022,-21,-7,-2,636,.95,.88,'ringOut'),
+  ringKey(125,'接回',.712,.634,.014,-13,-4,1,706,.64,.54),
+  ringKey(130,'落掌',.617,.782,.003,1,2,0,720,.02,.07,'ringCatch',0),
+  ringKey(136,'反握',.606,.773,0,0,0,0,720,0,0,null,0)
+];
+
 export const karambitContactTime = { light: .105, heavy: .162 };
 
 // Non-inspect clips (CS2 classic draw, F-R-F-R fidget spins, light/backhand/heavy attacks, holster)
@@ -95,6 +156,18 @@ const quickGripTime = .027;
 const key = (time, pose = idle, cue = '', volume = .75) => ({ time, pose, cue, volume });
 
 const clips = {
+  // 7.47–8.20 s, first lift edge-on, wrist pitches out then rolls into a reverse catch.
+  ringDraw: [
+    key(0,    [.144,-.056,-.015,-.40,-.28,-.93,-.96,.8,.87,0]),
+    key(.091, [.159,.067,-.018,-.30,.14,-.63,-.57,.96,.94,0]),
+    key(.157, [.13,.128,-.011,-.37,.19,-.56,1.77,1,.97,0]),
+    key(.221, [.097,.131,.013,-.39,.20,-.48,2.46,1,.9,0],'ringDraw',.93),
+    key(.303, [.133,.105,.01,-.24,.22,-.26,4.44,.96,.88,0]),
+    key(.391, [.141,.092,-.02,-.25,.14,-.18,5.80,.85,.83,0]),
+    key(.484, [.098,.048,-.01,-.13,.08,-.10,6.18,.50,.53,0]),
+    key(.60,  [-.006,-.011,.009,.05,.02,.04,tau+.07,0,0,.68],'ringGrip',.96),
+    key(.75,  [0,0,0,0,0,0,tau,0,0,0])
+  ],
   draw: [
     key(0,             [-.085, -.105,  .052, -.26, -.28,  .50,  5.95, .96, .90,  .00]),
     key(.065,          [-.052, -.044,  .024, -.14, -.18,  .38,  5.02, .98, .92,  .00], 'karambitSpin', .84),
@@ -272,20 +345,53 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
   let outroTargetSpinRad = 0;
   let outroTime = 0;
 
-  const wrapIndex = KARAMBIT_KEYFRAMES.findIndex(k => k.time === KARAMBIT_INSPECT_CONFIG.loopWrapTime);
-  const loopDuration = () => KARAMBIT_KEYFRAMES[KARAMBIT_KEYFRAMES.length - 1].time;
+  let ringStyle=false, queuedTurn=false;
+  const classicWrap = KARAMBIT_KEYFRAMES.findIndex(k => k.time === KARAMBIT_INSPECT_CONFIG.loopWrapTime);
+  const frames = () => ringStyle ? ringInspect : KARAMBIT_KEYFRAMES;
+  const loopDuration = () => frames().at(-1).time;
 
   const _rotScratch = [0, 0, 0];
 
   // Evaluate deterministic keyframe table at t (0 .. loopDuration)
   function evalKeyframesAt(t) {
-    const kfs = KARAMBIT_KEYFRAMES;
+    const kfs = frames();
+    const wrapIndex = ringStyle ? -1 : classicWrap;
     const lastIdx = kfs.length - 1;
     const maxT = kfs[lastIdx].time;
     const clampedT = T.MathUtils.clamp(t, 0, maxT);
     let i = 0;
     while (i < lastIdx - 1 && clampedT >= kfs[i + 1].time) i++;
     const a = kfs[i], b = kfs[i + 1];
+
+    // Use the exact C-infinity periodic spin orbit across the spinning arc whenever
+    // inside the spin segment (10..17) or continuing a queued repeat turn (10..21).
+    if (ringStyle && clampedT >= ringTurnStart && (clampedT <= ringCatchStart || (queuedTurn && clampedT <= ringTurnEnd))) {
+      const u = clamp01((clampedT - ringTurnStart) / ringTurnDur);
+      const o = ringOrbit(u);
+      const height = 2 * (.585 - o.depth) * Math.tan(24 * deg2rad);
+      raw[0] = (o.x - .5) * height * 16 / 9 - .098;
+      raw[1] = (.5 - o.y) * height + .142;
+      raw[2] = o.depth;
+      _rotScratch[0] = 0; _rotScratch[1] = 0; _rotScratch[2] = (o.x - .68) * .85;
+      eulerArrToQuat(_rotScratch, rawHandQuat);
+      rawWristQuat.setFromEuler(_eul.set(o.twist * deg2rad, o.yaw * deg2rad, o.roll * deg2rad, 'ZYX'));
+      rawFingers[0] = 0;
+      rawFingers[1] = clamp01(o.open);
+      rawFingers[2] = clamp01(o.open * .96);
+      rawFingers[3] = clamp01(o.open * .90);
+      rawFingers[4] = clamp01(o.thumb);
+      raw[7] = (rawFingers[1] + rawFingers[2] + rawFingers[3]) / 3;
+      raw[8] = rawFingers[4];
+      raw[9] = 0;
+      rawLeftPose = smoothStep(clamp01(clampedT / .26)) * smoothStep(clamp01((maxT - clampedT) / .47));
+      rawPivot.set(0, 0, 0);
+      rawSpinAxis.set(0, 0, 1);
+      curSpinVelDegS = o.spinVel;
+      raw[6] = (o.spin + cycleAngleOffsetDeg) * deg2rad;
+      phaseLabel = a.phase;
+      return i;
+    }
+
     const dur = Math.max(1e-5, b.time - a.time);
     const u = clamp01((clampedT - a.time) / dur);
     const u2 = u * u, u3 = u2 * u;
@@ -293,11 +399,11 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     const dA = u3 - 2 * u2 + u, dB = u3 - u2;
 
     // Use the same time-based tangent at the loop entry and closing pose.
-    const cycle = maxT - kfs[wrapIndex].time;
+    const cycle = ringStyle ? 0 : maxT - kfs[wrapIndex].time;
     const prevA = kfs[i === wrapIndex ? lastIdx - 1 : Math.max(0, i - 1)];
-    const wrapsB = i + 1 === wrapIndex || i + 1 === lastIdx;
+    const wrapsB = !ringStyle && (i + 1 === wrapIndex || i + 1 === lastIdx);
     const prevB = wrapsB ? kfs[lastIdx - 1] : a;
-    const nextB = kfs[wrapsB ? wrapIndex + 1 : i + 2];
+    const nextB = kfs[wrapsB ? wrapIndex + 1 : i + 2] ?? b;
     const slopeA = i === 0 ? 0 : dA * dur / (b.time - prevA.time + (i === wrapIndex ? cycle : 0));
     const slopeB = dB * dur / (nextB.time - prevB.time + (wrapsB ? cycle : 0));
     const sample = (channel, k) => wA * a[channel][k] + wB * b[channel][k] +
@@ -305,7 +411,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
 
     for (let k = 0; k < 3; k++) raw[k] = sample('armPos', k);
     // Narrow viewports shift the track sideways, never away from the camera.
-    raw[0] -= inspectInset();
+    if (!ringStyle) raw[0] -= inspectInset();
 
     // 2. Forearm rotation via C1 Catmull-Rom -> Quaternion
     for (let k = 0; k < 3; k++) _rotScratch[k] = sample('armRot', k);
@@ -321,7 +427,8 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     raw[8] = rawFingers[4];
     // Subtle tactile viewmodel-only micro-kick & left tactical guard hand balance (matches Butterfly Knife!)
     raw[9] = lerp(a.kick ?? 0, b.kick ?? 0, u);
-    rawLeftPose = clamp01(lerp(a.leftPose ?? 0.5, b.leftPose ?? 0.5, smoothStep(u)));
+    rawLeftPose = ringStyle ? smoothStep(clamp01(t/.26))*smoothStep(clamp01((maxT-t)/.47))
+      : clamp01(lerp(a.leftPose ?? 0.5, b.leftPose ?? 0.5, smoothStep(u)));
 
     // 5. SpinPivot local offset
     rawPivot.set(
@@ -482,7 +589,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
   }
 
   function applyInertialization(snap, transition) {
-    const continuing = state === 'spin' || state === 'inspectIntro' || state === 'inspectOutro';
+    const continuing = (ringStyle && state === 'inspectLoop') || state === 'spin' || state === 'inspectIntro' || state === 'inspectOutro';
     if (transition > 0) {
       springOmega = 4 / transition;
       for (let j = 0; j < pose.length; j++) {
@@ -524,7 +631,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     rawFingers[4] = raw[8];
     rawPivot.set(0, 0, 0);
     rawSpinAxis.set(0, 0, 1);
-    rawLeftPose = state === 'attack' ? (clip === clips.heavy ? 0.65 : 0.30) : (state === 'spin' ? 0.24 : 0);
+    rawLeftPose = clip === clips.ringDraw ? 1-smoothStep(clamp01((time-.24)/.30)) : state === 'attack' ? (clip === clips.heavy ? 0.65 : 0.30) : (state === 'spin' ? 0.24 : 0);
   }
 
   function startClip(name, nextState, transition = .072) {
@@ -591,6 +698,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     state = 'inspectLoop';
     clip = null;
     contactAt = 0; contactFrame = false;
+    queuedTurn = false;
     loopTime = T.MathUtils.clamp(tSec, 0, maxT);
     cycleAngleOffsetDeg = 0;
     KARAMBIT_INSPECT_CONFIG.paused = pause;
@@ -608,9 +716,53 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
   function stepFrame(deltaSec = 1 / 60) {
     const maxT = loopDuration();
     let next = (state === 'inspectLoop' ? loopTime : 0) + deltaSec;
-    if (next > maxT) next = KARAMBIT_INSPECT_CONFIG.loopWrapTime + (next - maxT);
+    if (next > maxT) next = (ringStyle ? 0 : KARAMBIT_INSPECT_CONFIG.loopWrapTime) + (next - maxT);
     if (next < 0) next = maxT + next;
     scrubTo(next, true);
+  }
+
+  function turnRing() {
+    if (state === 'inspectLoop' && loopTime < ringTurnEnd) {
+      if (!queuedTurn && loopTime > ringCatchStart) {
+        // Late tap after deceleration began: blend smoothly back onto the periodic spin orbit.
+        const snap = snapshotLive();
+        queuedTurn = true;
+        const eps = 1 / 240;
+        evalKeyframesAt(loopTime + eps);
+        const nextRaw = Float64Array.from(raw);
+        evalKeyframesAt(loopTime);
+        for (let j = 0; j < pose.length; j++) velocity[j] = (nextRaw[j] - raw[j]) / eps;
+        applyInertialization(snap, .065);
+        return;
+      }
+      queuedTurn = true;
+      return; // The current turn and its audio are still playing.
+    }
+    // One pending turn only. Rapid taps keep the current rotation instead of restarting the dip.
+    const snap = snapshotLive();
+    const fromGrip = state === 'inspectLoop' && loopTime < 3.6;
+    state = 'inspectLoop';
+    clip = null;
+    queuedTurn = false;
+    // When re-triggering from the showcase grip, start just before the spin launch so fingers
+    // open cleanly before the blade swings, while preserving true target velocity for C1 blend.
+    loopTime = fromGrip ? 8.2 / 30 : 0;
+    loopCycles = cycleAngleOffsetDeg = 0;
+    const eps = 1 / 240;
+    evalKeyframesAt(loopTime + eps);
+    const nextRaw = Float64Array.from(raw);
+    const nextHandQ = rawHandQuat.clone(), nextWristQ = rawWristQuat.clone();
+    lastKfIdx = evalKeyframesAt(loopTime) - 1;
+    for (let j = 0; j < pose.length; j++) velocity[j] = (nextRaw[j] - raw[j]) / eps;
+    _qErr.copy(nextHandQ).multiply(_qTmp.copy(rawHandQuat).invert());
+    quatToRotVec(_qErr, _rotScratch);
+    for (let k = 0; k < 3; k++) handAngVel[k] -= _rotScratch[k] / eps;
+    _qErr.copy(nextWristQ).multiply(_qTmp.copy(rawWristQuat).invert());
+    quatToRotVec(_qErr, _rotScratch);
+    for (let k = 0; k < 3; k++) wristAngVel[k] -= _rotScratch[k] / eps;
+    KARAMBIT_INSPECT_CONFIG.paused = false;
+    applyInertialization(snap, fromGrip ? .095 : .085);
+    return true;
   }
 
   function spin() {
@@ -623,6 +775,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
   }
 
   function inspect() {
+    if (ringStyle) return !contactAt && turnRing();
     if (state === 'inspectIntro' || state === 'inspectLoop') {
       startInspectOutro(.075);
       return true;
@@ -634,7 +787,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
 
   function attack(kind) {
     const clipName = kind === 'heavy' ? 'heavy' : backhand ? 'backhand' : 'light';
-    const grip = state === 'equip' && time < drawCatchTime;
+    const grip = state === 'equip' && time < (clip===clips.ringDraw ? .60 : drawCatchTime);
     startClip(clipName, 'attack', grip ? quickGripTime : .048);
     quickGrip = grip;
     if (kind === 'light') backhand = !backhand;
@@ -657,6 +810,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     clip = null; time = section = contactAt = rebound = 0;
     introClock = loopTime = loopCycles = cycleAngleOffsetDeg = outroTime = curSpinVelDegS = 0;
     lastKfIdx = -1;
+    queuedTurn = false;
     backhand = spinAlt = contactFrame = quickGrip = false;
     KARAMBIT_INSPECT_CONFIG.paused = false;
     pose.fill(0); raw.fill(0); velocity.fill(0); offX.fill(0); offV.fill(0);
@@ -681,8 +835,10 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
   // can cross a cue without landing in its keyframe interval.
   function playInspectCues(index) {
     while (lastKfIdx < index) {
-      const frame = KARAMBIT_KEYFRAMES[++lastKfIdx];
-      if (frame.cue) emit(frame.cue, frame.volume);
+      const frame = frames()[++lastKfIdx];
+      if(ringStyle && loopCycles && frame.time>=ringTurnStart && frame.time<ringTurnEnd){
+        if(frame.time===ringTurnStart)emit('ringTurn',.86);
+      }else if (frame.cue) emit(frame.cue, frame.volume);
     }
   }
 
@@ -721,7 +877,24 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     } else if (state === 'inspectLoop') {
       const maxT = loopDuration();
       loopTime += idt;
-      if (loopTime >= maxT) {
+      if (ringStyle) {
+        if (queuedTurn && loopTime >= ringTurnEnd) {
+          playInspectCues(evalKeyframesAt(ringTurnEnd));
+          loopTime -= ringTurnEnd - ringTurnStart;
+          cycleAngleOffsetDeg += 360;
+          loopCycles++;
+          lastKfIdx = evalKeyframesAt(ringTurnStart) - 1;
+          queuedTurn = false;
+        }
+        if (loopTime >= maxT) {
+          playInspectCues(evalKeyframesAt(maxT));
+          state = 'idle'; phaseLabel = 'IDLE';
+          raw.fill(0); velocity.fill(0); rawFingers.fill(0);
+          rawHandQuat.identity(); rawWristQuat.identity(); curSpinVelDegS = rawLeftPose = 0;
+          compose(dt);
+          return;
+        }
+      } else if (loopTime >= maxT) {
         if (cfg.loopMode === 'single') {
           loopTime = maxT;
           evalKeyframesAt(loopTime);
@@ -732,12 +905,12 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
         // Keep the accumulated full turns when returning to the entry pose.
         const wrapT = T.MathUtils.clamp(cfg.loopWrapTime, 0, maxT - 0.1);
         const endAngle = KARAMBIT_KEYFRAMES[KARAMBIT_KEYFRAMES.length - 1].unwrappedSpinAngle;
-        const wrapKf = KARAMBIT_KEYFRAMES[wrapIndex];
+        const wrapKf = KARAMBIT_KEYFRAMES[classicWrap];
         // Accumulate exact integer-turn offset so unwrappedSpinAngle never snaps!
         cycleAngleOffsetDeg += (endAngle - wrapKf.unwrappedSpinAngle);
         loopTime = wrapT + (loopTime - maxT);
         loopCycles++;
-        lastKfIdx = wrapIndex - 1;
+        lastKfIdx = classicWrap - 1;
       }
       const kfIdx = evalKeyframesAt(loopTime);
       playInspectCues(kfIdx);
@@ -777,7 +950,7 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
         rawSpinAxis.set(0, 0, 1); curSpinVelDegS = 0; rawLeftPose = 0;
         break;
       }
-      if (clip) { sampleClip(clip, section, time, raw, velocity); applyClipRaw(); }
+      if (clip && clip[section + 1]) { sampleClip(clip, section, time, raw, velocity); applyClipRaw(); }
     }
 
     // Track angular velocities in quaternion tangent space for C1 interrupts
@@ -808,7 +981,16 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     spinAxis,
     reset,
     update,
-    draw() { startClip('draw', 'equip', 0); },
+    draw() { startClip(ringStyle ? 'ringDraw' : 'draw', 'equip', 0); },
+    get ringStyle() { return ringStyle; },
+    get keyframes() { return frames(); },
+    setStyle(value) {
+      const next = value === 'ring';
+      if (next === ringStyle) return false;
+      if (isInspecting() || state === 'spin' || state === 'equip') startInspectOutro();
+      ringStyle = next;
+      return true;
+    },
     holster,
     inspect,
     spin,
@@ -825,9 +1007,9 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     getDebugState() {
       const refT = state === 'inspectIntro'
         ? KARAMBIT_KEYFRAMES[0].refTime - KARAMBIT_INSPECT_CONFIG.introDur + introClock
-        : state === 'inspectLoop' ? KARAMBIT_KEYFRAMES[0].refTime + loopTime : 0;
+        : state === 'inspectLoop' ? frames()[0].refTime + loopTime : 0;
       return {
-        state,
+        state, style:ringStyle?'ring':'classic',
         phase: phaseLabel,
         loopTime: Number(loopTime.toFixed(3)),
         loopDuration: loopDuration(),

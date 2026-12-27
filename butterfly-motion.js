@@ -365,7 +365,7 @@ export function createButterflyMotion(emit) {
         const cue = clip[section].cue;
         if (cue) {
           // Modulate spin sound intensity slightly by angular velocity
-          emit(cue, secondary.spinSpeed);
+          emit(cue, secondary.spinSpeed, clipName);
           if (cue === 'butterflyCatch') {
             secondary.latchVel -= 14.5;
           } else if (cue === 'butterflyTick' || cue === 'butterflyRicochet') {

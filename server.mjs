@@ -20,6 +20,11 @@ publicFiles.add('assets/karambit/karambit_default.glb');
 publicFiles.add('assets/karambit/karambit_skin3.glb');
 publicFiles.add('assets/karambit/karambit_skin4.glb');
 for(const cue of ['draw','catch','light','reverse','heavy','start','spin','return'])publicFiles.add('assets/blackwave/'+cue+'.wav');
+for(const folder of ['bayonet','karambit']){
+  for(const file of await readdir(new URL('./assets/'+folder+'/',import.meta.url))){
+    if(/^video-[a-z0-9-]+\.wav$/.test(file))publicFiles.add('assets/'+folder+'/'+file);
+  }
+}
 publicFiles.add('assets/bayonet/m9_bayonet_fade.glb');
 for(const cue of ['draw','flip','spin','catch','grip','seat','sheen','light','heavy'])publicFiles.add('assets/bayonet/'+cue+'.wav');
 for(const cue of ['draw','spin','whip','catch','light','heavy'])publicFiles.add('assets/kunai/'+cue+'.wav');

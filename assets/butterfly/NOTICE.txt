@@ -6,4 +6,10 @@ https://creativecommons.org/publicdomain/zero/1.0/
 
 mechanical-latch-light.wav from sounds/mechanical/
 swish-hard.wav from sounds/swishes-and-zips/
-The WAV files are unchanged. Playback uses cue offsets and mixes them with synthesized metal transients.
+The two files above are unchanged. Playback uses cue offsets and mixes them with synthesized metal transients.
+
+recorded-*.wav are separate, edited excerpts from user-supplied
+8473b492a6cc11ebdb2423f8e40bda12.mp4, outside the CC0 pack above.
+Draw 5.854-6.075, latch 6.108-6.187, open 6.187-6.345, lock 6.469-6.605.
+Flip 3.850-3.952, roll 4.076-4.260, tap 4.574-4.698, seat 5.052-5.217,
+glide 4.267-4.417 seconds. High-pass, short fades, level adjustment.

@@ -18,6 +18,23 @@ const waveAssets = {
 };
 // M9 foley combines the local latch, swish and grip recordings with
 // steel resonances and glove noise. Keep synthesis as a loading fallback.
+// User-recorded events play at their original pitch. Never mix the generic latch
+// or synthetic layers into a recording, including on a slow first decode.
+const recordedMeleeAssets = {
+  m9Pull: new URL('./assets/bayonet/video-m9-pull.wav', import.meta.url).href,
+  m9Clamp: new URL('./assets/bayonet/video-m9-clamp.wav', import.meta.url).href,
+  m9SwipeAir: new URL('./assets/bayonet/video-m9-swipe.wav', import.meta.url).href,
+  m9ReturnAir: new URL('./assets/bayonet/video-m9-return.wav', import.meta.url).href,
+  m9SweepAir: new URL('./assets/bayonet/video-m9-sweep.wav', import.meta.url).href,
+  ringDraw: new URL('./assets/karambit/video-ring-draw.wav', import.meta.url).href,
+  ringGrip: new URL('./assets/karambit/video-ring-grip.wav', import.meta.url).href,
+  ringLift: new URL('./assets/karambit/video-ring-lift.wav', import.meta.url).href,
+  ringFlick: new URL('./assets/karambit/video-ring-flick.wav', import.meta.url).href,
+  ringClose: new URL('./assets/karambit/video-ring-close.wav', import.meta.url).href,
+  ringTurn: new URL('./assets/karambit/video-ring-turn.wav', import.meta.url).href,
+  ringOut: new URL('./assets/karambit/video-ring-out.wav', import.meta.url).href,
+  ringCatch: new URL('./assets/karambit/video-ring-catch.wav', import.meta.url).href,
+};
 const bayonetAssets = {
   m9Unsheath: new URL('./assets/bayonet/draw.wav', import.meta.url).href,
   m9Flip: new URL('./assets/bayonet/flip.wav', import.meta.url).href,
@@ -37,7 +54,25 @@ const kunaiAssets = {
   kunaiLightAir: new URL('./assets/kunai/light.wav', import.meta.url).href,
   kunaiHeavyAir: new URL('./assets/kunai/heavy.wav', import.meta.url).href
 };
+// Separate the folded-handle throw from the lighter inspection roll.
+// Heavy strikes also emit Tick and Air, so the originating clip matters.
+const butterflyDraw = {
+  butterflyAir:'bfDraw', butterflyTick:'bfLatch', butterflySpin:'bfOpen', butterflyCatch:'bfLock'
+};
+const butterflyInspect = {
+  butterflyAir:'bfFlip', butterflySpin:'bfRoll', butterflyTick:'bfTap',
+  butterflyRicochet:'bfLatch', butterflySheen:'bfGlide', butterflyCatch:'bfSeat'
+};
 const butterflyAssets = {
+  bfDraw: new URL('./assets/butterfly/recorded-draw.wav', import.meta.url).href,
+  bfLatch: new URL('./assets/butterfly/recorded-latch.wav', import.meta.url).href,
+  bfOpen: new URL('./assets/butterfly/recorded-open.wav', import.meta.url).href,
+  bfLock: new URL('./assets/butterfly/recorded-lock.wav', import.meta.url).href,
+  bfFlip: new URL('./assets/butterfly/recorded-flip.wav', import.meta.url).href,
+  bfRoll: new URL('./assets/butterfly/recorded-roll.wav', import.meta.url).href,
+  bfTap: new URL('./assets/butterfly/recorded-tap.wav', import.meta.url).href,
+  bfSeat: new URL('./assets/butterfly/recorded-seat.wav', import.meta.url).href,
+  bfGlide: new URL('./assets/butterfly/recorded-glide.wav', import.meta.url).href,
   latch: new URL('./assets/butterfly/mechanical-latch-light.wav', import.meta.url).href,
   swish: new URL('./assets/butterfly/swish-hard.wav', import.meta.url).href
 };
@@ -1271,7 +1306,7 @@ export function createDeckAudio() {
         master.connect(context.destination);
       }
       samples = {};
-      for (const [asset, url] of Object.entries({...butterflyAssets, ...bayonetAssets, ...kunaiAssets, ...waveAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...nocturnumAudioAssets, ...ionAwmAudioAssets, ...footstepAssets})) {
+      for (const [asset, url] of Object.entries({...recordedMeleeAssets, ...butterflyAssets, ...bayonetAssets, ...kunaiAssets, ...waveAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...nocturnumAudioAssets, ...ionAwmAudioAssets, ...footstepAssets})) {
         fetch(url)
           .then(response => response.ok ? response.arrayBuffer() : null)
           .then(data => data && context.decodeAudioData(data))
@@ -1532,7 +1567,7 @@ export function createDeckAudio() {
     }
   }
 
-  function sfx({kind, weapon = '', volume: level = 1, pan = 0, head = false, dist = 0, behind = 0, local = false, handling = false}) {
+  function sfx({kind, clip, weapon = '', volume: level = 1, pan = 0, head = false, dist = 0, behind = 0, local = false, handling = false}) {
     if (!enabled || !samples) return;
     if (level < .025) return;
     const spread = Math.max(-1, Math.min(1, pan));
@@ -1827,6 +1862,10 @@ export function createDeckAudio() {
       else play(samples[kind === 'waveCatch' ? 'latch' : 'swish'], level * .66, spread, .028, 1, 0, handling);
       return;
     }
+    if (Object.hasOwn(recordedMeleeAssets, kind)) {
+      play(samples[kind], level, spread, 0, 1, 0, handling);
+      return;
+    }
     if (Object.hasOwn(bayonetAssets, kind) && samples[kind]) {
       play(samples[kind], level * (handling ? .81 : .74), spread, 0, .98 + Math.random() * .04, 0, handling);
       return;
@@ -1835,6 +1874,14 @@ export function createDeckAudio() {
       const offset = kind === 'kunaiCatch' ? .074 : handling ? .018 : .045;
       play(samples[kind], level, spread, offset, .985 + Math.random() * .03, 0, handling);
       return;
+    }
+    if (weapon === 'butterfly' && handling && clip) {
+      const bank = /draw$/i.test(clip) ? butterflyDraw : /inspect|fidget/i.test(clip) ? butterflyInspect : null;
+      const recorded = samples[bank?.[kind]];
+      if (recorded) {
+        play(recorded, level, spread, 0, 1, 0, true);
+        return;
+      }
     }
     const motion = bladeMotionSounds[kind] || bayonetLayers[kind] || kunaiLayers[kind] || classicLayers[kind];
     const tone = handling && handlingTone[weapon];

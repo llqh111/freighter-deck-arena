@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {installM9Finish} from './m9-finish.js?v=3';
+import {installM9Finish} from './m9-finish.js?v=4';
 
 export function bladeFinish(){
   const canvas=document.createElement('canvas');
@@ -103,6 +103,10 @@ async function loadBayonetMesh(){
   material.envMapIntensity=1.50;
   const mesh=new T.Mesh(geometry,material);
   mesh.name='M9 Bayonet Fade';
+  // Proportionally scale M9 mesh so handle fits snugly across the 4 fingers (flush pinky + short metal pommel)
+  // while preserving geometry-local coordinates for m9-finish.js shader masks.
+  mesh.scale.setScalar(.84);
+  mesh.position.z=-.004;
   return {mesh,setFinish:installM9Finish(material)};
 }
 
@@ -249,7 +253,7 @@ export function buildBayonet(parts){
     carrier.add(mesh);
     model.setTrailTint(applyFinish(selected));
   }),
-    new T.Vector3(.006,0,-.348));
+    new T.Vector3(.005,0,-.297));
   model.setFinish=(id)=>{
     selected=id;
     if(applyFinish)model.setTrailTint(applyFinish(selected));

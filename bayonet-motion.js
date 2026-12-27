@@ -164,6 +164,83 @@ const clips = {
   ]
 };
 
+// M9 video profile, 30 fps. Wrist rotation carries the hand and blade together.
+// Only the draw turns the handle independently, across the open palm.
+const videoRest = [.065,.023,.086], videoGrip = [.32,1.46,1.46];
+const videoIdle = kf(0,videoRest,videoGrip,[0,0,0]);
+function display(t, pos, rot, thumb=.08, support=1) {
+  return kf(t,pos,rot,[0,0,0],{open:-.035,thumb,sup:support});
+}
+const videoClips = {
+  // a285… 0.13–0.77 s. Pommel first, inverted grip, clockwise half turn, catch.
+  equip:[
+    kf(0, [.07,-.38,.01], [1.32,-.20,2.87], [0,-PI,0], {sup:1}),
+    kf(.13,[.053,-.196,.02], [1.30,-.19,2.93], [0,-PI,0], {sup:1},'m9Pull',.93),
+    kf(.235,[.041,-.016,.01], [1.29,-.17,2.98], [0,-3.06,0], {sup:1,thumb:.27}),
+    kf(.30,[.049,.076,-.03], [1.34,-.12,3.02], [0,-2.58,0], {sup:1,open:.83,lift:.034}),
+    kf(.335,[.06,.098,-.043], [1.4,-.1,3.0], [0,-1.78,0], {sup:1,open:1,lift:.058}),
+    kf(.37,[.078,.107,-.055], [1.38,-.1,3.05], [0,-.74,0], {sup:1,open:1,lift:.059}),
+    kf(.411,[.081,.103,-.05], [1.40,-.14,2.93], [0,.01,0], {sup:1,open:1,lift:.056}),
+    kf(.476,[.068,.124,-.022], [1.24,-.47,2.70], [0,.36,0], {sup:.82,open:.82,lift:.029},'m9Clamp',.93),
+    kf(.526,[.053,.093,-.008], [1.11,-.79,2.56], [0,.07,0], {sup:.63,open:.22,lift:.005}),
+    kf(.55,[.048,.073,.01], [1.16,-.72,2.33], [0,0,0], {sup:.45,open:-.08,kick:.45}),
+    display(.60,[.048,.029,.017],[1.04,.62,1.96],.08,.28),
+    display(.676,[.086,.018,.037],[.44,1.12,1.54],.01,.06),
+    display(.724,[.075,.014,.077],[.29,1.47,1.43],0,0),
+    kf(.84,videoRest,videoGrip,[0,0,0])
+  ],
+  // 1.90–7.60 s. Front, edge, back, edge, front. No free spin between faces.
+  inspect:[
+    videoIdle,
+    display(.16,[.07,.002,.025],[.52,1.21,1.39],.10,.36),
+    display(.33,[.052,.029,.017],[1.05,.45,1.80],.21,.85),
+    display(.48,[.092,.063,.015],[1.32,-.24,2.47],.2),
+    display(.66,[.111,.089,.033],[1.265,-.64,2.66],.10),
+    display(.86,[.107,.095,.049],[1.22,-.90,2.23]),
+    display(1.42,[.104,.095,.053],[1.26,-.91,2.23]),
+    display(1.87,[.106,.097,.049],[1.25,-.89,2.27]),
+    display(2.11,[.105,.079,.024],[1.31,-.19,2.20],.20),
+    display(2.27,[.082,.065,.018],[1.30,.53,1.92],.24),
+    display(2.50,[.038,.057,.049],[1.04,1.13,1.18],.12),
+    display(2.74,[.033,.086,.073],[1.04,1.31,1.19],.07),
+    display(3.35,[.033,.087,.076],[1.045,1.3,1.22],.06),
+    display(3.57,[.044,.064,.048],[1.09,1.05,1.34],.12),
+    display(3.82,[.091,.077,.012],[1.32,.1,1.78],.24),
+    display(4.01,[.106,.089,.026],[1.25,-.63,2.55],.18),
+    display(4.19,[.101,.10,.05],[1.16,-.84,2.47],.08),
+    display(4.46,[.105,.097,.054],[1.27,-.63,2.62]),
+    display(4.99,[.104,.096,.048],[1.29,-.62,2.63]),
+    display(5.18,[.109,.085,.014],[1.33,-.27,2.22],.20,.91),
+    display(5.36,[.061,.055,.005],[1.21,.25,1.84],.15,.6),
+    display(5.5,[.042,.018,.018],[.58,1.23,1.51],.06,.21),
+    display(5.59,[.068,.013,.075],[.23,1.41,1.43],0,0),
+    kf(5.74,videoRest,videoGrip,[0,0,0])
+  ],
+  // The three recorded air swishes lead the same contact frames as the original clips.
+  light:[
+    videoIdle,
+    display(.052,[-.086,.062,-.053],[.40,1.24,1.38],.04,.40),
+    kf(.071,[-.103,.066,-.094],[.36,1.20,1.31],[0,0,0],{sup:.62},'m9SwipeAir',.91),
+    kf(bayonetContactTime.light,[.002,.077,-.214],[.34,.77,.98],[0,0,0],{sup:.88,kick:.8}),
+    display(.21,[.244,.035,-.102],[.15,.21,.61],.04,.85),
+    display(.29,[.16,-.056,.016],[.16,.79,1.05],.03,.46),
+    kf(.368,videoRest,videoGrip,[0,0,0])
+  ],
+  backhand:[
+    videoIdle,
+    kf(.062,[.174,.043,-.065],[.36,.28,-.31],[0,0,0],{sup:.52},'m9ReturnAir',.93),
+    kf(bayonetContactTime.light,[-.143,.059,-.19],[.33,-.13,-.77],[0,0,0],{sup:.91,kick:.81}),
+    display(.193,[-.30,.046,-.089],[.20,-.96,-1.14],.08,.89),
+    display(.267,[-.206,-.011,-.028],[.38,-.32,-.56],.08,.51),
+    kf(.382,videoRest,videoGrip,[0,0,0])
+  ],
+  heavy:clips.heavy.map(frame=>{
+    if(frame===IDLE)return videoIdle;
+    if(frame.cue!=='m9HeavyAir')return frame;
+    return Object.assign(frame.slice(),{cue:'m9SweepAir',volume:.97});
+  })
+};
+
 function tangent(a, b, c, channel) {
   if (!a || !c) return 0;
   const incoming = (b[channel] - a[channel]) / (b[0] - a[0]);
@@ -212,7 +289,8 @@ const m9Profile = {
 
 export function createBayonetMotion(play = () => {}, profile = m9Profile) {
   const loop = profile.fidgetLoop;
-  const {clips: timeline, idle, contactTime: contactTimes, catchTimes} = profile;
+  const {clips: timeline, contactTime: contactTimes, catchTimes} = profile;
+  let video=false, idle=profile.idle;
   const position = new Vector3();
   const rotation = new Quaternion();
   const spin = new Quaternion();
@@ -244,7 +322,7 @@ export function createBayonetMotion(play = () => {}, profile = m9Profile) {
     contactAt = 0;
     firstFrame = 0;
     quickGrip = false;
-    const nextClip = timeline[name];
+    const nextClip = (video && videoClips[name]) || timeline[name];
     if (!nextClip) return;
     evalClipAt(nextClip, 0, 0, rawPose, rawVel);
 
@@ -340,6 +418,11 @@ export function createBayonetMotion(play = () => {}, profile = m9Profile) {
     if (!visible || clipName === 'holster') return;
     if (contactAt) return;
     if ((clipName === 'light' || clipName === 'backhand' || clipName === 'heavy') && time < 0.16) return;
+    if (video) {
+      if (clipName==='inspect' && time<.38) return;
+      begin('inspect',clip ? .19 : .075);
+      return true;
+    }
     if (profile === m9Profile && clipName.startsWith('fidget')) return fidget();
     if (clipName === 'inspect' || clipName === 'rareInspect') return fidget();
     const rare = inspectAlt;
@@ -352,7 +435,7 @@ export function createBayonetMotion(play = () => {}, profile = m9Profile) {
   function attack(kind, frameTime = 0) {
     if (!visible) visible = true;
     if (lastSwing > 0.85) reverse = false;
-    const catchT = catchTimes[clipName];
+    const catchT = video && clipName==='equip' ? .55 : catchTimes[clipName];
     const grip = Boolean(catchT && time < catchT);
     const nextName = kind === 'heavy' ? 'heavy' : reverse ? 'backhand' : 'light';
     begin(nextName, grip ? quickGripTime : kind === 'heavy' ? 0.052 : 0.045);
@@ -404,7 +487,7 @@ export function createBayonetMotion(play = () => {}, profile = m9Profile) {
       if (quickGrip && time >= quickGripTime) {
         quickGrip = false;
         secondary.reboundVel += 0.14;
-        if (profile.catchCue) play(profile.catchCue, .72);
+        if (!video && profile.catchCue) play(profile.catchCue, .72);
       }
       while (section + 1 < clip.length && time >= clip[section + 1][0]) {
         section++;
@@ -475,6 +558,24 @@ export function createBayonetMotion(play = () => {}, profile = m9Profile) {
     rotation,
     spin,
     secondary,
+    get videoStyle() { return video; },
+    setM9Style(style) {
+      if(profile!==m9Profile || video===(style==='video'))return false;
+      video=style==='video';
+      idle=video ? videoIdle : profile.idle;
+      if(!visible)reset();
+      else if(!contactAt && clipName!=='holster'){
+        // Return to the new grip from the live pose without a second draw.
+        clip=null;clipName='';extraTurn=false;
+        springOmega=32;
+        for(let i=0;i<CHANNELS;i++){
+          const delta=pose[i]-idle[i+1];
+          offX[i]=ROT_MASK[i]?wrapPi(delta):delta;
+          offV[i]=vel[i];
+        }
+      }
+      return true;
+    },
     get visible() { return visible; },
     get knifeLift() { return pose[9]; },
     get fingerOpen() { return pose[10]; },

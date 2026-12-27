@@ -1,9 +1,9 @@
 import * as T from './three.module.js';
 
 const finishes={
-  blue:{colors:[0x101c4a,0x1556ca,0x58dbff,0x6946dc],shift:.00,trail:0x72bfff},
-  green:{colors:[0x082927,0x06a765,0x9dfda0,0x15c7b7],shift:.20,trail:0x68f2a6},
-  red:{colors:[0x360910,0xc7182c,0xff765f,0x9b2337],shift:.39,trail:0xff7970}
+  blue:{colors:[0x080443,0x1716b8,0x264eff,0x977aff],shift:.00,trail:0x72bfff},
+  green:{twoTone:true,colors:[0x00383e,0x00ab79,0x16ffca,0x74faff],shift:.20,trail:0x68f2a6},
+  red:{colors:[0x310213,0xb00020,0xff2225,0xff8959],shift:.39,trail:0xff7970}
 };
 
 function lattice(x,y){
@@ -51,9 +51,10 @@ export function installM9Finish(material){
     m9Active:{value:0},
     m9Factory:{value:1},
     m9Shift:{value:0},
+    m9TwoTone:{value:0},
     m9Palette:{value:finishes.blue.colors.map(hex=>new T.Color(hex))}
   };
-  material.customProgramCacheKey=()=> 'deckfire-m9-flow-v2';
+  material.customProgramCacheKey=()=> 'deckfire-m9-flow-v3';
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=shader.vertexShader
@@ -67,6 +68,7 @@ export function installM9Finish(material){
         uniform float m9Active;
         uniform float m9Factory;
         uniform float m9Shift;
+        uniform float m9TwoTone;
         uniform vec3 m9Palette[4];
       `)
       .replace('#include <map_fragment>',`
@@ -99,19 +101,35 @@ export function installM9Finish(material){
           diffuseColor.rgb = mix(grip,navy*.72,max(guard,pommel));
           diffuseColor.rgb = mix(diffuseColor.rgb,oxide,factorySteel);
         }
-        if (m9Blade > 0.0) {
-          vec2 coords = vec2(m9Local.x * 5.7 + 0.52 + m9Local.y * 2.1, (-m9Local.z - 0.036) * 3.10);
-          m9Layers = texture2D(m9Flow, coords + vec2(m9Shift, m9Shift * 0.47)).rgb;
-          vec3 pigment = mix(m9Palette[0], m9Palette[1], smoothstep(0.12, 0.64, m9Layers.r));
-          pigment = mix(pigment, m9Palette[2], smoothstep(0.49, 1.0, m9Layers.r) * 0.83);
-          pigment = mix(pigment, m9Palette[3], m9Layers.g * 0.54);
-          diffuseColor.rgb = mix(diffuseColor.rgb, pigment * mix(0.93, 1.07, m9Layers.b), m9Blade);
+        vec3 jewel=vec3(0.0);
+        if (m9Active > 0.0) {
+          float along=clamp((lengthwise-.037)/.312,0.0,1.0);
+          vec2 uv=vec2(m9Local.x*11.0+.46,along*1.6)+vec2(m9Shift,m9Shift*.47);
+          m9Layers=texture2D(m9Flow,uv).rgb;
+          vec3 fleck=texture2D(m9Flow,uv*2.85+vec2(.31,.69)).rgb;
+          float depth=.64*m9Layers.r+.36*fleck.r;
+          float grind=smoothstep(.002,.028,m9Local.x);
+          float light=depth*.84+grind*.19+fleck.g*.16;
+          jewel=mix(m9Palette[0],m9Palette[1],smoothstep(.10,.54,light));
+          jewel=mix(jewel,m9Palette[2],smoothstep(.46,.94,light));
+          // The green recording has a blue pool between the jade guard and mint point.
+          if (m9TwoTone>0.0) {
+            float band=along+.15*(depth-.5)+m9Local.x*1.8;
+            float pool=smoothstep(.03,.36,band)*(1.0-smoothstep(.49,.91,band));
+            jewel=mix(jewel,mix(vec3(.006,.036,.26),vec3(.012,.55,1.0),light),pool);
+          }
+          jewel=mix(jewel,m9Palette[3],.28*fleck.g+.22*m9Layers.g+.16*grind);
+          float crossguard=smoothstep(.023,.026,lengthwise)*(1.0-smoothstep(.035,.043,lengthwise));
+          vec3 handle=mix(diffuseColor.rgb*.46,m9Palette[1]*.48,crossguard);
+          diffuseColor.rgb=mix(handle,jewel*mix(.91,1.07,m9Layers.b),bladeMask);
         }
       `)
       .replace('#include <metalnessmap_fragment>',`
         #include <metalnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, mix(0.14, 0.28, m9Layers.r * 0.55 + m9Layers.b * 0.45), m9Blade);
-        metalnessFactor = mix(metalnessFactor, 0.88, m9Blade);
+        metalnessFactor = mix(metalnessFactor, .83, m9Blade);
+        roughnessFactor = mix(roughnessFactor, .68, m9Active-m9Blade);
+        metalnessFactor = mix(metalnessFactor, .16, m9Active-m9Blade);
         roughnessFactor = mix(roughnessFactor,mix(.73,.20,factorySteel),m9Factory);
         metalnessFactor = mix(metalnessFactor,mix(.13,.85,factorySteel),m9Factory);
       `)
@@ -119,8 +137,17 @@ export function installM9Finish(material){
         #include <lights_physical_fragment>
         material.clearcoat *= m9Blade+factorySteel*.62;
         material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.20, m9Layers.g * 0.65);
-        material.iridescence *= m9Blade+factorySteel*.18;
+        material.iridescence *= m9Blade*.35+factorySteel*.18;
         material.iridescenceThickness = mix(154.0, 340.0, m9Layers.r);
+      `)
+      .replace('#include <opaque_fragment>',`
+        if(m9Active>0.0){
+          vec3 coat=outgoingLight*(.09+.91*sqrt(jewel))+jewel*.12;
+          vec3 halfDir=normalize(normalize(vViewPosition)+vec3(-.26,.56,.79));
+          float stripe=pow(max(0.0,dot(halfDir,normal)),80.0);
+          outgoingLight=mix(outgoingLight,coat+stripe*mix(jewel,vec3(1.0),.39)*1.36,m9Blade);
+        }
+        #include <opaque_fragment>
       `);
   };
   return (id)=>{
@@ -128,6 +155,7 @@ export function installM9Finish(material){
     uniforms.m9Active.value=Number(!!preset);
     uniforms.m9Factory.value=Number(id==='fade');
     if(!preset)return null;
+    uniforms.m9TwoTone.value=Number(!!preset.twoTone);
     uniforms.m9Shift.value=preset.shift;
     uniforms.m9Palette.value.forEach((color,i)=>color.setHex(preset.colors[i]));
     return preset.trail;

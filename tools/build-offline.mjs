@@ -23,10 +23,15 @@ const inlineTypes = {
   './freighter-sky.webp': 'image/webp',
   './assets/butterfly/mechanical-latch-light.wav': 'audio/wav',
   './assets/butterfly/swish-hard.wav': 'audio/wav',
+  ...Object.fromEntries(['draw','latch','open','lock','flip','roll','tap','seat','glide']
+    .map(cue => [`./assets/butterfly/recorded-${cue}.wav`, 'audio/wav'])),
   './assets/karambit/low_poly_karambit_bicagi.glb': 'model/gltf-binary',
   './assets/karambit/karambit_default.glb': 'model/gltf-binary',
   './assets/karambit/karambit_skin3.glb': 'model/gltf-binary',
   './assets/karambit/karambit_skin4.glb': 'model/gltf-binary',
+  ...Object.fromEntries(['bayonet','karambit'].flatMap(folder =>
+    fs.readdirSync(path.join(root,'assets',folder)).filter(file=>/^video-[a-z0-9-]+\.wav$/.test(file))
+      .map(file=>[`./assets/${folder}/${file}`, 'audio/wav']))),
   './assets/bayonet/m9_bayonet_fade.glb': 'model/gltf-binary',
   ...Object.fromEntries(['draw','flip','spin','catch','grip','seat','sheen','light','heavy'].map(cue => [`./assets/bayonet/${cue}.wav`, 'audio/wav'])),
   ...Object.fromEntries(['draw','spin','whip','catch','light','heavy'].map(cue => [`./assets/kunai/${cue}.wav`, 'audio/wav'])),
@@ -114,7 +119,7 @@ const result = await esbuild.build({
 
 const bundleJs = result.outputFiles[0].text.replace(/<\/script>/gi, '<\\/script>');
 const css = fs.readFileSync(path.join(root, 'ui.css'), 'utf8');
-const notices = ['THREE-LICENSE.txt', 'assets/butterfly/NOTICE.txt', 'assets/karambit/NOTICE.txt', 'assets/guns/sfx/NOTICE.txt', 'assets/footsteps/NOTICE.txt']
+const notices = ['THREE-LICENSE.txt', 'assets/butterfly/NOTICE.txt', 'assets/karambit/NOTICE.txt', 'assets/video-melee-notice.txt', 'assets/guns/sfx/NOTICE.txt', 'assets/footsteps/NOTICE.txt']
   .map(file => fs.readFileSync(path.join(root, file), 'utf8').trim()).join('\n\n');
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 

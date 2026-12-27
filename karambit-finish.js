@@ -13,7 +13,7 @@ function noise(x,y){
   return T.MathUtils.lerp(low,high,v);
 }
 
-// Organic swirling emerald-smoke Doppler texture (Gamma Doppler · Emerald).
+// Pigment, mineral seams and fine grain for the blue-green Gamma finish.
 function emeraldTexture(){
   const width=256,height=512,data=new Uint8Array(width*height*4);
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
@@ -54,10 +54,10 @@ export function emeraldMaterial(original){
     clearcoat:1,clearcoatRoughness:.07,iridescence:.36,iridescenceIOR:1.33,
     side:T.DoubleSide,envMapIntensity:1.38
   });
-  material.name='Gamma Doppler Emerald';
-  material.customProgramCacheKey=()=>'karambit-gamma-emerald-v2';
+  material.name='Gamma Doppler';
+  material.customProgramCacheKey=()=>'karambit-gamma-v3';
   const flow=emeraldTexture();
-  const palette=[0x032617,0x059e4b,0x24e878,0x9effc8].map(hex=>new T.Color(hex));
+  const palette=[0x032148,0x006baf,0x00e3cc,0x8ffff2].map(hex=>new T.Color(hex));
   material.onBeforeCompile=shader=>{
     shader.uniforms.emeraldFlow={value:flow};
     shader.uniforms.emeraldPalette={value:palette};
@@ -76,9 +76,12 @@ export function emeraldMaterial(original){
         ${STEEL_MASK_GLSL}
         vec2 coords=vec2(kLocal.x*8.2+.45+kLocal.y*2.1,kLocal.y*14.5+.32);
         vec3 layers=texture2D(emeraldFlow,coords).rgb;
-        vec3 pigment=mix(emeraldPalette[0],emeraldPalette[1],smoothstep(.10,.56,layers.r));
-        pigment=mix(pigment,emeraldPalette[2],smoothstep(.45,.94,layers.r)*.90);
-        pigment=mix(pigment,emeraldPalette[3],layers.g*.55+bevel*.38);
+        // Deep blue heel fading into a cyan hook. The broad glint comes from the moving surface.
+        float arc=smoothstep(.071,.151,kp.x+kp.y*.22);
+        float mineral=arc*.61+layers.r*.61+layers.g*.16;
+        vec3 pigment=mix(emeraldPalette[0],emeraldPalette[1],smoothstep(.07,.52,mineral));
+        pigment=mix(pigment,emeraldPalette[2],smoothstep(.37,.91,mineral));
+        pigment=mix(pigment,emeraldPalette[3],layers.g*.46+bevel*.28+smoothstep(.94,1.22,mineral)*.52);
         vec3 grip=diffuseColor.rgb*.82;
         diffuseColor.rgb=mix(grip,pigment*mix(.92,1.08,layers.b),steel);
       `)
@@ -95,8 +98,20 @@ export function emeraldMaterial(original){
         #include <lights_physical_fragment>
         material.clearcoat=steel;
         material.clearcoatRoughness=.06;
-        material.iridescence=.36*steel;
+        material.iridescence=.07*steel;
         material.iridescenceThickness=mix(220.0,380.0,layers.r);
+      `)
+      .replace('#include <opaque_fragment>',`
+        vec3 halfDir=normalize(normalize(vViewPosition)+vec3(.18,.52,.83));
+        float gleam=pow(max(0.0,dot(normal,halfDir)),58.0);
+        // A narrow reflection moves across the bevel as the wrist rolls.
+        float glint=pow(max(0.0,dot(normal,normalize(vec3(-.08,-.2,1.0)))),12.0);
+        vec3 lacquer=outgoingLight*(.16+.84*sqrt(pigment))+pigment*(.33+glint*.65);
+        lacquer+=glint*smoothstep(.071,.115,kp.x)*(.16+bevel*.42)*vec3(.48,.90,1.0);
+        float sweep=1.0-smoothstep(.002,.020,abs(kp.x+.58*kp.y-.093+normal.x*.039));
+        lacquer+=smoothstep(.068,.095,kp.x)*sweep*glint*vec3(.95,1.65,1.52);
+        outgoingLight=mix(outgoingLight,lacquer+gleam*vec3(1.18,1.68,1.56),steel);
+        #include <opaque_fragment>
       `);
   };
   return material;

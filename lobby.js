@@ -12,7 +12,7 @@ export const modeCategories=[
   {label:'回合目标',modes:[['breach','单点爆破']]}
 ];
 const profiles={ak47:['突击步枪','30 发','全自动'],m4a1:['突击步枪','30 发','全自动'],awm:['狙击步枪','5 发','双倍率'],mp5:['冲锋枪','35 发','全自动']};
-const meleeProfiles={nepal:['反曲弯刀','重击高伤','甩刀手感'],malay:['波浪短剑','超远直刺','极速轻击'],knife:['制式军刀','经典均衡','轻快切刀'],butterfly:['CS 战术蝶刀','曲刃双柄','F/R 无限转刀'],karambit:['钩形短刃','反握快切','Y / F 翻面循环 · R 反向双转'],m9:['锯背固定刃','交替横斩 · 重击直刺','F / Y 双面检视 · R 掌旋续转'],kunai:['镂空紫金苦无','交叠持刀 · 掌前旋转','F / Y 连转检视 · R 续转'],blackwave:['银月双刃','交叉旋刃 · 交替斩','F / Y 甩链 · R 续转']};
+const meleeProfiles={nepal:['反曲弯刀','重击高伤','甩刀手感'],malay:['波浪短剑','超远直刺','极速轻击'],knife:['制式军刀','经典均衡','轻快切刀'],butterfly:['CS 战术蝶刀','曲刃双柄','F/R 无限转刀'],karambit:['钩形短刃','反握快切','连点 F / Y 续转（新版）· R 反向双转'],m9:['锯背固定刃','交替横斩 · 重击直刺','F / Y 双面检视 · R 掌旋续转'],kunai:['镂空紫金苦无','交叠持刀 · 掌前旋转','F / Y 连转检视 · R 续转'],blackwave:['银月双刃','交叉旋刃 · 交替斩','F / Y 甩链 · R 续转']};
 const silhouettes={
   ak47:'M3 13h12l5-4h28v2h14v2h24v3H55l-5 3-2 9-6-3 2-8h-5l-4 8-5-2 3-7h-9L5 23H3z',
   m4a1:'M3 12h14v2l6-4h11V6h13v4h23v2h16v3H65l-13 2-1 10-6-1-1-9h-6l-4 8-5-2 2-7H20L6 21H3z',
@@ -59,9 +59,11 @@ export const groups={
   wheel:['滚轮模式',[['val','快捷'],['cycle','顺序循环']]],
   butterflyStyle:['蝴蝶刀动作',[['fan','新版 · 掌旋'],['classic','旧版 · 经典']]],
   butterflyFinish:['蝴蝶刀涂装',[['steel','冷钢'],['freehand','自由之手'],['emerald','伽玛多普勒 · 绿宝石'],['marble','渐变大理石']]],
+  m9Style:['M9 动作',[['video','新版 · 翻腕亮刃'],['classic','原版 · 掌旋']]],
   m9Finish:['M9 涂装',[['fade','原厂'],['blue','蓝 · 深海'],['green','绿 · 翡翠'],['red','红 · 绯晶']]],
   kunaiFinish:['苦无涂装',[['prime','紫金 · 尊享'],['jade','青莲 · 翡翠'],['crimson','绯红 · 赤晶']]],
-  karambitFinish:['爪刀涂装',[['default','原厂'],['fade','渐变之色'],['skin3','深海流蓝'],['skin4','霓虹粉紫']]],
+  karambitStyle:['爪刀动作',[['classic','原版 · 翻面'],['ring','新版 · 指环亮刃']]],
+  karambitFinish:['爪刀涂装',[['default','原厂'],['fade','渐变之色'],['skin3','深海流蓝'],['skin4','霓虹粉紫'],['emerald','伽马多普勒']]],
   akFinish:['AK-47 涂装',[['rgx','RGX 11z Pro · 赛博'],['gaia','盖亚的复仇'],[AK_PRISM_FINISH,'极昼 · 棱镜'],['default','经典原厂']]],
   m4Finish:['M4A1 涂装',[['nocturnum','夜曲 · 幽冥'],[M4_CHAMPIONS_FINISH,'2024 全球冠军赛'],[M4_GHOST_FINISH,'夜巡 · 鬼面'],['default','经典原厂']]],
   awmFinish:['AWM 涂装',[['ion','离子武器 · 蓝曜'],['reaver','掠夺印象 · 暗影'],['forsaken','弃王遗恨 · 鎏金'],['default','经典原厂']]],

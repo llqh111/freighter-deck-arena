@@ -1,4 +1,5 @@
 import * as T from './three.module.js';
+import {emeraldMaterial} from './karambit-finish.js?v=3';
 
 const defaultUrl=new URL('./assets/karambit/karambit_default.glb',import.meta.url).href;
 const fadeUrl=new URL('./assets/karambit/low_poly_karambit_bicagi.glb',import.meta.url).href;
@@ -110,6 +111,7 @@ async function loadGlbGroup(url,transform,name,matStyle='pbr'){
 const variantDefs={
   default:{url:defaultUrl,mt:defaultMount,label:'Karambit Default',style:'pbr'},
   fade:{url:fadeUrl,mt:mountTransform,label:'Karambit Fade',style:'fade'},
+  emerald:{url:fadeUrl,mt:mountTransform,label:'Karambit Gamma',style:'fade'},
   skin3:{url:skin3Url,mt:skin3Mount,label:'Karambit Skin 3',style:'pbr'},
   skin4:{url:skin4Url,mt:skin4Mount,label:'Karambit Skin 4',style:'pbr'}
 };
@@ -131,6 +133,13 @@ async function loadKnife(){
     if(!def)return;
     if(!loading[key]){
       loading[key]=loadGlbGroup(def.url,def.mt,def.label,def.style).then(grp=>{
+        if(key==='emerald'){
+          for(const blade of grp.children){
+            const original=blade.material;
+            blade.material=emeraldMaterial(original);
+            original.dispose();
+          }
+        }
         models[key]=grp;
         container.add(grp);
         showOnly(activeKey);
@@ -152,7 +161,7 @@ function addBladeTrail(weapon,ring){
       [.10,.05,.72],[.14,.10,.92],[.24,.20,1.0],[.38,.28,1.0],[.52,.46,1.0],[.74,.78,1.0],[.90,.92,1.0]
     ],
     emerald:[
-      [.02,.32,.14],[.04,.56,.26],[.08,.80,.40],[.14,.92,.50],[.28,1.0,.62],[.58,1.0,.78],[.82,1.0,.90]
+      [.02,.18,.32],[.04,.32,.56],[.08,.54,.80],[.14,.68,.92],[.28,.86,1.0],[.58,.98,1.0],[.82,1.0,1.0]
     ]
   };
   let activeTrail=trailPalettes.default;
@@ -417,6 +426,7 @@ export function buildKarambit(weapon,parts){
   addBladeTrail(weapon,spinPivot);
   let finish='default',applyFinish;
   function setFinish(id){
+    if(id!==finish)weapon.resetTrail();
     finish=Object.hasOwn(variantDefs,id)?id:'default';
     weapon.setTrailFinish?.(finish);
     applyFinish?.(finish);

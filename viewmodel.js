@@ -1,12 +1,12 @@
-import {buildArmory} from './armory-models.js?v=55';
+import {buildArmory} from './armory-models.js?v=56';
 import {buildGlbGuns} from './gun-models.js?v=20';
 import {createGunMotion} from './gun-motion.js?v=6';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {isMelee} from './arsenal.js?v=39';
-import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=28';
-import {createButterflyMotion} from './butterfly-motion.js?v=28';
-import {buildBayonet} from './bayonet-model.js?v=8';
-import {createBayonetMotion} from './bayonet-motion.js?v=16';
+import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG} from './karambit-motion.js?v=31';
+import {createButterflyMotion} from './butterfly-motion.js?v=29';
+import {buildBayonet} from './bayonet-model.js?v=10';
+import {createBayonetMotion} from './bayonet-motion.js?v=17';
 import {buildKunai} from './kunai-model.js?v=4';
 import {buildBlackwave} from './blackwave-model.js?v=2';
 import {createWaveMotion} from './blackwave-motion.js?v=2';
@@ -285,10 +285,10 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
   // One pending notch, consumed at the next catch. Y or a slot change takes precedence.
   let rolling=false, rollBuffer=0;
   let m9Warmed=false;
-  function bladeCue(weapon,kind,volume,pan=.12){
+  function bladeCue(weapon,kind,volume,pan=.12,clip){
     if(kind.endsWith('Catch'))rolling=false;
     const handling=!/(?:Cut|Slash|Thrust|LightAir|HeavyAir)$/.test(kind);
-    playMotionSound({kind,weapon,volume,pan,handling});
+    playMotionSound({kind,weapon,volume,pan,handling,clip});
   }
   function interruptHandling(){
     rolling=false;rollBuffer=0;
@@ -327,10 +327,10 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
   const ease=(x,y,dt,rate)=>T.MathUtils.lerp(x,y,1-Math.exp(-rate*dt));
   const palmRotation=new T.Quaternion(), palmEuler=new T.Euler();
   const butterflyCueGain={butterflySheen:.44,butterflyAir:.66,butterflySpin:.74,butterflyTick:.84,butterflyRicochet:.82,butterflySlash:.88,butterflyThrust:.94};
-  const butterflyMotion=createButterflyMotion((cue,spinSpeed=0)=>{
+  const butterflyMotion=createButterflyMotion((cue,spinSpeed=0,clip)=>{
     const base=butterflyCueGain[cue]??.72;
     const boost=cue==='butterflySpin'?Math.min(.18,spinSpeed*.007):0;
-    bladeCue('butterfly',cue,Math.min(.95,base+boost),.13);
+    bladeCue('butterfly',cue,Math.min(.95,base+boost),.13,clip);
   });
   const karambitMotion=createKarambitMotion(
     (cue,volume)=>bladeCue('karambit',cue,volume,.13),
@@ -339,11 +339,15 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
   const gunMotion=createGunMotion(playMotionSound,stopBladeSounds);
   const sleeveDirection=new T.Vector3(),wristUp=new T.Vector3(0,1,0);
   const wristSocket=new T.Vector3(.049,-.046,.102);
+  // Turn the glove around the grip axis while preserving the blade's world orientation.
+  const m9Grip=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),3.57);
+  const m9Blade=m9Grip.clone().invert();
   const bayonetAdditive=new T.Quaternion(),bayonetEuler=new T.Euler(0,0,0,'YXZ');
   let bayonetFov=78;
   const karambitFingerQ=new T.Quaternion();
   const karambitBaseRigQ=new T.Quaternion(),karambitRigEul=new T.Euler(0,0,0,'YXZ');
   const karambitMountBaseQ=new T.Quaternion().setFromEuler(new T.Euler(.08,-.56,.18,'YXZ'));
+  const karambitLeftQ=new T.Quaternion().setFromEuler(new T.Euler(.16,-.24,.22));
   const karambitWristAnchor=arsenal.karambit.karambit.wristJoint.clone().applyQuaternion(karambitMountBaseQ);
   arsenal.karambit.karambit.forearm.quaternion.copy(karambitMountBaseQ);
   function equip(value) {
@@ -367,7 +371,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     butterflyMotion.reset();karambitMotion.reset();karambitFraming=0;
     if(current.isGlbGun){draw=0;glbGuns.readyFor?.([id]);gunMotion.equip(id);}
     else{gunMotion.stopInspect();}
-    if(isMelee(id))bladeCue(id,'bladeCloth',.56);
+    if(isMelee(id)&&!current.motion?.videoStyle&&!(id==='karambit'&&karambitMotion.ringStyle))bladeCue(id,'bladeCloth',.56);
     if(id==='karambit'){draw=0;karambitMotion.draw();}
     if(current.motion){draw=0;current.model.resetTrail();current.motion.equip();}
     if(id==='butterfly'){
@@ -459,7 +463,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
       return;
     }
     const scale=classic?.86:1;
-    const handScale=classic||model.isKunai?1:.76;
+    const handScale=classic||model.isKunai ? 1 : motion.videoStyle ? .76 : .78;
     const offset=motion.position;
     const sec=motion.secondary;
     entry.crouch=ease(entry.crouch,values.crouching?.021:0,dt,12);
@@ -498,7 +502,11 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
       );
       sleeve.position.set(classic?Math.min(.38,aspect*.27):Math.min(.34,aspect*.24),classic?-.397:-.368,(classic?-.245:-.235)-narrow*.09-zoom);
       // Draw the elbow out while the M9 rolls across the open palm.
-      if(model.root.name==='m9'){
+      if(model.root.name==='m9' && motion.videoStyle){
+        right.position.x-=Math.max(0,1.54-aspect)*.10;
+        right.quaternion.multiply(m9Grip);
+        spinPivot.quaternion.premultiply(m9Blade);
+      }else if(model.root.name==='m9'){
         const roll=T.MathUtils.smoothstep(brace,.16,1);
         const framing=roll*Math.max(0,1.04-aspect);
         right.position.x-=framing*.2;
@@ -520,8 +528,13 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         tOpen>=0?-tOpen*.34:0
       );
       if(tOpen<0)model.thumb.rotation.x=tOpen*.65;
-      left.visible=!!classic;
-      if(classic){
+      left.visible=!!classic||!!motion.videoStyle;
+      if(motion.videoStyle){
+        left.scale.setScalar(.78);
+        left.position.set(-Math.min(.168,aspect*.105)+Math.sin(phase+.7)*stride*.7,
+          -.218-brace*.153+landing*.64-entry.crouch-.16*depth,-.551-depth-zoom);
+        left.rotation.set(.05+brace*.22,-.73,.07-tilt*.45,'YXZ');
+      }else if(classic){
         entry.guard=ease(entry.guard,motion.activeGuard,dt,10);
         left.scale.setScalar(handScale);
         // Tuck left tactical guard hand cleanly below HP HUD in Idle; raise smoothly to balance draw/inspect/fidget/heavy!
@@ -791,7 +804,12 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         karambitTrail=karambitMotion.inspectTrail;
         karambitFraming=ease(karambitFraming,Number(karambitTrail!==null),dt,18);
         const part=current.karambit;
-        if(part.leftRig)part.leftRig.visible=false;
+        // Keep the off hand low and independent of the rotating wrist.
+        part.leftRig.visible=karambitMotion.ringStyle;
+        if(karambitMotion.ringStyle){
+          const inset=Math.min(.205,Math.max(0,16/9-aspect)*.256);
+          mx-=inset*T.MathUtils.clamp((mx+.018)/.145,0,1);
+        }
         // Keep the grip fixed to the ring and bring the cuff to the animated wrist.
         part.mount.quaternion.copy(karambitMountBaseQ).multiply(karambitMotion.wristQuat);
         part.forearm.position.copy(part.wristJoint).applyQuaternion(part.mount.quaternion).sub(karambitWristAnchor);
@@ -819,6 +837,17 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         const thumbOpening=T.MathUtils.clamp(fArr[4],0,1);
         part.thumb.rotation.set(-thumbOpening*.55,thumbOpening*(.42-karambitFraming),
           thumbOpening*(.48+karambitFraming*(.34*palmUp-.36)));
+        // Curl the fingertips into the grip as the palm moves closer for display.
+        const grip=karambitMotion.ringStyle ? T.MathUtils.smoothstep(mz,.08,.22)*karambitFraming : 0;
+        part.thumb.scale.x=1+grip*.27;
+        if(grip>0){
+          part.thumb.rotation.y-=grip*.26;
+          part.thumb.rotation.z+=grip*.36;
+          for(let i=0;i<part.fingers.length;i++){
+            part.fingers[i].rotation.x-=grip*.13;
+            part.fingerTips[i].rotation.x+=grip*.49;
+          }
+        }
         const kick=(karambitMotion.pose[9]||0)-Math.min(1,karambitMotion.impact*24);
         camKickPitch=ease(camKickPitch,kick*.0058,dt,30);
         camKickRoll=ease(camKickRoll,-kick*.0082,dt,30);
@@ -849,6 +878,13 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         'YXZ'
       );
       rig.quaternion.copy(karambitBaseRigQ.setFromEuler(karambitRigEul)).multiply(karambitMotion.handQuat);
+      if(karambitMotion.ringStyle){
+        const left=current.karambit.leftRig;
+        left.quaternion.copy(rig.quaternion).invert();
+        left.position.set(-Math.min(.25,.139*aspect),-.21-karambitMotion.leftPose*.17+swayY,-.585)
+          .sub(rig.position).applyQuaternion(left.quaternion);
+        left.quaternion.multiply(karambitLeftQ);
+      }
     }else{
       rig.rotation.set(
         .045*idle+springP+reloadPitch-gunSprint*.20-draw*(melee?.35:.52)+gPose.rx*gDrawScale+throwing*.85+swayY*1.4+landDip*1.1,
@@ -902,6 +938,12 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         right.position.z=z;
       }
     },
+    setM9Style(style){
+      if(arsenal.m9.motion.setM9Style(style)&&id==='m9'){
+        interruptHandling();
+        current.model.resetTrail();
+      }
+    },
     setM9Finish(finish){arsenal.m9.model.setFinish(finish);},
     setKunaiFinish(finish){arsenal.kunai.model.setFinish(finish);},
     setKarambitFinish(finish){arsenal.karambit.karambit.setFinish(finish);},
@@ -913,7 +955,10 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     inspect(){
       const motion=bladeMotion();
       if(motion){
-        if(motion.inspect()){interruptHandling();bladeCue(id,'bladeCloth',.42);}
+        if(motion.inspect()){
+          interruptHandling();
+          if(!motion.videoStyle&&!motion.ringStyle)bladeCue(id,'bladeCloth',.42);
+        }
       }else if(current.isGlbGun&&loading<0&&gesture>=.98)gunMotion.inspect();
       else if(loading<0&&gesture>=.98)inspectT=0;
     },
@@ -923,7 +968,13 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
       else if(id==='karambit')karambitMotion.holster();
     },
     karambitConfig:KARAMBIT_INSPECT_CONFIG,
-    karambitKeyframes:KARAMBIT_KEYFRAMES,
+    get karambitKeyframes(){return karambitMotion.keyframes;},
+    setKarambitStyle(style){
+      if(karambitMotion.setStyle(style)&&id==='karambit'){
+        interruptHandling();
+        current.resetTrail();
+      }
+    },
     scrubKarambit(tSec,pause=true){karambitMotion.scrubTo(tSec,pause);},
     stepKarambit(deltaSec=1/60){karambitMotion.stepFrame(deltaSec);},
     getKarambitDebugState(){return karambitMotion.getDebugState();},

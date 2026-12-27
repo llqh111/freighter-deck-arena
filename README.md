@@ -50,7 +50,7 @@
 ## 核心特性
 
 * **诚实的弹道、碰撞与 AI 对抗**：`gunplay.js` 实时计算静止精度、移动惩罚、蹲姿/开镜收益、连发扩散（bloom）与后坐恢复；配备空间衰减与左右声像的枪声/脚步声、曳光弹、抛壳、弹孔血迹、受击方位指示与连杀徽章。巷战与雷霆山庄的门扇、窗框、石柱与墙角严格视觉-碰撞一致，AI 支持胸/头双点掩体视线与高度自适应瞄准，魔王难度具备更敏锐的跟枪与连射压枪能力。
-* **8 把独立手感近战 & 涂装检视**：涵盖制式军刀、尼泊尔军刀、马来剑、**蝴蝶刀**（4 款涂装：冷钢 / 自由之手 / 伽玛多普勒·绿宝石 / 渐变大理石，支持「新版 · 掌旋 / 旧版 · 经典」双动作风格与手部动画，`F`/`R` 无限转刀）、**爪刀 Karambit**（GLB 模型 + 四元数骨骼动作，4 款涂装，`Y`/`F` 翻面循环 & `R` 反向双转）、**M9 · 舰卫**（GLB 模型、四款涂装、固定掌旋切刀与专属音效，`F` / `Y` 双面检视，`R` 连按续转）、**紫金苦无**（3 款涂装，交叠持刀 + `F` / `Y` 掌前连转检视，`R` 连按续转）与 **黑波之刃**（双刃链锤模型、交叉旋转检视与甩链攻击）。
+* **8 把独立手感近战 & 涂装检视**：涵盖制式军刀、尼泊尔军刀、马来剑、**蝴蝶刀**（4 款涂装：冷钢 / 自由之手 / 伽玛多普勒·绿宝石 / 渐变大理石，支持「新版 · 掌旋 / 旧版 · 经典」双动作风格、手部动画与视频提取切刀/检视音效，`F`/`R` 无限转刀）、**爪刀 Karambit**（GLB 模型 + 四元数骨骼动作，5 款涂装含伽马多普勒，支持「原版 · 翻面 / 新版 · 指环亮刃」双动作风格与专属音效，`Y`/`F` 翻面循环 & `R` 反向双转）、**M9 · 舰卫**（GLB 模型、4 款精修涂装，支持「新版 · 翻腕亮刃 / 原版 · 掌旋」双动作风格与专属音效，`F` / `Y` 双面检视，`R` 连按续转）、**紫金苦无**（3 款涂装，交叠持刀 + `F` / `Y` 掌前连转检视，`R` 连按续转）与 **黑波之刃**（双刃链锤模型、交叉旋转检视与甩链攻击）。
 * **枪械 GLB 模型与涂装音效系统**：全系枪械配备独立涂装与风格化音效包（如 RGX 11z Pro、盖亚的复仇、夜曲、2024 全球冠军赛、离子武器、掠夺印象、弃王遗恨、异星霸主、奇点等）；**沙漠之鹰**支持 `F` / `Y` 检视动画与专属音效。
 * **准星工坊（Crosshair Studio）** 支持 0.5 像素步进、细十字和空心十字预设。可以组合内线、外线、圆环、中心点与描边，实时预览并自动保存在本机。支持导入无畏契约主准星的常用静态参数，半像素和圆环配置使用工坊专用 `DF1:` 代码分享。
 * **生涯与再战** 在本机记录战绩、军衔、勋章和每日挑战。支持宿敌、复仇和原班再战。
@@ -106,6 +106,8 @@ node tools/ttk.mjs                   # 单独输出枪械/近战 TTK、爆头伤
 node tools/verify-maps.mjs           # 地图接口与无头模拟校验
 node tools/verify-alley.mjs          # 巷战地图专项校验
 node tools/verify-thunder-villa.mjs  # 雷霆山庄地图专项校验
+node tools/verify-karambit.mjs       # 爪刀双动作与多帧率时序校验
+node tools/verify-m9.mjs             # M9 双动作与多帧率时序校验
 node tools/render-three-views.mjs    # 生成新金字塔三视图 SVG
 ```
 
@@ -153,8 +155,8 @@ node tools/render-three-views.mjs    # 生成新金字塔三视图 SVG
 | **尼泊尔军刀** | 反曲弯刀 · 甩刀高伤 | 61.2（2 刀） | **121.5（1 刀死）** | 0.43s / 0.90s | 2.20 / 2.26 | 0.11s |
 | **马来剑** | 波浪短剑 · 极速轻击超远刺 | 45.8（3 刀） | **103.8（1 刀死）** | 0.29s / 0.80s | 2.35 / 2.38 | 0.10s |
 | **蝴蝶刀** | 冷钢 / 自由之手 / 伽玛多普勒·绿宝石 / 渐变大理石 · 掌旋/经典双动作 | 50.7（2 刀） | **101.5（1 刀死）** | 0.38s / 0.82s | 2.10 / 2.14 | 0.20s |
-| **爪刀 (Karambit)** | 原厂 / 渐变之色 / 深海流蓝 / 霓虹粉紫 · 翻面 & 反向双转 | 50.5（2 刀） | **101.8（1 刀死）** | 0.39s / 0.86s | 2.08 / 2.12 | 0.16s |
-| **M9 · 舰卫** | 原厂 Fade / 蓝·深海 / 绿·翡翠 / 红·绯晶 · 双面检视 | 51.0（2 刀） | **103.7（1 刀死）** | 0.39s / 0.86s | 2.08 / 2.16 | 0.20s |
+| **爪刀 (Karambit)** | 原厂 / 渐变之色 / 深海流蓝 / 霓虹粉紫 / 伽马多普勒 · 翻面/指环亮刃双动作 | 50.5（2 刀） | **101.8（1 刀死）** | 0.39s / 0.86s | 2.08 / 2.12 | 0.16s |
+| **M9 · 舰卫** | 原厂 Fade / 蓝·深海 / 绿·翡翠 / 红·绯晶 · 翻腕亮刃/掌旋双动作 | 51.0（2 刀） | **103.7（1 刀死）** | 0.39s / 0.86s | 2.08 / 2.16 | 0.20s |
 | **紫金苦无 (Kunai)** | 紫金·尊享 / 青莲·翡翠 / 绯红·赤晶 · 掌前穿指转 | 50.5（2 刀） | **104.4（1 刀死）** | 0.35s / 0.80s | 2.04 / 2.12 | 0.12s |
 | **黑波之刃 (Blackwave)** | 银月双刃 · 交叉旋刃、链锤甩击 | 50.5（2 刀） | **104.4（1 刀死）** | 0.35s / 0.80s | 2.04 / 2.12 | 0.12s |
 
@@ -209,6 +211,6 @@ freighter-deck-arena/
 * **蝴蝶刀音效采样**：[Wyzowl SFX Kit](https://github.com/wyzowl/sfx-kit)（CC0 1.0，见 [assets/butterfly/NOTICE.txt](./assets/butterfly/NOTICE.txt)）
 * **枪械与机械开关音效**：The Free Firearm Sound Library & Equipment Clicks II，来自 OpenGameArt（CC0 1.0，见 [assets/guns/sfx/NOTICE.txt](./assets/guns/sfx/NOTICE.txt)）
 * **脚步声音效**：Metal Footsteps on Concrete & Fantozzi's Footsteps，来自 OpenGameArt（CC0 1.0，见 [assets/footsteps/NOTICE.txt](./assets/footsteps/NOTICE.txt)）
-* **苦无与黑波之刃动作音效**：从用户提供的游戏录屏中截取并调整电平，见 [assets/kunai](./assets/kunai) 与 [assets/blackwave](./assets/blackwave)
+* **近战录屏动作音效**：苦无、黑波之刃及爪刀/M9/蝴蝶刀新版动作音效均从用户提供的游戏录屏中截取并调整电平，见 [assets/video-melee-notice.txt](./assets/video-melee-notice.txt)、[assets/kunai](./assets/kunai) 与 [assets/blackwave](./assets/blackwave)
 * **爪刀模型**：[LOW POLY KARAMBİT BIÇAĞI](https://sketchfab.com/3d-models/low-poly-karambit-bicagi-9f48d6ee01584347ad54df3526170bd9) by OldTÜRK34（CC-BY 4.0，见 [assets/karambit/NOTICE.txt](./assets/karambit/NOTICE.txt)）
 * **玩法与美术参考**：经典团队竞技与爆破地图设计、CS / CF / VALORANT 战斗反馈；参考原作 [transport-ship](https://claude-opus-5-5-cf-transport-ship.pages.dev/)

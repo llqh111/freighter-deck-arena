@@ -108,5 +108,48 @@ for (const fps of [24, 30, 60, 120, 144]) {
   step(.3);
   assert.equal(motion.visible, false);
   assert.deepEqual(cues, []);
+  motion.setM9Style('video');
+  const videoRest=motion.position.clone(), videoGrip=motion.rotation.clone();
+  const checkGrip=()=>{
+    assert.ok(motion.position.distanceTo(videoRest)<1e-4);
+    assert.ok(motion.rotation.angleTo(videoGrip)<1e-4);
+    assert.ok(Math.abs(motion.spin.w)>.99999);
+  };
+  cues.length=0;
+  motion.equip();step(.32);
+  assert.ok(motion.fingerOpen>.8);
+  assert.deepEqual(cues,['m9Pull']);
+  step(.65);checkGrip();
+  assert.deepEqual(cues,['m9Pull','m9Clamp']);
+
+  // The grip stays closed while the wrist shows the front, back and front again.
+  cues.length=0;
+  motion.inspect();step(1.1);
+  const front=motion.rotation.clone();
+  assert.ok(motion.fingerOpen<=0 && motion.support>.95);
+  step(1.8);
+  assert.ok(motion.rotation.angleTo(front)>2.6);
+  assert.ok(Math.abs(motion.spin.w)>.99999);
+  step(1.65);
+  assert.ok(motion.rotation.angleTo(front)<.20);
+  step(1.65);checkGrip();
+  assert.deepEqual(cues,[]);
+  motion.inspect();step(.18);
+  assert.ok(!motion.inspect());
+  step(.44);assert.equal(motion.inspect(),true);
+  step(6.2);checkGrip();
+  motion.equip();step(.22);cues.length=0;
+  for(const [kind,air] of [['light','m9SwipeAir'],['light','m9ReturnAir'],['heavy','m9SweepAir']]){
+    motion.attack(kind);step(bayonetContactTime[kind]);
+    assert.ok(!motion.inspect());
+    motion.contact('miss');step(.48);
+    assert.deepEqual(cues,[air]);
+    cues.length=0;
+  }
+  step(.65);checkGrip();
+  motion.equip();step(.21);motion.holster();step(.5);
+  assert.deepEqual(cues,['m9Pull']);
+  motion.setM9Style('classic');
+  atRest();
   console.log('[PASS] M9 handling at ' + fps + ' fps');
 }
