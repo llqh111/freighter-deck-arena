@@ -1,7 +1,7 @@
 import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=68';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=9';
-import {createMatch} from './match.js?v=83';
+import {createMatch} from './match.js?v=84';
 import {createViewModel} from './viewmodel.js?v=115';
 import {isMelee,melees} from './arsenal.js?v=41';
 import {createDeckAudio} from './deck-audio.js?v=75';
@@ -10,7 +10,7 @@ import {createDuelClient} from './duel-client.js?v=59';
 import {createDuelRoom,invited} from './duel-room.js?v=28';
 import {matchRules,matchDuration,isSoloMode,isRivalMode} from './match-rules.js?v=27';
 import {breachRules,sideName} from './breach-round.js';
-import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=2';
+import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=3';
 import {AK_PRISM_FINISH,drawRifleBadge,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {createCareerStore,formatRatio,localDateKey} from './career.js';
 import {createBootController,createFpsAdvisor,createFrameSampler,getFrustrationOffer,selectGoalLine,selectSecondaryAction} from './v12-flow.js?v=3';

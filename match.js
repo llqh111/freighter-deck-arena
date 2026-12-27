@@ -1,4 +1,4 @@
-import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=9';
+import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=10';
 import * as T from './three.module.js';
 import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=41';
 import {karambitContactTime} from './karambit-motion.js?v=25';
@@ -1239,16 +1239,15 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     recoverBurst(p.burst,d,clock,dt);p.crouch=!!keys.crouch||(p.crouch&&!canUncrouch(p.x,p.z,p.y));
     state.aiming=!loadTimer&&!d.melee&&(w.id==='awm'?!!state.zoom:p.slot<2&&!!keys.aim);
     const sideways=Number(!!keys.right)-Number(!!keys.left),forward=Number(!!keys.forward)-Number(!!keys.back),mag=Math.hypot(sideways,forward);
-    const speed=(p.crouch?2.15:keys.walk?2.65:state.zoom?2.25:state.aiming?3:keys.sprint?6.8:5.0)*d.speed;
+    const speed=(p.crouch?2.25:keys.walk?3.05:state.zoom?2.90:state.aiming?4.10:5.75)*d.speed;
     const oldX=p.x,oldZ=p.z;
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw),tagPenalty=d.speed>1?.28:.45,stride=speed*(1-tagPenalty*Math.min(1,p.tag/.15))/Math.max(1,mag);
-    const peeking=grounded&&sideways!==0&&!p.crouch&&!state.aiming&&!keys.walk&&!keys.sprint;
-    const lateral=peeking?sideways*1.08:sideways;
     const interacting=!!(breach&&breach.phase==='live'&&keys.interact&&grounded&&breach.available(p));
-    const goalX=interacting?0:(c*lateral-s*forward)*stride,goalZ=interacting?0:(-s*lateral-c*forward)*stride;
+    const goalX=interacting?0:(c*sideways-s*forward)*stride,goalZ=interacting?0:(-s*sideways-c*forward)*stride;
     if(grounded){
       const dx=goalX-p.vx,dz=goalZ-p.vz,dv=Math.hypot(dx,dz);
-      const acceleration=interacting?90:peeking?45:mag?42:52;
+      const countering=mag>0&&(p.vx*goalX+p.vz*goalZ)<-.5;
+      const acceleration=interacting?90:countering?92:mag?44:48;
       const ratio=dv?Math.min(1,acceleration*dt/dv):0;
       p.vx+=dx*ratio;p.vz+=dz*ratio;
     }else if(mag){
@@ -1275,7 +1274,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(p.walking&&!p.quiet&&grounded&&Math.floor(bob)!==Math.floor(bob+walked*2))for(const b of bots){
       if(isEnemy(p,b)&&Math.hypot(b.x-p.x,b.z-p.z)<11)b.lastHeard={x:p.x,z:p.z,t:clock};
     }bob+=walked*2;vertical(dt);state.grounded=grounded;state.verticalSpeed=jumpVel;
-    state.sprinting=!!keys.sprint&&p.walking&&!state.aiming;cameraAt(dt);
+    state.sprinting=false;cameraAt(dt);
     if(pendingStrike&&clock+1e-8>=pendingStrike.at){
       const {id,heavy}=pendingStrike;
       pendingStrike=null;
@@ -2248,8 +2247,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       for(const b of bots){b.primary=id;if(b.alive&&active(b).id!==id)pending=true;}
       return {id,pending};
     }
+    if(action==='sprint')return;
     if(state.phase!=='playing')return;
-    if(value&&['forward','back','left','right','walk','sprint','crouch','jump','fire','aim','reload','slot','last','wheelQuick','cycle','interact'].includes(action)){
+    if(value&&['forward','back','left','right','walk','crouch','jump','fire','aim','reload','slot','last','wheelQuick','cycle','interact'].includes(action)){
       participated=true;
     }
     if(breach){

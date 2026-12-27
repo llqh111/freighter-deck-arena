@@ -8,7 +8,6 @@ export const BIND_DEFS=[
   {action:'jump',label:'跳跃',defaultCode:'Space',kind:'hold'},
   {action:'crouch',label:'下蹲',defaultCode:'KeyC',kind:'hold'},
   {action:'walk',label:'静步',defaultCode:'ShiftLeft',kind:'hold'},
-  {action:'sprint',label:'冲刺',defaultCode:'KeyX',kind:'hold'},
   {action:'fire',label:'开火 / 轻击',defaultCode:'Mouse0',kind:'hold'},
   {action:'aim',label:'瞄准 / 重击',defaultCode:'Mouse2',kind:'hold'},
   {action:'reload',label:'换弹 / 刀连转',defaultCode:'KeyR',kind:'hold'},
