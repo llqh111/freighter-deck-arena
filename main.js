@@ -1,8 +1,8 @@
-import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=65';
+import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=66';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=9';
 import {createMatch} from './match.js?v=81';
-import {createViewModel} from './viewmodel.js?v=107';
+import {createViewModel} from './viewmodel.js?v=108';
 import {isMelee,melees} from './arsenal.js?v=40';
 import {createDeckAudio} from './deck-audio.js?v=73';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';
@@ -132,6 +132,7 @@ try{proUnlocked=localStorage.getItem('df-pro-unlocked')==='1';}catch{}
 function unlockPro(){if(proUnlocked)return false;proUnlocked=true;try{localStorage.setItem('df-pro-unlocked','1');}catch{}return true;}
 const prefs={map:'ship',mode:'tdm',team:0,size:matchRules.tdm.size,pistolSize:matchRules.pistol.size,ffaPlayers:matchRules.ffa.players,gunGamePlayers:matchRules.gunGame.players,breachSize:matchRules.breach.size,goal:matchRules.tdm.goal,headshotGoal:matchRules.headshot.goal,knifeGoal:matchRules.knife.goal,sniperGoal:matchRules.sniper.goal,pistolGoal:matchRules.pistol.goal,ffaGoal:matchRules.ffa.goal,breachGoal:matchRules.breach.goal,diff:'normal',botPrimary:'random',primary:'ak47',melee:'nepal',akFinish:'gaia',m4Finish:M4_CHAMPIONS_FINISH,awmFinish:'reaver',mp5Finish:'overdrive',deagleFinish:'singularity',butterflyStyle:'fan',butterflyFinish:'steel',m9Finish:'fade',kunaiFinish:'prime',karambitFinish:'default',wheel:'val',tod:'day',quality:coarse?'low':'high',vol:.8,fov:78};
 try{const saved=JSON.parse(localStorage.getItem('df-lobby')||'{}');
+  if(saved.butterflyFinish==='violet-tide')saved.butterflyFinish='freehand';
   for(const [key,[,opts]] of Object.entries(groups))if(opts.some(([v])=>v===saved[key]))prefs[key]=saved[key];
   if(saved.diff===hiddenDiff[0]&&proUnlocked)prefs.diff=hiddenDiff[0];
   if(['ak47','m4a1','awm','mp5'].includes(saved.primary))prefs.primary=saved.primary;

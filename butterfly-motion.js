@@ -1,5 +1,5 @@
 // Physically grounded Butterfly Knife (Balisong) motion & C1 spring-inertialized state machine.
-// Channels (19):
+// Channels (20):
 //  0..2 : wristX, wristY, wristZ
 //  3..5 : wristPitch, wristYaw, wristRoll
 //  6    : safeAngle  (0 = open locked, +pi = closed into safe channel)
@@ -13,10 +13,12 @@
 //  16   : leftPose   (negative = extended off hand, 0 = tucked, positive = guard)
 //  17   : camKick    (viewmodel-only tactile micro-impulse)
 //  18   : palm presentation blend (turn wrist and clear sleeve during fan moves)
-const CHANNELS = 19;
+// 19   : closed-grip presentation. Interpolate between keys so crossing
+//        the wrist origin mid-swing doesn't trigger a return to idle.
+const CHANNELS = 20;
 const PI = Math.PI;
 const TAU = PI * 2;
-const ROT_MASK = new Uint8Array([0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+const ROT_MASK = new Uint8Array([0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
 function kf(t, w, j, s, h = {}, cue = '') {
   const row = new Float64Array(CHANNELS + 1);
@@ -33,6 +35,7 @@ function kf(t, w, j, s, h = {}, cue = '') {
   row[17] = h.left ?? 0;
   row[18] = h.kick ?? 0;
   row[19] = h.palm ?? 0;
+  row[20] = h.grip ?? (w.every(v => v === 0) ? 1 : 0);
   row.cue = cue;
   return row;
 }
@@ -69,8 +72,8 @@ const clips = {
     kf(.245, [-.074,.052,-.113, .10,-.22,.16], [.27,1.64], [1.13,.69,0], {palm:.87,thumb:.87,idx:.39,low:.08,left:-.64}, 'butterflyTick'),
     kf(.332, [-.079,.034,-.135, .20,-.19,-.08], [.04,.28], [.48,.28,0], {palm:.63,thumb:.63,idx:.68,low:.36,left:-.86}, 'butterflySpin'),
     kf(drawCatchTimes.fanDraw, [-.057,.011,-.117, .38,-.18,-.18], [0,0], [.02,.01,0], {idx:1.07,low:1.08,left:-.92,kick:.68}, 'butterflyCatch'),
-    kf(.55, [-.045,.024,-.085, .22,-.09,-.12], [0,0], [.01,0,0], {left:-.86,kick:-.16}),
-    kf(.73, [-.019,.013,-.038, .04,.03,.04], [0,0], [.05,0,0], {left:-.45}),
+    kf(.55, [-.045,.024,-.085, .22,-.09,-.12], [0,0], [.01,0,0], {left:-.86,kick:-.16,grip:.12}),
+    kf(.73, [-.019,.013,-.038, .04,.03,.04], [0,0], [.05,0,0], {left:-.45,grip:.64}),
     kf(.88, [0,0,0,0,0,0], [0,0], [0,0,0])
   ],
 
@@ -85,9 +88,9 @@ const clips = {
     kf(.99, [-.070,.037,-.071, .01,-.26,.08], [.05,.12], [12.19,.31,0], {palm:.56,thumb:.56,idx:.58,low:.47}),
     kf(1.07, [-.072,-.014,-.053, .42,-.18,-.10], [0,0], [2*TAU+.08,.03,0], {idx:1.04,low:1.06,kick:.48}, 'butterflyTick'),
     // Let the free handle fall into a shallow V and hold the bevel up to the light.
-    kf(1.27, [-.051,.062,-.081, .12,-.10,.18], [.15,.54], [2*TAU+1.77,.94,0], {palm:.68,thumb:.68,idx:.38,low:.16}, 'butterflyAir'),
-    kf(1.43, [-.058,.074,-.070, .18,-.14,.32], [.21,.53], [2*TAU+1.88,1.02,0], {palm:.81,thumb:.81,idx:.26,low:.08}, 'butterflySheen'),
-    kf(1.77, [-.063,.067,-.053, .13,-.19,.26], [.17,.48], [2*TAU+1.92,.77,0], {palm:.74,thumb:.74,idx:.32,low:.14}),
+    kf(1.27, [-.057,.075,-.075, .12,-.10,.18], [.15,.54], [2*TAU+1.37,.94,0], {palm:.68,thumb:.68,idx:.38,low:.16}, 'butterflyAir'),
+    kf(1.43, [-.067,.093,-.045, .18,-.14,.32], [.21,.53], [2*TAU+1.34,1.02,0], {palm:.81,thumb:.81,idx:.26,low:.08}, 'butterflySheen'),
+    kf(1.77, [-.073,.087,-.031, .13,-.19,.26], [.17,.48], [2*TAU+1.38,.77,0], {palm:.74,thumb:.74,idx:.32,low:.14}),
     kf(1.94, [-.045,.047,-.043, .04,-.21,.07], [.08,.29], [2*TAU+1.02,.32,0], {palm:.44,thumb:.44,idx:.64,low:.38}, 'butterflyAir'),
     kf(2.08, [.003,-.009,.005, -.06,.03,-.08], [0,0], [2*TAU,0,0], {idx:1.06,low:1.05,kick:.54}, 'butterflyCatch'),
     kf(2.25, [0,0,0,0,0,0], [0,0], [2*TAU,0,0])
@@ -212,7 +215,7 @@ const clips = {
     kf(0.034, [ .054,  .032,  .030, -.20,  .28,  .26], [0.00, 0.04], [0,  .08,  .10], {thumb: -.12, idx: 1.06, low: 1.06, left: .18}),
     kf(butterflyContactTime.light, [-.162,  .024, -.118,  .14, -.92, -.76], [0.00, 0.10], [0, -.26, -.28], {thumb: -.15, idx: 1.10, low: 1.10, left: .36, kick: .75}, 'butterflySlash'),
     kf(0.148, [-.212, -.038, -.082,  .30, -1.08, -.88],[0.00, 0.03], [0, -.30, -.36], {thumb: -.10, idx: 1.06, low: 1.06, left: .28, kick: -.22}),
-    kf(0.238, [-.058, -.024,  .008,  .10, -.34, -.22], [0.00, 0.00], [0, -.06, -.08], {thumb:  .00, idx: 1.00, low: 1.00, left: .08}),
+    kf(0.238, [-.058, -.024,  .008,  .10, -.34, -.22], [0.00, 0.00], [0, -.06, -.08], {thumb:  .00, idx: 1.00, low: 1.00, left: .08, grip:.54}),
     kf(0.330, [0, 0, 0, 0, 0, 0], [0, 0], [0, 0, 0], {thumb: 0, idx: 1, low: 1, left: 0, kick: 0})
   ],
 
@@ -222,7 +225,7 @@ const clips = {
     kf(0.036, [-.096, -.014,  .022, -.12, -.48, -.46], [0.00, 0.05], [0, -.18, -.20], {thumb: -.12, idx: 1.06, low: 1.06, left: .18}),
     kf(butterflyContactTime.light, [ .088,  .036, -.112,  .10,  .66,  .58], [0.00, 0.12], [0,  .28,  .32], {thumb: -.15, idx: 1.10, low: 1.10, left: .34, kick: .72}, 'butterflySlash'),
     kf(0.152, [ .128, -.012, -.072,  .22,  .78,  .68], [0.00, 0.04], [0,  .24,  .26], {thumb: -.08, idx: 1.05, low: 1.05, left: .22, kick: -.20}),
-    kf(0.242, [ .036, -.016,  .006,  .08,  .24,  .18], [0.00, 0.00], [0,  .06,  .06], {thumb:  .00, idx: 1.00, low: 1.00, left: .06}),
+    kf(0.242, [ .036, -.016,  .006,  .08,  .24,  .18], [0.00, 0.00], [0,  .06,  .06], {thumb:  .00, idx: 1.00, low: 1.00, left: .06, grip:.54}),
     kf(0.330, [0, 0, 0, 0, 0, 0], [0, 0], [0, 0, 0], {thumb: 0, idx: 1, low: 1, left: 0, kick: 0})
   ],
 
@@ -233,8 +236,8 @@ const clips = {
     kf(butterflyContactTime.heavy, [-.072,  .022, -.192, -.14, -.24, -.46], [0.00, 0.00], [-0.14, -.08, -.26], {piv: 0, thumb: -.18, idx: 1.14, low: 1.14, left: .95, kick: 1.35}, 'butterflyThrust'),
     kf(0.212, [-.102,  .030, -.242, -.18, -.32, -.54], [0.00, 0.00], [-0.18, -.12, -.32], {piv: 0, thumb: -.16, idx: 1.12, low: 1.12, left: .86, kick: -.30}),
     kf(0.305, [-.076,  .018, -.168, -.10, -.20, -.36], [0.00, 0.00], [-0.10, -.06, -.18], {piv: 0, thumb: -.08, idx: 1.05, low: 1.05, left: .52, kick:  .00}),
-    kf(0.455, [-.018, -.012, -.032, -.04, -.08, -.08], [0.08, 0.18], [-0.10, -.02,  .16], {piv: 0, thumb:  .14, idx:  .92, low:  .90, left: .18}, 'butterflyAir'),
-    kf(0.555, [ .004, -.006,  .004, -.03,  .02, -.04], [0.00, 0.00], [ 0.00,  .00,  .00], {piv: 0, thumb: -.02, idx: 1.02, low: 1.02, left: .04, kick:  .22}),
+    kf(0.455, [-.018, -.012, -.032, -.04, -.08, -.08], [0.08, 0.18], [-0.10, -.02,  .16], {piv: 0, thumb:  .14, idx:  .92, low:  .90, left: .18, grip:.65}, 'butterflyAir'),
+    kf(0.555, [ .004, -.006,  .004, -.03,  .02, -.04], [0.00, 0.00], [ 0.00,  .00,  .00], {piv: 0, thumb: -.02, idx: 1.02, low: 1.02, left: .04, kick:  .22, grip:.96}),
     kf(0.650, [0, 0, 0, 0, 0, 0], [0, 0], [0, 0, 0], {piv: 0, thumb: 0, idx: 1, low: 1, left: 0, kick: 0})
   ]
 };

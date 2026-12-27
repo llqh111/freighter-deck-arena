@@ -2,91 +2,7 @@ import * as T from './three.module.js';
 import {buildButterflyHands} from './butterfly-hands.js?v=1';
 import {buildKarambit} from './karambit-model.js?v=25';
 
-// Compact exterior models built in camera space, with an independent magazine and action.
-function violetTideTexture(){
-  const canvas=document.createElement('canvas');
-  const width=512,height=128;
-  canvas.width=width;canvas.height=height;
-  const ctx=canvas.getContext('2d');
-  const base=ctx.createLinearGradient(0,height,width,0);
-  base.addColorStop(0,'#242030');
-  base.addColorStop(.32,'#4c306b');
-  base.addColorStop(.69,'#6a4896');
-  base.addColorStop(1,'#30243f');
-  ctx.fillStyle=base;
-  ctx.fillRect(0,0,width,height);
-  for(let y=0;y<height;y+=2){
-    ctx.fillStyle=y%6===0?'#eee1ff13':'#180e2713';
-    ctx.fillRect(0,y,width,1);
-  }
-
-  // Bathymetric lines fan out around a deep point and taper toward the tip.
-  for(let i=0;i<10;i++){
-    const depth=i*9.4;
-    ctx.beginPath();
-    ctx.moveTo(38+depth*.85,142);
-    ctx.bezierCurveTo(27+depth*.52,77-i*5,109+depth*.54,14-i*.7,193+depth,52-i*4.4);
-    ctx.bezierCurveTo(290+depth*.53,94-i*2.5,321+depth,81-i*4.6,367+depth*1.55,-12);
-    const major=i===2||i===6;
-    ctx.strokeStyle=major?'#ead9fce0':'#cda9edaa';
-    ctx.lineWidth=major?5.4:3;
-    ctx.stroke();
-  }
-  ctx.strokeStyle='#e0c6f2a0';
-  ctx.lineWidth=1.3;
-  for(let x=113;x<=409;x+=16){
-    const length=(x-113)%64===0?9:4;
-    ctx.beginPath();
-    ctx.moveTo(x,116);
-    ctx.lineTo(x+3,116-length);
-    ctx.stroke();
-  }
-  const texture=new T.CanvasTexture(canvas);
-  texture.colorSpace=T.SRGBColorSpace;
-  texture.repeat.set(1.40,3.07);
-  texture.offset.set(-.086,-.89);
-  texture.anisotropy=4;
-  return texture;
-}
-
-// Mineral bands use each blade face's lengthwise UVs.
-function emeraldBladeTexture(){
-  const width=512,height=192;
-  const canvas=document.createElement('canvas');
-  canvas.width=width;canvas.height=height;
-  const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(width,height);
-  const mix=T.MathUtils.lerp;
-  function hash(x,y){
-    const key=Math.imul(x,374761393)^Math.imul(y,668265263);
-    return (Math.imul(key^(key>>>13),1274126177)>>>0)/4294967296;
-  }
-  function noise(x,y){
-    const ix=Math.floor(x),iy=Math.floor(y),dx=x-ix,dy=y-iy;
-    const a=dx*dx*(3-2*dx),b=dy*dy*(3-2*dy);
-    return mix(mix(hash(ix,iy),hash(ix+1,iy),a),mix(hash(ix,iy+1),hash(ix+1,iy+1),a),b);
-  }
-  const dark=[4,41,31],green=[9,162,91],light=[81,241,158];
-  for(let py=0;py<height;py++)for(let px=0;px<width;px++){
-    const x=px/width*7.5,y=py/height*4.3;
-    const u=x+noise(x*.73+6,y*.82)*1.35;
-    const v=y+noise(x*.68,y*.76+13)*1.55;
-    const cloud=noise(u,v)*.67+noise(u*2.48+9,v*2.48)*.25+noise(u*5.1,v*5.1)*.08;
-    const bands=(Math.sin(v*2.8+noise(u*.8,v*.8)*4.2)+1)*.5;
-    const tone=T.MathUtils.clamp((cloud*.77+bands*.23-.22)*1.7,0,1);
-    const from=tone<.64?dark:green,to=tone<.64?green:light;
-    const weight=tone<.64?tone/.64:(tone-.64)/.36;
-    const i=(py*width+px)*4;
-    for(let c=0;c<3;c++)pixels.data[i+c]=mix(from[c],to[c],weight);
-    pixels.data[i+3]=255;
-  }
-  ctx.putImageData(pixels,0,0);
-  const map=new T.CanvasTexture(canvas);
-  map.colorSpace=T.SRGBColorSpace;
-  map.repeat.set(1.33,2.05);
-  map.offset.set(.03,-.54);
-  map.anisotropy=4;
-  return map;
-}
+import {buildButterflyKnife,butterflyTip} from './butterfly-model.js?v=1';
 
 export function buildArmory(parts) {
   const {box,tube,pad,profile,arm,bake,paint,graphite,alloy,edges,parker,rubber,amber,bone,cloth,clothFold,sleeveBand,steelGrain,twill}=parts;
@@ -191,220 +107,17 @@ export function buildArmory(parts) {
     w.muzzle=-.276;
   });
   model('butterfly',w=>{
-    // Precision custom Balisong: true 2-joint serial kinematics (Safe Handle -> Blade -> Bite Handle),
-    // skeletonized twin-scale titanium channels with real through-holes, 3D multi-plane hollow-ground
-    // recurve clip-point blade with through-fuller, spring T-latch, articulated 5-finger right hand,
-    // independent tactical left guard, and zero-GC cold-steel specular motion ribbon.
     w.hipX=.172;w.hipY=-.106;w.hipZ=-.498;
     w.root.scale.setScalar(.82);
     w.hinges=true;
     w.isArticulatedButterfly=true;
 
     const D=.0130; // Half-span between Safe Pivot and Bite Pivot (26mm center-to-center)
-    const tiScale=paint(0x3d4a54,.25,.76,steelGrain);
     const tiDark=paint(0x1f262c,.38,.64,steelGrain);
     const tiChamfer=paint(0xcbd6de,.16,.89);
-    const cryoAccent=paint(0x66bfd6,.24,.78);
-    const bronzeWasher=paint(0xc98f49,.26,.82);
-    const satinFlat=paint(0x9aa8b2,.21,.84,steelGrain);
-    const hollowBevel=paint(0xd2dde4,.11,.92);
-    const mirrorEdge=paint(0xf4f9fb,.06,.97);
     const cuffMatte=paint(0x1d2224,.88,.04);
     const dialGlass=paint(0x132028,.18,.65);
-    for(const m of [tiScale,tiDark,tiChamfer,cryoAccent,bronzeWasher,satinFlat,hollowBevel,mirrorEdge,dialGlass]){
-      m.envMapIntensity=1.38;
-    }
-    mirrorEdge.envMapIntensity=1.62;
-    const handleRail=tiChamfer.clone(),bladeSpine=tiChamfer.clone();
-    const finishColors=[
-      [tiScale,0x3d4a54,0x23212a,0x242d30],[tiDark,0x1f262c,0x19151e,0x151c20],
-      [tiChamfer,0xcbd6de,0xb1a5c5,0x667e75],[handleRail,0xcbd6de,0xa370ed,0x4d979c],
-      [cryoAccent,0x66bfd6,0xb38bef,0x419aab],[bronzeWasher,0xc98f49,0x8964af,0x818e8a],
-      [satinFlat,0x9aa8b2,0xe4d9ef,0xf3fff7],[bladeSpine,0xcbd6de,0xd4bfe9,0xadffd1],
-      [hollowBevel,0xd2dde4,0xac94c5,0xc2ffda],[mirrorEdge,0xf4f9fb,0xf0e9fa,0xcfffe3]
-    ];
-    let currentFinish='steel',tideTexture,emeraldTexture;
-    w.setFinish=value=>{
-      if(value===currentFinish)return;
-      currentFinish=value;
-      const tide=value==='violet-tide',emerald=value==='emerald';
-      if(tide)tideTexture??=violetTideTexture();
-      if(emerald)emeraldTexture??=emeraldBladeTexture();
-      for(const [material,steel,violet,green] of finishColors){
-        material.color.setHex(emerald?green:tide?violet:steel);
-      }
-      const coating=emerald?emeraldTexture:tide?tideTexture:null;
-      satinFlat.map=coating||steelGrain;
-      bladeSpine.map=coating;
-      hollowBevel.map=emerald?emeraldTexture:null;
-      satinFlat.metalness=emerald?.73:tide?.67:.84;
-      bladeSpine.metalness=emerald?.81:tide?.68:.89;
-      satinFlat.roughness=emerald?.16:.21;
-      bladeSpine.needsUpdate=true;
-      hollowBevel.needsUpdate=true;
-    };
-
-    // Extrude helper with real 3D through-holes (Shape.holes)
-    function scalePlate(parent,mat,thickness,outerPts,holesPts,xOff){
-      const shape=new T.Shape();
-      outerPts.forEach(([z,y],i)=>i?shape.lineTo(-z,y):shape.moveTo(-z,y));
-      shape.closePath();
-      for(const hPts of holesPts){
-        const p=new T.Path();
-        hPts.forEach(([z,y],i)=>i?p.lineTo(-z,y):p.moveTo(-z,y));
-        p.closePath();
-        shape.holes.push(p);
-      }
-      const bev=Math.min(.0006,thickness*.18);
-      const geo=new T.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:true,bevelThickness:bev,bevelSize:bev,bevelSegments:1});
-      geo.translate(0,0,-thickness/2);
-      geo.rotateY(Math.PI/2);
-      const m=new T.Mesh(geo,mat);
-      m.position.set(xOff,0,0);
-      parent.add(m);
-      return m;
-    }
-
-    function ovalHole(zc,yc,rz,ry,segs=10){
-      const pts=[];
-      for(let i=0;i<segs;i++){
-        const a=(i/segs)*Math.PI*2;
-        pts.push([zc+Math.cos(a)*rz,yc+Math.sin(a)*ry]);
-      }
-      return pts;
-    }
-
-    // Build high-resolution 3D hollow-ground curved Bowie clip-point blade with smooth longitudinal normals
-    function buildHollowBlade(parent){
-      // Control profile: [z, ySpine, yRidge, yFlatBot, yEdgeTop, yEdge, halfThick]
-      // Sweeps into an iconic concave clip-point swedge + recurve S-belly meeting at upswept needle tip (-0.184, +0.0026)
-      const ctrl=[
-        [-.016,  .0044, -.0024, -.0160, -.0242, -.0264, .00215],
-        [-.028,  .0060, -.0018, -.0145, -.0228, -.0252, .00220],
-        [-.046,  .0072, -.0010, -.0104, -.0214, -.0238, .00220],
-        [-.068,  .0070, -.0008, -.0102, -.0218, -.0242, .00215],
-        [-.092,  .0074, -.0005, -.0102, -.0248, -.0276, .00208],
-        [-.116,  .0080,  .0002, -.0098, -.0272, -.0302, .00196],
-        [-.134,  .0062, -.0006, -.0092, -.0266, -.0296, .00178],
-        [-.150,  .0038, -.0012, -.0078, -.0232, -.0260, .00150],
-        [-.164,  .0026, -.0010, -.0056, -.0172, -.0196, .00112],
-        [-.175,  .0024, -.0002, -.0028, -.0096, -.0112, .00064],
-        [-.181,  .0025,  .0012,  .0002, -.0032, -.0042, .00028],
-        [-.1845, .0026,  .0026,  .0026,  .0026,  .0026, .00008]
-      ];
-      // Subdivide control stations via Catmull-Rom interpolation for liquid-smooth silhouette & specular flow
-      const stations=[];
-      const catmull=(p0,p1,p2,p3,t)=>{
-        const t2=t*t,t3=t2*t;
-        return .5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t2+(-p0+3*p1-3*p2+p3)*t3);
-      };
-      for(let i=0;i<ctrl.length-1;i++){
-        const p0=ctrl[Math.max(0,i-1)],p1=ctrl[i],p2=ctrl[i+1],p3=ctrl[Math.min(ctrl.length-1,i+2)];
-        const subs=i>=5?3:2;
-        for(let s=0;s<subs;s++){
-          const t=s/subs,row=[];
-          for(let c=0;c<7;c++)row.push(catmull(p0[c],p1[c],p2[c],p3[c],t));
-          stations.push(row);
-        }
-      }
-      stations.push(ctrl[ctrl.length-1]);
-
-      // Build indexed-then-smoothed per-group meshes so normals are smooth ALONG z, razor-sharp ACROSS bevel ridges!
-      function makeGroupBuilder(){
-        return {verts:[],uvs:[],indices:[],map:new Map()};
-      }
-      const groups={
-        swedgeL:makeGroupBuilder(),swedgeR:makeGroupBuilder(),swedgeCap:makeGroupBuilder(),
-        flatL:makeGroupBuilder(),flatR:makeGroupBuilder(),
-        bevelL:makeGroupBuilder(),bevelR:makeGroupBuilder(),
-        edgeL:makeGroupBuilder(),edgeR:makeGroupBuilder()
-      };
-      const va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3(),ab=new T.Vector3(),ac=new T.Vector3(),nrm=new T.Vector3();
-
-      function vIdx(grp,p,weld=true){
-        if(weld){
-          const key=Math.round(p[0]*200000)+','+Math.round(p[1]*200000)+','+Math.round(p[2]*200000);
-          const hit=grp.map.get(key);
-          if(hit!==undefined)return hit;
-          const id=grp.verts.length/3;
-          grp.verts.push(p[0],p[1],p[2]);
-          grp.uvs.push(-p[2]*4,p[1]*12+.5);
-          grp.map.set(key,id);
-          return id;
-        }
-        const id=grp.verts.length/3;
-        grp.verts.push(p[0],p[1],p[2]);
-        grp.uvs.push(-p[2]*4,p[1]*12+.5);
-        return id;
-      }
-      function tri(grpName,p0,p1,p2,outX,outY=0,weld=true){
-        const grp=groups[grpName];
-        va.set(...p0);vb.set(...p1);vc.set(...p2);
-        ab.subVectors(vb,va);ac.subVectors(vc,va);nrm.crossVectors(ab,ac);
-        if(nrm.lengthSq()<1e-13)return;
-        const dot=nrm.x*outX+nrm.y*outY;
-        const seq=dot<0?[p0,p2,p1]:[p0,p1,p2];
-        grp.indices.push(vIdx(grp,seq[0],weld),vIdx(grp,seq[1],weld),vIdx(grp,seq[2],weld));
-      }
-      function quad(grpName,a,b,c,d,outX,outY=0,weld=true){
-        tri(grpName,a,b,c,outX,outY,weld);
-        tri(grpName,a,c,d,outX,outY,weld);
-      }
-
-      // Through-fuller slot spans z in [-0.046, -0.116] (stations 4..10)
-      const slotStart=4,slotEnd=10;
-      for(let i=0;i<stations.length-1;i++){
-        const [z0,sp0,rg0,fb0,et0,ed0,t0]=stations[i];
-        const [z1,sp1,rg1,fb1,et1,ed1,t1]=stations[i+1];
-        const crown0=t0*.32,crown1=t1*.32;
-        const edgeT0=Math.min(.00035,t0*.24),edgeT1=Math.min(.00035,t1*.24);
-        const inSlot=i>=slotStart&&i<slotEnd;
-
-        for(const side of [-1,1]){
-          const sfx=side<0?'L':'R';
-          quad('swedge'+sfx,[side*crown0,sp0,z0],[side*crown1,sp1,z1],[side*t1,rg1,z1],[side*t0,rg0,z0],side,.35);
-          if(inSlot){
-            const sTop0=rg0-.0020,sTop1=rg1-.0020;
-            const sBot0=fb0+.0020,sBot1=fb1+.0020;
-            quad('flat'+sfx,[side*t0,rg0,z0],[side*t1,rg1,z1],[side*t1,sTop1,z1],[side*t0,sTop0,z0],side,0);
-            quad('flat'+sfx,[side*t0,sBot0,z0],[side*t1,sBot1,z1],[side*t1,fb1,z1],[side*t0,fb0,z0],side,0);
-          }else{
-            quad('flat'+sfx,[side*t0,rg0,z0],[side*t1,rg1,z1],[side*t1,fb1,z1],[side*t0,fb0,z0],side,0);
-          }
-          quad('bevel'+sfx,[side*t0,fb0,z0],[side*t1,fb1,z1],[side*edgeT1,et1,z1],[side*edgeT0,et0,z0],side,-.24);
-          quad('edge'+sfx,[side*edgeT0,et0,z0],[side*edgeT1,et1,z1],[0,ed1,z1],[0,ed0,z0],side,-.45);
-        }
-        quad('swedgeCap',[-crown0,sp0,z0],[crown0,sp0,z0],[crown1,sp1,z1],[-crown1,sp1,z1],0,1,false);
-        if(inSlot){
-          const sTop0=rg0-.0020,sTop1=rg1-.0020;
-          const sBot0=fb0+.0020,sBot1=fb1+.0020;
-          quad('swedgeCap',[-t0,sTop0,z0],[t0,sTop0,z0],[t1,sTop1,z1],[-t1,sTop1,z1],0,-1,false);
-          quad('swedgeCap',[-t0,sBot0,z0],[t0,sBot0,z0],[t1,sBot1,z1],[-t1,sBot1,z1],0,1,false);
-        }
-      }
-      for(const [idx,dirZ] of [[slotStart,-1],[slotEnd,1]]){
-        const [z,sp,rg,fb,et,ed,t]=stations[idx];
-        const a=[-t,rg-.0020,z],b=[t,rg-.0020,z],c=[t,fb+.0020,z],d=[-t,fb+.0020,z];
-        if(dirZ<0)quad('swedgeCap',a,b,c,d,0,0,false);
-        else quad('swedgeCap',b,a,d,c,0,0,false);
-      }
-
-      const matFor={
-        swedgeL:bladeSpine,swedgeR:bladeSpine,swedgeCap:tiChamfer,
-        flatL:satinFlat,flatR:satinFlat,
-        bevelL:hollowBevel,bevelR:hollowBevel,
-        edgeL:mirrorEdge,edgeR:mirrorEdge
-      };
-      for(const [name,grp] of Object.entries(groups)){
-        if(!grp.indices.length)continue;
-        const g=new T.BufferGeometry();
-        g.setAttribute('position',new T.Float32BufferAttribute(grp.verts,3));
-        g.setAttribute('uv',new T.Float32BufferAttribute(grp.uvs,2));
-        g.setIndex(grp.indices);
-        g.computeVertexNormals();
-        parent.add(new T.Mesh(g,matFor[name]));
-      }
-    }
+    for(const m of [tiDark,tiChamfer,dialGlass])m.envMapIntensity=1.38;
 
     // --- 1. RIGHT ARTICULATED ARM, WRIST, PALM & 5-FINGER RIG ---
     const rightRig=new T.Group();
@@ -465,6 +178,7 @@ export function buildArmory(parts) {
     spinMount.add(spinPivot);
 
     const knifeCarrier=new T.Group();
+    knifeCarrier.scale.setScalar(.93);
     spinPivot.add(knifeCarrier);
 
     // Base Link: Safe Handle (origin at P_safe = (0, 0, 0))
@@ -483,78 +197,16 @@ export function buildArmory(parts) {
     const biteHandle=new T.Group();
     biteJoint.add(biteHandle);
 
-    // Build Twin-Scale Skeletonized Channel Handle (192mm elongated silhouette so 184mm curved clip-point nests 100% inside)
-    function populateHandle(target,isBite){
-      const sign=isBite?1:-1;
-      const outer=[
-        [-.009, .0065],[-.004, .0106],[.034, .0112],[.096, .0116],[.158, .0108],[.187, .0084],
-        [.192, .0000],[.187,-.0084],[.158,-.0108],[.096,-.0114],[.034,-.0110],[-.004,-.0106],[-.009,-.0065]
-      ];
-      const holes=[
-        ovalHole(.036,0,.0115,.0048,10),
-        ovalHole(.070,0,.0128,.0050,10),
-        ovalHole(.106,0,.0128,.0048,10),
-        ovalHole(.141,0,.0120,.0044,10),
-        ovalHole(.168,0,.0068,.0034,8)
-      ];
-      const scaleX=.0072, scaleThick=.0030;
-      for(const side of [-1,1]){
-        scalePlate(target,tiScale,scaleThick,outer,holes,side*scaleX);
-        profile(target,handleRail,.0009,[
-          [.018, .0102],[.096, .0108],[.178, .0092],[.178, .0074],[.096, .0088],[.018, .0084]
-        ],side*(scaleX+.0017));
-        profile(target,handleRail,.0009,[
-          [.018,-.0084],[.096,-.0088],[.178,-.0074],[.178,-.0092],[.096,-.0108],[.018,-.0102]
-        ],side*(scaleX+.0017));
-        const px=side*(scaleX+.0018);
-        tube(target,isBite?bronzeWasher:cryoAccent,[side*(scaleX+.0012),0,0],[px,0,0],.0064,.0064,14);
-        tube(target,tiChamfer,[px,0,0],[px+side*.0005,0,0],.0048,.0045,12);
-        tube(target,tiDark,[px+side*.0003,0,0],[px+side*.0008,0,0],.0024,.0024,6);
-        tube(target,tiChamfer,[px,sign*.0055,.183],[px+side*.0005,sign*.0055,.183],.0028,.0028,8);
-      }
-      for(let k=0;k<4;k++){
-        const jz=.016+k*.0055;
-        for(const side of [-1,1]){
-          box(target,tiDark,side*scaleX,-sign*.0108,jz,.0032,.0018,.0024);
-        }
-      }
-      tube(target,isBite?bronzeWasher:cryoAccent,[-scaleX,sign*.0062,.183],[scaleX,sign*.0062,.183],.0030,.0030,10);
-      tube(target,tiChamfer,[-scaleX,sign*.0072,.124],[scaleX,sign*.0072,.124],.0020,.0020,8);
-      bake(target);
-    }
+    const {latchPivot,setFinish}=buildButterflyKnife(parts,safeHandle,safeJoint,biteHandle);
+    let currentFinish;
+    w.setFinish=id=>{
+      if(currentFinish===id)return;
+      currentFinish=id;
+      setFinish(id);
+      w.resetTrail?.();
+    };
+    w.setFinish('steel');
 
-    populateHandle(safeHandle,false);
-    populateHandle(biteHandle,true);
-
-    // Articulated Spring-Loaded T-Latch on Bite Handle pommel
-    const latchPivot=new T.Group();
-    latchPivot.position.set(0,-.0058,.187);
-    biteHandle.add(latchPivot);
-    const latchMesh=new T.Group();
-    tube(latchMesh,tiChamfer,[0,0,0],[0,.002,.019],.0026,.0024,8);
-    box(latchMesh,tiScale,0,.002,.020,.0125,.0056,.0052);
-    tube(latchMesh,bronzeWasher,[-.0068,.002,.020],[.0068,.002,.020],.0022,.0022,8);
-    bake(latchMesh);
-    latchPivot.add(latchMesh);
-
-    // Populate Blade Tang, Phosphor-Bronze Washers, Zen/Tang Pins & 3D Hollow-Ground Blade
-    const bladeMeshGroup=new T.Group();
-    safeJoint.add(bladeMeshGroup);
-    // Stonewashed tang & ricasso block bridging P_safe (0,0,0) and P_bite (0,-2D,0)
-    profile(bladeMeshGroup,tiDark,.0042,[
-      [.007, .0055],[-.018, .0050],[-.024,-.0040],[-.024,-.0220],[-.018,-.0310],[.007,-.0315],[.009,-.0130]
-    ]);
-    // Phosphor-bronze pivot washers visible inside handle gaps at both pivots
-    for(const py of [0,-2*D]){
-      tube(bladeMeshGroup,bronzeWasher,[-.0054,py,0],[.0054,py,0],.0062,.0062,12);
-    }
-    // Dual hardened steel Tang Pins (open lock stop & closed stop)
-    tube(bladeMeshGroup,tiChamfer,[-.0086,-.0130,-.0085],[.0086,-.0130,-.0085],.0024,.0024,10);
-    tube(bladeMeshGroup,tiChamfer,[-.0082, .0052,-.0135],[.0082, .0052,-.0135],.0020,.0020,8);
-    buildHollowBlade(bladeMeshGroup);
-    bake(bladeMeshGroup);
-
-    // --- 4. ZERO-GC SUB-STEPPED 5-RAIL SPECULAR MOTION RIBBON (finish-aware for Steel & Violet-Tide) ---
     const TRAIL_STEPS=48,TRAIL_RAILS=5;
     const trailPos=new Float32Array(TRAIL_STEPS*TRAIL_RAILS*3);
     const trailCol=new Float32Array(TRAIL_STEPS*TRAIL_RAILS*4);
@@ -586,6 +238,8 @@ export function buildArmory(parts) {
 
     const steelRails=[[.62,.78,.94,.03],[.74,.87,.98,.17],[.84,.93,1.0,.30],[.95,.98,1.0,.64],[1.0,1.0,1.0,.14]];
     const tideRails=[[.34,.14,.78,.03],[.54,.24,.94,.20],[.72,.44,1.0,.36],[.90,.74,1.0,.70],[.98,.92,1.0,.18]];
+    const greenRails=[[.03,.38,.19,.03],[.04,.62,.30,.16],[.13,.87,.48,.31],[.43,1,.73,.61],[.87,1,.96,.14]];
+    const marbleRails=[[.88,.08,.04,.06],[1,.52,.05,.19],[.98,.77,.16,.33],[.25,.38,1,.57],[.94,.14,.38,.19]];
     const pBase=new T.Vector3(),pTip=new T.Vector3(),lastBase=new T.Vector3(),lastTip=new T.Vector3();
     const sBase=new T.Vector3(),sTip=new T.Vector3(),railP=new T.Vector3(),invRoot=new T.Matrix4();
     let trailUsed=0,lastTrailStr=0;
@@ -605,7 +259,7 @@ export function buildArmory(parts) {
       w.root.updateMatrixWorld(true);
       invRoot.copy(w.root.matrixWorld).invert();
       pBase.set(0,-.010,-.054).applyMatrix4(safeJoint.matrixWorld).applyMatrix4(invRoot);
-      pTip.set(0,.0025,-.183).applyMatrix4(safeJoint.matrixWorld).applyMatrix4(invRoot);
+      pTip.set(...butterflyTip).applyMatrix4(safeJoint.matrixWorld).applyMatrix4(invRoot);
       if(trailUsed===0){
         pushTrail(pBase,pTip,intensity);
       }else{
@@ -619,7 +273,7 @@ export function buildArmory(parts) {
         }
       }
       lastBase.copy(pBase);lastTip.copy(pTip);lastTrailStr=intensity;
-      const palette=currentFinish==='violet-tide'?tideRails:steelRails;
+      const palette=currentFinish==='freehand'?tideRails:currentFinish==='emerald'?greenRails:currentFinish==='marble'?marbleRails:steelRails;
       let any=false;
       for(let i=0;i<trailUsed;i++){
         const fade=Math.pow(1-i/Math.max(1,trailUsed-1),1.7)*trailStr[i];

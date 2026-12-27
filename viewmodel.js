@@ -1,10 +1,10 @@
-import {buildArmory} from './armory-models.js?v=50';
+import {buildArmory} from './armory-models.js?v=51';
 import {buildGlbGuns} from './gun-models.js?v=20';
 import {createGunMotion} from './gun-motion.js?v=6';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {isMelee} from './arsenal.js?v=39';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=28';
-import {createButterflyMotion} from './butterfly-motion.js?v=27';
+import {createButterflyMotion} from './butterfly-motion.js?v=28';
 import {buildBayonet} from './bayonet-model.js?v=8';
 import {createBayonetMotion} from './bayonet-motion.js?v=16';
 import {buildKunai} from './kunai-model.js?v=4';
@@ -723,19 +723,22 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         // Decoupled right arm/wrist 6-DOF pose + sprint cadence + impact rebound
         const sprintSwing=sprintBlend*Math.sin(phase)*.012;
         const openPalm=T.MathUtils.clamp(p[18],0,1);
-        const framing=openPalm*Math.max(0,1.52-aspect);
-        mx-=framing*.099;
-        my+=openPalm*.012;
-        mz-=openPalm*.046+framing*.23;
+        const narrow=Math.max(0,1.52-aspect);
+        // Turn the blade broadside in a closed grip. Let the existing wrist
+        // keys take over for the palm roll, swing and stab.
+        const grip=T.MathUtils.clamp(p[19],0,1);
+        mx-=openPalm*narrow*.099+grip*.035;
+        my+=openPalm*.012+grip*.009;
+        mz-=openPalm*.046+narrow*(.35-openPalm*.12);
         rp.rightRig.position.set(
           rp.rightBasePos[0]+p[0]+sprintSwing,
           rp.rightBasePos[1]+p[1]+airOffset*.55+landDip*.65,
           rp.rightBasePos[2]+p[2]+sec.reboundZ
         );
         rp.rightRig.rotation.set(
-          rp.rightBaseRot[0]+p[3]+openPalm*.34-sprintBlend*.08+landDip*1.6,
-          rp.rightBaseRot[1]+p[4]+openPalm*.84+sprintSwing*1.8,
-          rp.rightBaseRot[2]+p[5]-openPalm*.42+sec.reboundRoll
+          rp.rightBaseRot[0]+p[3]-.015*grip+openPalm*.34-sprintBlend*.08+landDip*1.6,
+          rp.rightBaseRot[1]+p[4]+grip*.58+openPalm*.84+sprintSwing*1.8,
+          rp.rightBaseRot[2]+p[5]+grip*.26-openPalm*.42+sec.reboundRoll
         );
 
         const pinch=Math.min(1,openPalm*2);
@@ -767,7 +770,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         const lp=T.MathUtils.clamp(Math.abs(p[16])+sprintBlend*.18,0,1);
         rp.leftRig.position.set(
           -.195+lp*.048-reach*.195-Math.sin(phase)*.004*walk,
-          -.325+lp*.142+reach*.076+airOffset*.4+landDip*.5,
+          -.325+lp*.142+reach*.076+airOffset*.4+landDip*.5-narrow*.18*(1-lp),
           -.075-lp*.045
         );
         rp.leftRig.rotation.set(.18+lp*.28,-.22+lp*.18-reach*.70,.24-lp*.22-reach*.22);
