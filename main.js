@@ -1,8 +1,8 @@
-import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=64';
+import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=65';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=9';
 import {createMatch} from './match.js?v=81';
-import {createViewModel} from './viewmodel.js?v=105';
+import {createViewModel} from './viewmodel.js?v=107';
 import {isMelee,melees} from './arsenal.js?v=40';
 import {createDeckAudio} from './deck-audio.js?v=73';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';
@@ -130,7 +130,7 @@ watchCrosshairScale();
 let proUnlocked=false;
 try{proUnlocked=localStorage.getItem('df-pro-unlocked')==='1';}catch{}
 function unlockPro(){if(proUnlocked)return false;proUnlocked=true;try{localStorage.setItem('df-pro-unlocked','1');}catch{}return true;}
-const prefs={map:'ship',mode:'tdm',team:0,size:matchRules.tdm.size,pistolSize:matchRules.pistol.size,ffaPlayers:matchRules.ffa.players,gunGamePlayers:matchRules.gunGame.players,breachSize:matchRules.breach.size,goal:matchRules.tdm.goal,headshotGoal:matchRules.headshot.goal,knifeGoal:matchRules.knife.goal,sniperGoal:matchRules.sniper.goal,pistolGoal:matchRules.pistol.goal,ffaGoal:matchRules.ffa.goal,breachGoal:matchRules.breach.goal,diff:'normal',botPrimary:'random',primary:'ak47',melee:'nepal',akFinish:'gaia',m4Finish:M4_CHAMPIONS_FINISH,awmFinish:'reaver',mp5Finish:'overdrive',deagleFinish:'singularity',butterflyFinish:'steel',m9Finish:'fade',kunaiFinish:'prime',karambitFinish:'default',wheel:'val',tod:'day',quality:coarse?'low':'high',vol:.8,fov:78};
+const prefs={map:'ship',mode:'tdm',team:0,size:matchRules.tdm.size,pistolSize:matchRules.pistol.size,ffaPlayers:matchRules.ffa.players,gunGamePlayers:matchRules.gunGame.players,breachSize:matchRules.breach.size,goal:matchRules.tdm.goal,headshotGoal:matchRules.headshot.goal,knifeGoal:matchRules.knife.goal,sniperGoal:matchRules.sniper.goal,pistolGoal:matchRules.pistol.goal,ffaGoal:matchRules.ffa.goal,breachGoal:matchRules.breach.goal,diff:'normal',botPrimary:'random',primary:'ak47',melee:'nepal',akFinish:'gaia',m4Finish:M4_CHAMPIONS_FINISH,awmFinish:'reaver',mp5Finish:'overdrive',deagleFinish:'singularity',butterflyStyle:'fan',butterflyFinish:'steel',m9Finish:'fade',kunaiFinish:'prime',karambitFinish:'default',wheel:'val',tod:'day',quality:coarse?'low':'high',vol:.8,fov:78};
 try{const saved=JSON.parse(localStorage.getItem('df-lobby')||'{}');
   for(const [key,[,opts]] of Object.entries(groups))if(opts.some(([v])=>v===saved[key]))prefs[key]=saved[key];
   if(saved.diff===hiddenDiff[0]&&proUnlocked)prefs.diff=hiddenDiff[0];
@@ -269,6 +269,7 @@ function applyPref(key){
   if(key==='awmFinish'){view?.setAwmFinish(prefs.awmFinish);deckAudio.setAwmFinish(prefs.awmFinish);}
   if(key==='mp5Finish'){view?.setMp5Finish(prefs.mp5Finish);deckAudio.setMp5Finish(prefs.mp5Finish);}
   if(key==='deagleFinish'){view?.setDeagleFinish(prefs.deagleFinish);deckAudio.setDeagleFinish(prefs.deagleFinish);}
+  if(key==='butterflyStyle')view?.setButterflyStyle(prefs.butterflyStyle);
   if(key==='butterflyFinish')view?.setButterflyFinish(prefs.butterflyFinish);
   if(key==='m9Finish')view?.setM9Finish(prefs.m9Finish);
   if(key==='kunaiFinish')view?.setKunaiFinish(prefs.kunaiFinish);
@@ -323,7 +324,7 @@ function armory(inGame=false){
         ?'<div class="sectionTitle">主武器 PRIMARY · 已锁定</div><div class="weapons"><div class="weaponCard locked" aria-disabled="true"><small>狙击步枪 · 真人与电脑统一</small>'+weaponIcon('awm')+'<b>AWM</b><span>5 发 · 双倍率 · 全场同枪</span></div></div>'
         :'<div class="sectionTitle">主武器 PRIMARY</div>'+choices(prefs.primary)))+
       '<div class="sectionTitle">近战武器 MELEE（F / Y 检视 · R 把玩）</div>'+meleeChoices(prefs.melee)+
-    selectors(prefs,['akFinish','m4Finish','awmFinish','mp5Finish','deagleFinish','butterflyFinish','karambitFinish','m9Finish','kunaiFinish'])+
+    selectors(prefs,['butterflyStyle','akFinish','m4Finish','awmFinish','mp5Finish','deagleFinish','butterflyFinish','karambitFinish','m9Finish','kunaiFinish'])+
     '<p class="panelNote">'+note+'</p>'+
     (inGame?'<div class="actions dialogResumeActions"><button id="loadoutResume" type="button" class="primary">返回对局</button><button id="loadoutToPause" type="button" class="secondary">暂停菜单</button></div>':''));
   bindPrefs();
@@ -1937,7 +1938,7 @@ async function init(){
     const tAssets=performance.now();
     perfMetrics.stageTimings.assetsMs=Number((tAssets-tMap).toFixed(1));
     if(!bootController.setStage(gen,'readying'))return;
-    match=localMatch=createMatch({scene,camera,world,view,emit:hudEvent});for(const key of ['quality','tod','vol','fov','akFinish','m4Finish','awmFinish','mp5Finish','deagleFinish','butterflyFinish','m9Finish','kunaiFinish','karambitFinish'])applyPref(key);setSound();resize();
+    match=localMatch=createMatch({scene,camera,world,view,emit:hudEvent});for(const key of ['quality','tod','vol','fov','akFinish','m4Finish','awmFinish','mp5Finish','deagleFinish','butterflyStyle','butterflyFinish','m9Finish','kunaiFinish','karambitFinish'])applyPref(key);setSound();resize();
     prewarm();
     if(!bootController.isCurrent(gen))return;
     render(performance.now());drawMap($('chart'),null,true);renderer.setAnimationLoop(render);

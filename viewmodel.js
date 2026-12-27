@@ -1,10 +1,10 @@
-import {buildArmory} from './armory-models.js?v=49';
+import {buildArmory} from './armory-models.js?v=50';
 import {buildGlbGuns} from './gun-models.js?v=20';
 import {createGunMotion} from './gun-motion.js?v=6';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
 import {isMelee} from './arsenal.js?v=39';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG,KARAMBIT_KEYFRAMES} from './karambit-motion.js?v=28';
-import {createButterflyMotion} from './butterfly-motion.js?v=26';
+import {createButterflyMotion} from './butterfly-motion.js?v=27';
 import {buildBayonet} from './bayonet-model.js?v=8';
 import {createBayonetMotion} from './bayonet-motion.js?v=16';
 import {buildKunai} from './kunai-model.js?v=4';
@@ -325,6 +325,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
   let curPivX=0,curPivY=-.012,curPivZ=.042;
   let aspect=1.7,draw=0,gesture=1,gestureDuration=.5,inspectT=1,loadDuration=1.45;
   const ease=(x,y,dt,rate)=>T.MathUtils.lerp(x,y,1-Math.exp(-rate*dt));
+  const palmRotation=new T.Quaternion(), palmEuler=new T.Euler();
   const butterflyCueGain={butterflySheen:.44,butterflyAir:.66,butterflySpin:.74,butterflyTick:.84,butterflyRicochet:.82,butterflySlash:.88,butterflyThrust:.94};
   const butterflyMotion=createButterflyMotion((cue,spinSpeed=0)=>{
     const base=butterflyCueGain[cue]??.72;
@@ -721,36 +722,24 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
 
         // Decoupled right arm/wrist 6-DOF pose + sprint cadence + impact rebound
         const sprintSwing=sprintBlend*Math.sin(phase)*.012;
+        const openPalm=T.MathUtils.clamp(p[18],0,1);
+        const framing=openPalm*Math.max(0,1.52-aspect);
+        mx-=framing*.099;
+        my+=openPalm*.012;
+        mz-=openPalm*.046+framing*.23;
         rp.rightRig.position.set(
           rp.rightBasePos[0]+p[0]+sprintSwing,
           rp.rightBasePos[1]+p[1]+airOffset*.55+landDip*.65,
           rp.rightBasePos[2]+p[2]+sec.reboundZ
         );
         rp.rightRig.rotation.set(
-          rp.rightBaseRot[0]+p[3]-sprintBlend*.08+landDip*1.6,
-          rp.rightBaseRot[1]+p[4]+sprintSwing*1.8,
-          rp.rightBaseRot[2]+p[5]+sec.reboundRoll
+          rp.rightBaseRot[0]+p[3]+openPalm*.34-sprintBlend*.08+landDip*1.6,
+          rp.rightBaseRot[1]+p[4]+openPalm*.84+sprintSwing*1.8,
+          rp.rightBaseRot[2]+p[5]-openPalm*.42+sec.reboundRoll
         );
 
-        // Articulated thumb, index fulcrum, and staggered lower grip fingers
-        const thumb=p[13], idxCurl=p[14], lowCurl=p[15];
-        // At thumb=0, thumb hugs +X/+Y spine cleanly; at thumb=1, posts slightly inward as rollover barrel
-        rp.thumbProximal.rotation.set(-.14*thumb,.18*thumb-.06,.34*thumb);
-        rp.thumbDistal.rotation.set(.08*thumb,-.12*thumb,-.10*(1-thumb));
-
-        // idxCurl: 1 = wrapped grip, 0 = open clear, < 0 = straight Chaplin axle threading right through V-notch!
-        if(idxCurl<0){
-          const ext=Math.min(1,-idxCurl/.42);
-          rp.indexProximal.rotation.set(.32*ext,.10*ext,.68*ext);
-          rp.indexDistal.rotation.set(0,.06*ext,-.32*ext);
-        }else{
-          const idxOpen=1-idxCurl;
-          rp.indexProximal.rotation.set(.10*idxOpen,0,-.82*idxOpen);
-          rp.indexDistal.rotation.set(0,0,-.95*idxOpen);
-        }
-
-        // lowerCurl: 1 = clenched around handles, 0 = swung down-right completely outside blade/handle YZ plane
-        rp.lowerFingers.rotation.set(.06*(1-lowCurl),0,-1.18*(1-lowCurl));
+        const pinch=Math.min(1,openPalm*2);
+        rp.poseFingers(p[13],p[14],p[15],pinch,p[8]);
 
         // Smooth dynamic rotation fulcrum (grip / thumb barrel / V-choil Chaplin / CoM aerial)
         const modeIdx=Math.max(0,Math.min(3,Math.round(p[11])));
@@ -758,9 +747,15 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         curPivX=ease(curPivX,targetPiv[0],dt,34);
         curPivY=ease(curPivY,targetPiv[1],dt,34);
         curPivZ=ease(curPivZ,targetPiv[2],dt,34);
-        rp.spinPivot.position.set(curPivX,curPivY+p[12],curPivZ-p[12]*.24);
-        rp.knifeCarrier.position.set(-curPivX,-curPivY,-curPivZ);
+        rp.spinPivot.position.set(curPivX-pinch*.014,T.MathUtils.lerp(curPivY,.017,pinch)+p[12],curPivZ-p[12]*.24);
+        // Center the safe handle between the thumb and forefinger during the roll.
+        rp.knifeCarrier.position.set(-curPivX,-curPivY*(1-pinch),-curPivZ);
         rp.spinPivot.rotation.set(p[8],p[9],p[10]);
+        // Rotate in the plane of the palm. Blend back through interruptions as the grip closes.
+        if(openPalm>0){
+          palmEuler.set(p[8],p[9]-openPalm*.79,p[10],'YXZ');
+          rp.spinPivot.quaternion.slerp(palmRotation.setFromEuler(palmEuler),Math.min(1,openPalm*3));
+        }
 
         // True serial balisong revolute joints + spring-driven T-latch
         rp.safeJoint.rotation.x=p[6];
@@ -768,13 +763,14 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         rp.latchPivot.rotation.x=-sec.latchAngle;
 
         // Independent left tactical guard hand (tucked cleanly off-screen at leftPose = 0!)
-        const lp=T.MathUtils.clamp(p[16]+sprintBlend*.18,0,1);
+        const reach=T.MathUtils.clamp(-p[16],0,1);
+        const lp=T.MathUtils.clamp(Math.abs(p[16])+sprintBlend*.18,0,1);
         rp.leftRig.position.set(
-          -.195+lp*.048-Math.sin(phase)*.004*walk,
-          -.325+lp*.142+airOffset*.4+landDip*.5,
+          -.195+lp*.048-reach*.195-Math.sin(phase)*.004*walk,
+          -.325+lp*.142+reach*.076+airOffset*.4+landDip*.5,
           -.075-lp*.045
         );
-        rp.leftRig.rotation.set(.18+lp*.28,-.22+lp*.18,.24-lp*.22);
+        rp.leftRig.rotation.set(.18+lp*.28,-.22+lp*.18-reach*.70,.24-lp*.22-reach*.22);
 
         // Viewmodel-only tactile camera micro-kick (world crosshair stays 100% rock-steady!)
         const kickTarget=p[17];
@@ -885,6 +881,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     setAwmFinish(finish){awmFinish=finish;glbGuns.setAwmFinish(finish);},
     setMp5Finish(finish){mp5Finish=finish;glbGuns.setMp5Finish(finish);},
     setDeagleFinish(finish){deagleFinish=finish;glbGuns.setDeagleFinish(finish);},
+    setButterflyStyle(style){butterflyMotion.setStyle(style);},
     setButterflyFinish(finish){arsenal.butterfly.setFinish(finish);},
     warmM9(renderer){
       const {root,right,knifeCarrier}=arsenal.m9.model;

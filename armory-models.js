@@ -1,4 +1,5 @@
 import * as T from './three.module.js';
+import {buildButterflyHands} from './butterfly-hands.js?v=1';
 import {buildKarambit} from './karambit-model.js?v=25';
 
 // Compact exterior models built in camera space, with an independent magazine and action.
@@ -88,7 +89,7 @@ function emeraldBladeTexture(){
 }
 
 export function buildArmory(parts) {
-  const {box,tube,pad,profile,arm,bake,paint,graphite,alloy,edges,parker,rubber,amber,bone,cloth,clothFold,glove,knuckle,sleeveBand,steelGrain,twill}=parts;
+  const {box,tube,pad,profile,arm,bake,paint,graphite,alloy,edges,parker,rubber,amber,bone,cloth,clothFold,sleeveBand,steelGrain,twill}=parts;
   const olive=paint(0x64724e,.8,.13), wood=paint(0x94532f,.54,.13);
   const grain=paint(0xb37349,.67,.07), chrome=paint(0xc2c7c5,.32,.55);
   const opticInk=new T.MeshBasicMaterial({color:0xff6950,toneMapped:false});
@@ -419,101 +420,28 @@ export function buildArmory(parts) {
     // Seamless wrist gaiter + tapered tactical forearm + flush dorsal chronometer (zero cuff gap or blocky UV!)
     const forearmGroup=new T.Group();
     wristGroup.add(forearmGroup);
-    const wristBridge=[.023,-.024,.096], wristPt=[.030,-.034,.138], elbowPt=[.165,-.230,.465];
+    const wristBridge=[.026,-.019,.109], wristPt=[.030,-.029,.148], elbowPt=[.165,-.230,.465];
     const armLerp=t=>[
       wristPt[0]+(elbowPt[0]-wristPt[0])*t,
       wristPt[1]+(elbowPt[1]-wristPt[1])*t,
       wristPt[2]+(elbowPt[2]-wristPt[2])*t
     ];
-    // Smooth neoprene wrist gaiter with spherical joint bridges (zero wedge gap & zero concentric z-fighting!)
-    tube(forearmGroup,glove,[.020,-.022,.074],wristBridge,.033,.040,14);
-    pad(forearmGroup,cuffMatte,wristBridge[0],wristBridge[1],wristBridge[2],.041,.041,.041);
-    tube(forearmGroup,cuffMatte,wristBridge,wristPt,.041,.049,14);
-    pad(forearmGroup,cuffMatte,wristPt[0],wristPt[1],wristPt[2],.050,.050,.050);
-    tube(forearmGroup,cuffMatte,wristPt,armLerp(.14),.050,.055,14);
+    tube(forearmGroup,cuffMatte,wristBridge,wristPt,.030,.037,16);
+    pad(forearmGroup,cuffMatte,...wristPt,.037,.037,.037);
+    tube(forearmGroup,cuffMatte,wristPt,armLerp(.14),.037,.054,16);
     tube(forearmGroup,sleeveBand,armLerp(.14),armLerp(.22),.0565,.0595,14);
     tube(forearmGroup,cloth,elbowPt,armLerp(.13),.098,.0555,12);
     for(const t of [.28,.52,.74]){
       tube(forearmGroup,clothFold,armLerp(t-.03),armLerp(t+.02),.099-.042*t,.097-.042*t,12);
     }
     // Proud dark-titanium watch band (+3.5mm radial clearance over cuffMatte -> zero z-fighting!)
-    const bandA=[.025,-.027,.106], bandB=[.028,-.031,.122];
-    tube(forearmGroup,tiDark,bandA,bandB,.0468,.0488,14);
-    const watchCase=tube(forearmGroup,tiChamfer,[.041,-.019,.114],[.047,-.017,.114],.0115,.0108,12);
+    const bandA=[.028,-.023,.126], bandB=[.029,-.027,.141];
+    tube(forearmGroup,tiDark,bandA,bandB,.035,.037,14);
+    const watchCase=tube(forearmGroup,tiChamfer,[.055,-.012,.133],[.062,-.010,.133],.0115,.0108,12);
     watchCase.rotation.y=.18;
-    const watchDial=tube(forearmGroup,dialGlass,[.044,-.018,.114],[.048,-.016,.114],.0088,.0088,12);
+    const watchDial=tube(forearmGroup,dialGlass,[.060,-.011,.133],[.064,-.009,.133],.0088,.0088,12);
     watchDial.rotation.y=.18;
     bake(forearmGroup);
-
-    // Sculpted palm + dorsal carbon-knuckle armor
-    const palmGroup=new T.Group();
-    wristGroup.add(palmGroup);
-    pad(palmGroup,glove,.024,-.025,.074,.021,.031,.054);
-    pad(palmGroup,glove,.018,-.009,.082,.019,.021,.034);
-    pad(palmGroup,knuckle,.034,-.022,.068,.011,.027,.046);
-    for(let i=0;i<4;i++){
-      pad(palmGroup,knuckle,.028,-.014-i*.008,.032+i*.024,.012,.010,.011);
-    }
-    bake(palmGroup);
-
-    // 2-Segment Articulated Thumb: rests cleanly along +X/+Y Safe Handle spine in idle (never blocking -X scales!),
-    // and swings into rollover barrel position at thumbPose = 1!
-    const thumbProximal=new T.Group();
-    thumbProximal.position.set(.018,.002,.082);
-    wristGroup.add(thumbProximal);
-    const thumbMesh1=new T.Group();
-    tube(thumbMesh1,glove,[0,0,0],[-.006,.009,-.026],.0122,.0108,10);
-    pad(thumbMesh1,knuckle,-.003,.005,-.013,.0118,.0102,.014);
-    bake(thumbMesh1);
-    thumbProximal.add(thumbMesh1);
-
-    const thumbDistal=new T.Group();
-    thumbDistal.position.set(-.006,.009,-.026);
-    thumbProximal.add(thumbDistal);
-    const thumbMesh2=new T.Group();
-    tube(thumbMesh2,glove,[0,0,0],[-.003,.003,-.023],.0105,.0090,10);
-    pad(thumbMesh2,knuckle,-.003,.003,-.023,.0092,.0086,.010);
-    bake(thumbMesh2);
-    thumbDistal.add(thumbMesh2);
-
-    // 2-Segment Articulated Index Finger: hugs -X handle face cleanly in grip, extends straight through V-choil in Chaplin!
-    const indexProximal=new T.Group();
-    indexProximal.position.set(.018,-.012,.024);
-    wristGroup.add(indexProximal);
-    const indexMesh1=new T.Group();
-    tube(indexMesh1,glove,[0,0,0],[-.016,-.018,-.004],.0110,.0098,10);
-    pad(indexMesh1,knuckle,-.007,-.008,-.002,.0112,.0095,.011);
-    bake(indexMesh1);
-    indexProximal.add(indexMesh1);
-
-    const indexDistal=new T.Group();
-    indexDistal.position.set(-.016,-.018,-.004);
-    indexProximal.add(indexDistal);
-    const indexMesh2=new T.Group();
-    tube(indexMesh2,glove,[0,0,0],[-.015,.011,-.002],.0096,.0082,10);
-    pad(indexMesh2,glove,-.015,.011,-.002,.0084,.0080,.0088);
-    bake(indexMesh2);
-    indexDistal.add(indexMesh2);
-
-    // 3 Staggered Lower Fingers (Middle, Ring, Pinky) wrapping cleanly onto x = -0.014 without clipping scales!
-    const lowerFingers=new T.Group();
-    lowerFingers.position.set(.015,-.042,.076);
-    wristGroup.add(lowerFingers);
-    const lowerMesh=new T.Group();
-    const fingerSpecs=[
-      [-.022, 1.02, .0106], // Middle
-      [ .002, 0.96, .0100], // Ring
-      [ .025, 0.85, .0092]  // Pinky
-    ];
-    for(const [fz,len,rad] of fingerSpecs){
-      const p1=[-0.019*len,-.004,fz], p2=[-0.029*len,.019*len,fz-.002];
-      tube(lowerMesh,glove,[0,0,fz],p1,rad,rad*.90,9);
-      pad(lowerMesh,knuckle,p1[0]*.55,-.003,fz,rad*1.02,rad*.92,rad*1.02);
-      tube(lowerMesh,glove,p1,p2,rad*.88,rad*.76,9);
-      pad(lowerMesh,glove,p2[0],p2[1],p2[2],rad*.78,rad*.75,rad*.82);
-    }
-    bake(lowerMesh);
-    lowerFingers.add(lowerMesh);
 
     // --- 2. INDEPENDENT TACTICAL LEFT GUARD ARM ---
     const leftRig=new T.Group();
@@ -523,14 +451,8 @@ export function buildArmory(parts) {
     const leftMesh=new T.Group();
     tube(leftMesh,cloth,[-.115,-.195,.34],[-.020,-.034,.062],.096,.054,11);
     tube(leftMesh,sleeveBand,[-.026,-.044,.078],[-.016,-.027,.048],.056,.053,11);
-    tube(leftMesh,cuffMatte,[-.016,-.027,.048],[.002,.002,-.004],.052,.046,11);
-    pad(leftMesh,glove,.012,.012,-.038,.020,.028,.044);
-    pad(leftMesh,knuckle,.002,.020,-.036,.013,.024,.040);
-    tube(leftMesh,glove,[.016,.028,-.024],[.032,.044,-.054],.0112,.0092,9);
-    for(let i=0;i<4;i++){
-      const zz=-.068+i*.019, s=1-i*.07;
-      tube(leftMesh,glove,[.012,.018-i*.004,zz],[.034*s,.024-i*.005,zz-.022*s],.0100*s,.0082*s,8);
-    }
+    tube(leftMesh,cuffMatte,[-.016,-.027,.048],[.002,.002,-.004],.052,.031,14);
+    const poseFingers=buildButterflyHands(parts,wristGroup,leftMesh);
     bake(leftMesh);
     leftRig.add(leftMesh);
 
@@ -718,9 +640,7 @@ export function buildArmory(parts) {
     w.rigParts={
       rightRig,rightBasePos,rightBaseRot,
       leftRig,
-      thumbProximal,thumbDistal,
-      indexProximal,indexDistal,
-      lowerFingers,
+      poseFingers,
       spinPivot,knifeCarrier,
       safeJoint,biteJoint,latchPivot
     };

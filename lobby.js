@@ -57,6 +57,7 @@ export const groups={
   tod:['光照',[['day','白天'],['dusk','黄昏']]],
   quality:['画质',[['low','流畅'],['medium','均衡'],['high','极致']]],
   wheel:['滚轮模式',[['val','快捷'],['cycle','顺序循环']]],
+  butterflyStyle:['蝴蝶刀动作',[['fan','新版 · 掌旋'],['classic','旧版 · 经典']]],
   butterflyFinish:['蝴蝶刀涂装',[['steel','冷钢'],['violet-tide','紫黑 · 潮汐'],['emerald','伽玛多普勒 · 翡翠']]],
   m9Finish:['M9 涂装',[['fade','原厂'],['blue','蓝 · 深海'],['green','绿 · 翡翠'],['red','红 · 绯晶']]],
   kunaiFinish:['苦无涂装',[['prime','紫金 · 尊享'],['jade','青莲 · 翡翠'],['crimson','绯红 · 赤晶']]],

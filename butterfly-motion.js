@@ -1,5 +1,5 @@
 // Physically grounded Butterfly Knife (Balisong) motion & C1 spring-inertialized state machine.
-// Channels (18):
+// Channels (19):
 //  0..2 : wristX, wristY, wristZ
 //  3..5 : wristPitch, wristYaw, wristRoll
 //  6    : safeAngle  (0 = open locked, +pi = closed into safe channel)
@@ -10,13 +10,13 @@
 //  13   : thumbPose  (0 = wrapped grip, 1 = thumb fulcrum post, -0.4 = pinch)
 //  14   : indexCurl  (1 = wrapped grip, 0.15 = open clear, -0.42 = straight Chaplin bar)
 //  15   : lowerCurl  (1 = clenched grip, 0.08 = wide open clear of swinging bite handle)
-//  16   : leftPose   (0 = tucked below frame, 0.5 = peripheral balance, 1.0 = close tactical guard)
+//  16   : leftPose   (negative = extended off hand, 0 = tucked, positive = guard)
 //  17   : camKick    (viewmodel-only tactile micro-impulse)
-
-const CHANNELS = 18;
+//  18   : palm presentation blend (turn wrist and clear sleeve during fan moves)
+const CHANNELS = 19;
 const PI = Math.PI;
 const TAU = PI * 2;
-const ROT_MASK = new Uint8Array([0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
+const ROT_MASK = new Uint8Array([0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
 
 function kf(t, w, j, s, h = {}, cue = '') {
   const row = new Float64Array(CHANNELS + 1);
@@ -32,6 +32,7 @@ function kf(t, w, j, s, h = {}, cue = '') {
   row[16] = h.low ?? 1;
   row[17] = h.left ?? 0;
   row[18] = h.kick ?? 0;
+  row[19] = h.palm ?? 0;
   row.cue = cue;
   return row;
 }
@@ -39,10 +40,69 @@ function kf(t, w, j, s, h = {}, cue = '') {
 const IDLE = kf(0, [0, 0, 0, 0, 0, 0], [0, 0], [0, 0, 0], {piv: 0, lift: 0, thumb: 0, idx: 1, low: 1, left: 0, kick: 0});
 
 export const butterflyContactTime = {light: 0.090, heavy: 0.138};
-const drawCatchTimes = {draw: 0.468, rareDraw: 0.475};
+const drawCatchTimes = {draw: 0.468, rareDraw: 0.475, fanDraw: 0.425};
 const quickGripTime = 0.028;
 
+// Palm roll: a single held handle, with the blade and free handle trailing the turn.
+// The entry and exit keys share a pose one revolution apart so a queued roll can
+// rewind without unwinding the knife or interrupting the fingers' follow-through.
+const rollStart = .42, rollEnd = .80;
+const fanGrip = {palm: 1, piv: 1, thumb: .87, idx: .23, low: .08};
+function acrossPalm(t, spin) {
+  return kf(t, [-.049,.077,-.072, .12,-.12,.40], [.16,.24], [spin,.91,0], fanGrip);
+}
+const palmTurn = [
+  acrossPalm(rollStart, 3.04),
+  kf(.495, [-.048,.082,-.066, .17,-.18,.54], [.21,.33], [4.24,.40,0], fanGrip, 'butterflySpin'),
+  kf(.585, [-.064,.073,-.068, .10,-.25,.31], [.75,.84], [5.78,.46,0], {palm:.96,piv:1,thumb:.96,idx:.32,low:.14}),
+  kf(.675, [-.074,.058,-.086, .01,-.17,.11], [.28,.48], [7.38,.64,0], {palm:.77,piv:1,thumb:.77,idx:.46,low:.18}, 'butterflyTick'),
+  kf(.745, [-.060,.068,-.081, .07,-.10,.28], [.12,.62], [8.46,.94,0], fanGrip),
+  acrossPalm(rollEnd, 3.04 + TAU)
+];
+
 const clips = {
+  // Short draw: lift the folded pair, throw the loose handle out, then reach forward.
+  fanDraw: [
+    kf(0, [.023,-.126,.018, -.23,.05,.12], [PI,PI], [1.22,.36,0], {idx:.86,low:.87}),
+    kf(.105, [.008,.025,-.024, .06,-.13,.21], [3.09,3.12], [1.37,.62,0], {palm:.28,thumb:.28,idx:.83,low:.72}, 'butterflyAir'),
+    kf(.18, [-.024,.068,-.067, .18,-.18,.34], [1.75,2.74], [1.42,.88,0], {palm:.66,thumb:.66,idx:.48,low:.14,left:-.28}),
+    kf(.245, [-.074,.052,-.113, .10,-.22,.16], [.27,1.64], [1.13,.69,0], {palm:.87,thumb:.87,idx:.39,low:.08,left:-.64}, 'butterflyTick'),
+    kf(.332, [-.079,.034,-.135, .20,-.19,-.08], [.04,.28], [.48,.28,0], {palm:.63,thumb:.63,idx:.68,low:.36,left:-.86}, 'butterflySpin'),
+    kf(drawCatchTimes.fanDraw, [-.057,.011,-.117, .38,-.18,-.18], [0,0], [.02,.01,0], {idx:1.07,low:1.08,left:-.92,kick:.68}, 'butterflyCatch'),
+    kf(.55, [-.045,.024,-.085, .22,-.09,-.12], [0,0], [.01,0,0], {left:-.86,kick:-.16}),
+    kf(.73, [-.019,.013,-.038, .04,.03,.04], [0,0], [.05,0,0], {left:-.45}),
+    kf(.88, [0,0,0,0,0,0], [0,0], [0,0,0])
+  ],
+
+  fanInspect: [
+    IDLE,
+    kf(.09, [-.037,-.026,-.031, -.08,-.14,.12], [.52,1.05], [.12,.18,0], {palm:.44,thumb:.44,idx:.64,low:.26}, 'butterflyAir'),
+    kf(.19, [-.047,.026,-.056, .08,-.18,.33], [2.91,3.05], [1.62,.79,0], {palm:.56,thumb:.56,idx:.74,low:.52}, 'butterflyTick'),
+    kf(.265, [-.074,.076,-.094, .18,-.20,.15], [.36,2.73], [.88,.97,0], fanGrip),
+    kf(.33, [-.068,.070,-.086, .12,-.10,.19], [.10,1.56], [1.53,1.04,0], fanGrip, 'butterflyRicochet'),
+    ...palmTurn,
+    kf(.88, [-.046,.072,-.063, .14,-.14,.46], [.19,.27], [10.57,.41,0], fanGrip, 'butterflySpin'),
+    kf(.99, [-.070,.037,-.071, .01,-.26,.08], [.05,.12], [12.19,.31,0], {palm:.56,thumb:.56,idx:.58,low:.47}),
+    kf(1.07, [-.072,-.014,-.053, .42,-.18,-.10], [0,0], [2*TAU+.08,.03,0], {idx:1.04,low:1.06,kick:.48}, 'butterflyTick'),
+    // Let the free handle fall into a shallow V and hold the bevel up to the light.
+    kf(1.27, [-.051,.062,-.081, .12,-.10,.18], [.15,.54], [2*TAU+1.77,.94,0], {palm:.68,thumb:.68,idx:.38,low:.16}, 'butterflyAir'),
+    kf(1.43, [-.058,.074,-.070, .18,-.14,.32], [.21,.53], [2*TAU+1.88,1.02,0], {palm:.81,thumb:.81,idx:.26,low:.08}, 'butterflySheen'),
+    kf(1.77, [-.063,.067,-.053, .13,-.19,.26], [.17,.48], [2*TAU+1.92,.77,0], {palm:.74,thumb:.74,idx:.32,low:.14}),
+    kf(1.94, [-.045,.047,-.043, .04,-.21,.07], [.08,.29], [2*TAU+1.02,.32,0], {palm:.44,thumb:.44,idx:.64,low:.38}, 'butterflyAir'),
+    kf(2.08, [.003,-.009,.005, -.06,.03,-.08], [0,0], [2*TAU,0,0], {idx:1.06,low:1.05,kick:.54}, 'butterflyCatch'),
+    kf(2.25, [0,0,0,0,0,0], [0,0], [2*TAU,0,0])
+  ],
+
+  // Start closer to the first turn on the shared inspect timeline.
+  fanFidget: [
+    kf(.24, [0,0,0,0,0,0], [0,0], [0,0,0]),
+    kf(.33, [-.055,.054,-.069, .12,-.15,.19], [.18,1.42], [1.53,1.04,0], fanGrip, 'butterflyAir'),
+    ...palmTurn,
+    kf(.88, [-.044,.057,-.056, .10,-.18,.33], [.15,.36], [10.65,.40,0], fanGrip, 'butterflyRicochet'),
+    kf(1.005, [.006,-.012,.005, -.06,.03,-.07], [0,0], [2*TAU,0,0], {idx:1.06,low:1.07,kick:.58}, 'butterflyCatch'),
+    kf(1.13, [0,0,0,0,0,0], [0,0], [2*TAU,0,0])
+  ],
+
   // Signature Zen Rollover Quick-Draw (0.68s): crisp upward whip from closed, thumb rollover, double-clack palm lock.
   draw: [
     kf(0.000, [ .048, -.215,  .055, -.54, -.08, -.32], [3.06, 3.06], [ 0.00,  .00,  .00], {piv: 0, thumb:  .35, idx:  .35, low:  .22, left:  .00}),
@@ -55,7 +115,7 @@ const clips = {
     kf(0.680, [0, 0, 0, 0, 0, 0], [0, 0], [-TAU, 0, 0], {piv: 0, thumb: 0, idx: 1, low: 1, left: 0, kick: 0})
   ],
 
-  // Rare Parabolic Icepick Aerial Draw (0.86s): flick launch out of palm, 360° CoM mid-air fan-spin, heavy catch.
+  // Rare Parabolic Icepick Aerial Draw (0.86s): flick launch out of palm, 360掳 CoM mid-air fan-spin, heavy catch.
   rareDraw: [
     kf(0.000, [ .042, -.210,  .048, -.46, -.04, -.24], [3.06, 3.06], [ 0.00,  .00,  .00], {piv: 0, lift: .000, thumb:  .30, idx:  .35, low:  .25, left: .00}),
     kf(0.095, [-.008, -.018,  .004,  .16, -.18, -.38], [1.92, 2.65], [-1.35, -.20,  .38], {piv: 3, lift: .028, thumb:  .88, idx:  .22, low:  .10, left: .22}, 'butterflyAir'),
@@ -86,12 +146,12 @@ const clips = {
     kf(2.220, [0, 0, 0, 0, 0, 0], [0, 0], [TAU, 0, TAU], {piv: 0, thumb: 0, idx: 1, low: 1, left: 0, kick: 0})
   ],
 
-  // Grandmaster Rare Inspect (2.72s): Whip -> 720° Index Finger Chaplin -> Longitudinal Helicopter Fan -> Knuckle Ricochet -> Lock!
+  // Grandmaster Rare Inspect (2.72s): Whip -> 720掳 Index Finger Chaplin -> Longitudinal Helicopter Fan -> Knuckle Ricochet -> Lock!
   rareInspect: [
     IDLE,
     kf(0.115, [-.042,  .038, -.032,  .16,  .18,  .28], [0.88, 1.72], [-0.85,  .14, -.22], {piv: 1, thumb:  .82, idx:  .28, low:  .12, left: .18}, 'butterflyAir'),
     kf(0.265, [-.078,  .068, -.058,  .30,  .24,  .42], [1.62, 0.24], [-2.45,  .18, -.18], {piv: 2, thumb:  .92, idx: -.42, low:  .06, left: .38}, 'butterflyTick'),
-    // 720° high-speed Chaplin orbiting around extended index finger inside the V-choil!
+    // 720掳 high-speed Chaplin orbiting around extended index finger inside the V-choil!
     kf(0.545, [-.088,  .078, -.064,  .36,  .08,  .18], [1.66, 0.18], [-6.28,  .06, -.08], {piv: 2, thumb:  .95, idx: -.45, low:  .05, left: .52}, 'butterflySpin'),
     kf(0.835, [-.086,  .076, -.062,  .34, -.14, -.24], [1.60, 0.22], [-10.4, -.08,  .10], {piv: 2, thumb:  .92, idx: -.42, low:  .05, left: .56}, 'butterflySpin'),
     kf(1.060, [-.076,  .066, -.054,  .26, -.24, -.36], [1.34, 0.68], [-TAU*2,-.12,  .45], {piv: 0, thumb: -.34, idx:  .38, low:  .08, left: .48}, 'butterflyTick'),
@@ -126,7 +186,7 @@ const clips = {
     kf(0.470, [0, 0, 0, 0, 0, 0], [0, 0], [TAU, 0, 0], {piv: 0, thumb: 0, idx: 1, low: 1, left: 0, kick: 0})
   ],
 
-  // Fidget Combo 3 (0.54s): Expressive 360° Index Chaplin + Mini-Fan Snap
+  // Fidget Combo 3 (0.54s): Expressive 360掳 Index Chaplin + Mini-Fan Snap
   fidget3: [
     IDLE,
     kf(0.075, [-.042,  .058, -.030,  .22,  .14,  .24], [1.55, 0.25], [-1.35,  .10,  .42], {piv: 2, thumb:  .90, idx: -.42, low:  .06, left: .16}, 'butterflyAir'),
@@ -243,6 +303,10 @@ export function createButterflyMotion(emit) {
   let clip = null, clipName = '', time = 0, section = 0, springOmega = 48;
   let inspectAlt = false, comboStep = 0, comboWindow = 0, lightAlt = false;
   let prevBiteTotal = 0;
+  let style = 'fan', extraTurns = 0;
+  function canExtendRoll() {
+    return (clipName === 'fanFidget' || clipName === 'fanInspect') && time < rollEnd;
+  }
 
   let contactAt = 0, contactFrame = false, quickGrip = false;
   function begin(name, blendHalfLife = 0.065) {
@@ -250,7 +314,8 @@ export function createButterflyMotion(emit) {
     quickGrip = false;
     const nextClip = clips[name];
     if (!nextClip) return;
-    evalClipAt(nextClip, 0, 0, rawPose, rawVel);
+    extraTurns = name === 'fanInspect' ? 1 : 0;
+    evalClipAt(nextClip, nextClip[0][0], 0, rawPose, rawVel);
 
     if (blendHalfLife > 0.001) {
       springOmega = 4.0 / blendHalfLife;
@@ -270,7 +335,7 @@ export function createButterflyMotion(emit) {
     }
     clip = nextClip;
     clipName = name;
-    time = 0;
+    time = nextClip[0][0];
     section = 0;
   }
 
@@ -282,6 +347,12 @@ export function createButterflyMotion(emit) {
       // Wait for the match to resolve contact before passing the impact keyframe.
       if (!contactFrame) time = contactAt ? Math.min(time + dt, contactAt - 1e-6) : time + dt;
       contactFrame = false;
+      if (extraTurns && time >= rollEnd) {
+        time -= rollEnd - rollStart;
+        section = 0;
+        while (clip[section + 1][0] <= rollStart) section++;
+        extraTurns--;
+      }
       if (quickGrip && time >= quickGripTime) {
         quickGrip = false;
         secondary.latchVel -= 8.5;
@@ -387,6 +458,7 @@ export function createButterflyMotion(emit) {
     section = 0;
     comboStep = 0;
     comboWindow = 0;
+    extraTurns = 0;
     pose.set(IDLE.subarray(1, CHANNELS + 1));
     vel.fill(0);
     offX.fill(0);
@@ -403,11 +475,20 @@ export function createButterflyMotion(emit) {
 
   function draw() {
     reset();
-    begin(Math.random() < 0.35 ? 'rareDraw' : 'draw', 0);
+    if (style === 'fan') begin('fanDraw', 0);
+    else begin(Math.random() < 0.35 ? 'rareDraw' : 'draw', 0);
   }
 
   function fidget() {
     if ((clipName === 'light1' || clipName === 'light2' || clipName === 'heavy') && time < 0.16) return;
+    if (style === 'fan') {
+      if (canExtendRoll()) {
+        extraTurns = 1;
+        return true;
+      }
+      begin('fanFidget', clip ? .095 : .065);
+      return true;
+    }
     if (clipName.startsWith('fidget') && time < 0.10) return;
     if (comboWindow <= 0) comboStep = 0;
     const names = ['fidget1', 'fidget2', 'fidget3', 'fidget4'];
@@ -420,6 +501,11 @@ export function createButterflyMotion(emit) {
 
   function inspect() {
     if ((clipName === 'light1' || clipName === 'light2' || clipName === 'heavy') && time < 0.16) return;
+    if (style === 'fan') {
+      if (canExtendRoll()) return fidget();
+      begin('fanInspect', clip ? .11 : .075);
+      return true;
+    }
     if (clipName === 'inspect' || clipName === 'rareInspect') return fidget();
     const rare = inspectAlt || Math.random() < 0.34;
     inspectAlt = !inspectAlt;
@@ -458,6 +544,7 @@ export function createButterflyMotion(emit) {
   return {
     pose,
     secondary,
+    setStyle(value) { style = value === 'classic' ? 'classic' : 'fan'; },
     update,
     reset,
     draw,
