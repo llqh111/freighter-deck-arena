@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {emeraldMaterial} from './karambit-finish.js?v=3';
+import {emeraldMaterial} from './karambit-finish.js?v=4';
 
 const defaultUrl=new URL('./assets/karambit/karambit_default.glb',import.meta.url).href;
 const fadeUrl=new URL('./assets/karambit/low_poly_karambit_bicagi.glb',import.meta.url).href;
@@ -161,7 +161,7 @@ function addBladeTrail(weapon,ring){
       [.10,.05,.72],[.14,.10,.92],[.24,.20,1.0],[.38,.28,1.0],[.52,.46,1.0],[.74,.78,1.0],[.90,.92,1.0]
     ],
     emerald:[
-      [.02,.18,.32],[.04,.32,.56],[.08,.54,.80],[.14,.68,.92],[.28,.86,1.0],[.58,.98,1.0],[.82,1.0,1.0]
+      [.01,.16,.10],[.01,.33,.15],[.03,.53,.19],[.09,.68,.28],[.18,.86,.40],[.49,.98,.70],[.80,1.0,.89]
     ]
   };
   let activeTrail=trailPalettes.default;

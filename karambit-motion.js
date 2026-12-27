@@ -91,7 +91,7 @@ function ringKey(frame, phase, x, y, depth, roll, twist, yaw, spin, open, thumb,
   const k=inspectKey(frame+15, phase, x,y,roll,twist,yaw,spin,open,thumb,cue,tangent);
   const height=2*(.585-depth)*Math.tan(24*deg2rad);
   k.armPos=[(x-.5)*height*16/9-.098, (.5-y)*height+.142, depth];
-  k.armRot=[0,0,(x-.68)*.85];
+  k.armRot=[0,0,frame===0||frame===136 ? 0 : (x-.68)*.85];
   k.refTime=13.7+k.time;
   return k;
 }
@@ -118,6 +118,17 @@ function ringOrbitKey(frame, phase, cue = null) {
   const o = ringOrbit((frame - 10) / 11);
   return ringKey(frame, phase, o.x, o.y, o.depth, o.roll, o.twist, o.yaw, o.spin, o.open, o.thumb, cue, o.spinVel);
 }
+// Match the orbit's velocity on the two adjoining keyframed segments. A
+// Catmull-Rom chord across the turn would brake the wrist at entry and catch.
+function orbitTangent(frame) {
+  const before=ringOrbitKey(frame-.01), after=ringOrbitKey(frame+.01);
+  const tangent={};
+  for(const channel of ['armPos','armRot','wristRot','fingers']){
+    tangent[channel]=after[channel].map((v,i)=>(v-before[channel][i])/(after.time-before.time));
+  }
+  return tangent;
+}
+const launchSlope=orbitTangent(10), catchSlope=orbitTangent(17);
 const ringInspect=[
   ringKey(0,'反握',.606,.773,0,0,0,0,0,0,0,null,0),
   ringKey(4,'沉腕',.624,.778,.014,-36,56,8,2,.28,.36,null,40),
@@ -406,8 +417,11 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     const nextB = kfs[wrapsB ? wrapIndex + 1 : i + 2] ?? b;
     const slopeA = i === 0 ? 0 : dA * dur / (b.time - prevA.time + (i === wrapIndex ? cycle : 0));
     const slopeB = dB * dur / (nextB.time - prevB.time + (wrapsB ? cycle : 0));
+    const enterOrbit = ringStyle && b.time === ringTurnStart;
+    const leaveOrbit = ringStyle && a.time === ringCatchStart;
     const sample = (channel, k) => wA * a[channel][k] + wB * b[channel][k] +
-      slopeA * (b[channel][k] - prevA[channel][k]) + slopeB * (nextB[channel][k] - prevB[channel][k]);
+      (leaveOrbit && catchSlope[channel] ? dA * dur * catchSlope[channel][k] : slopeA * (b[channel][k] - prevA[channel][k])) +
+      (enterOrbit && launchSlope[channel] ? dB * dur * launchSlope[channel][k] : slopeB * (nextB[channel][k] - prevB[channel][k]));
 
     for (let k = 0; k < 3; k++) raw[k] = sample('armPos', k);
     // Narrow viewports shift the track sideways, never away from the camera.
@@ -728,11 +742,13 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
         const snap = snapshotLive();
         queuedTurn = true;
         const eps = 1 / 240;
-        evalKeyframesAt(loopTime + eps);
-        const nextRaw = Float64Array.from(raw);
+        // Sample backwards on the orbit. A forward difference in the last
+        // 4 ms can land in the catch pose, injecting a spurious reverse turn.
+        evalKeyframesAt(loopTime - eps);
+        const prior = Float64Array.from(raw);
         evalKeyframesAt(loopTime);
-        for (let j = 0; j < pose.length; j++) velocity[j] = (nextRaw[j] - raw[j]) / eps;
-        applyInertialization(snap, .065);
+        for (let j = 0; j < pose.length; j++) velocity[j] = (raw[j] - prior[j]) / eps;
+        applyInertialization(snap, .16);
         return;
       }
       queuedTurn = true;
@@ -747,7 +763,8 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     // When re-triggering from the showcase grip, start just before the spin launch so fingers
     // open cleanly before the blade swings, while preserving true target velocity for C1 blend.
     loopTime = fromGrip ? 8.2 / 30 : 0;
-    loopCycles = cycleAngleOffsetDeg = 0;
+    loopCycles = 0;
+    cycleAngleOffsetDeg = fromGrip ? Math.round(snap.pose[6] / tau) * 360 : 0;
     const eps = 1 / 240;
     evalKeyframesAt(loopTime + eps);
     const nextRaw = Float64Array.from(raw);
@@ -761,7 +778,9 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
     quatToRotVec(_qErr, _rotScratch);
     for (let k = 0; k < 3; k++) wristAngVel[k] -= _rotScratch[k] / eps;
     KARAMBIT_INSPECT_CONFIG.paused = false;
-    applyInertialization(snap, fromGrip ? .095 : .085);
+    // Give the extended arm time to travel back from the close-up. Keep
+    // the same launch time and audio even when the arm is already near the ring.
+    applyInertialization(snap, fromGrip ? .135 + .115 * smoothStep(clamp01((snap.pose[2]-.06)/.18)) : .085);
     return true;
   }
 

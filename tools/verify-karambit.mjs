@@ -57,6 +57,31 @@ for (const fps of [24,30,60,120,144]) {
   step(3.9);
   assert.equal(state().state,'idle');
 
+  // Tap on either side of the catch, including the old 1/240 s
+  // derivative window. Land exactly on the input, then resume full frames.
+  for(const at of [.61,.68,.697,.699,.705,.83,1.82,2.64]){
+    motion.reset();events.length=0;motion.inspect();
+    const frames=Math.floor(at*fps);
+    step(frames/fps);
+    if(at>frames/fps)motion.update(at-frames/fps);
+    const start=motion.pose[6];
+    motion.inspect();
+    assert.ok(Math.abs(motion.pose[6]-start)<1e-6,'tap reset the accumulated turn');
+    for(let i=0;i<Math.floor(fps*.30);i++){
+      const [x,y,z,,,,angle]=motion.pose;
+      step(1/fps);
+      const speed=(motion.pose[6]-angle)*fps;
+      assert.ok(speed>0 && speed<32,'late tap reversed or spiked at '+at+' / '+fps);
+      const arm=Math.hypot(motion.pose[0]-x,motion.pose[1]-y,motion.pose[2]-z);
+      assert.ok(arm*fps<1.75,'showcase re-entry snapped at '+at+' / '+fps);
+    }
+    step(1.3);
+    assert.equal(events.filter(c=>c==='ringTurn').length,Number(at<.7));
+    assert.equal(events.filter(c=>c==='ringClose').length,at>23/30 ? 2 : 1);
+    step(3.4);
+    assert.equal(state().state,'idle');
+  }
+
   for(const at of [.07,.30,.48,.68,1.7,3.69,4.05,4.4]){
     for(const kind of ['light','heavy']){
       motion.reset();
@@ -77,5 +102,5 @@ for (const fps of [24,30,60,120,144]) {
   assert.equal(state().state,'holster');
   motion.reset();motion.spin();step(.6);
   assert.equal(state().state,'idle');
-  console.log(fps,'fps: both styles, 7 wraps in 3s, catch, release, 16 interrupts, holster and R passed');
+  console.log(fps,'fps: both styles, 7 wraps in 3s, 8 re-entries, catch, release, 16 interrupts, holster and R passed');
 }

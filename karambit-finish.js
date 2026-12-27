@@ -13,7 +13,7 @@ function noise(x,y){
   return T.MathUtils.lerp(low,high,v);
 }
 
-// Pigment, mineral seams and fine grain for the blue-green Gamma finish.
+// Pigment, mineral seams and fine grain for the emerald Gamma finish.
 function emeraldTexture(){
   const width=256,height=512,data=new Uint8Array(width*height*4);
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
@@ -55,9 +55,9 @@ export function emeraldMaterial(original){
     side:T.DoubleSide,envMapIntensity:1.38
   });
   material.name='Gamma Doppler';
-  material.customProgramCacheKey=()=>'karambit-gamma-v3';
+  material.customProgramCacheKey=()=>'karambit-gamma-v4';
   const flow=emeraldTexture();
-  const palette=[0x032148,0x006baf,0x00e3cc,0x8ffff2].map(hex=>new T.Color(hex));
+  const palette=[0x01291e,0x007744,0x08ed64,0x9affbd].map(hex=>new T.Color(hex));
   material.onBeforeCompile=shader=>{
     shader.uniforms.emeraldFlow={value:flow};
     shader.uniforms.emeraldPalette={value:palette};
@@ -74,31 +74,40 @@ export function emeraldMaterial(original){
       .replace('#include <map_fragment>',`
         #include <map_fragment>
         ${STEEL_MASK_GLSL}
-        vec2 coords=vec2(kLocal.x*8.2+.45+kLocal.y*2.1,kLocal.y*14.5+.32);
+        // Bend the mineral layers around the hook. The source lacquer's
+        // luminance retains the fine marbling without carrying its red hue.
+        float arc=clamp((kp.x-.071)*13.0,0.0,1.0);
+        // Inner cutting arc fitted to the mounted blade, in metres.
+        float radius=length(kp-vec2(.0853,.0572));
+        float grind=(1.0-smoothstep(.067,.071,radius))*smoothstep(.076,.084,kp.x);
+        vec2 coords=vec2(kp.x*8.1+kp.y*3.6-.44,(radius-.067)*16.0+.25);
         vec3 layers=texture2D(emeraldFlow,coords).rgb;
-        // Deep blue heel fading into a cyan hook. The broad glint comes from the moving surface.
-        float arc=smoothstep(.071,.151,kp.x+kp.y*.22);
-        float mineral=arc*.61+layers.r*.61+layers.g*.16;
-        vec3 pigment=mix(emeraldPalette[0],emeraldPalette[1],smoothstep(.07,.52,mineral));
-        pigment=mix(pigment,emeraldPalette[2],smoothstep(.37,.91,mineral));
-        pigment=mix(pigment,emeraldPalette[3],layers.g*.46+bevel*.28+smoothstep(.94,1.22,mineral)*.52);
-        vec3 grip=diffuseColor.rgb*.82;
+        vec3 fleck=texture2D(emeraldFlow,coords*2.63+vec2(.23,.71)).rgb;
+        float source=max(diffuseColor.r,diffuseColor.b);
+        float band=sin(arc*10.0+radius*135.0+2.4*layers.r);
+        float mineral=.49*layers.r+.15*fleck.r+.19*source+.13*band+.16*arc+.11;
+        vec3 pigment=mix(emeraldPalette[0],emeraldPalette[1],smoothstep(.12,.50,mineral));
+        pigment=mix(pigment,emeraldPalette[2],smoothstep(.42,.85,mineral));
+        pigment=mix(pigment,emeraldPalette[3],.24*layers.g+.14*fleck.g+.19*bevel+.28*grind);
+        // Keep the moulded grip and screws, separating satin hardware from rubber.
+        float plate=smoothstep(.12,.43,diffuseColor.g)*(1.0-steel);
+        vec3 grip=diffuseColor.g*mix(vec3(.39,.44,.45),vec3(.54,.69,.65),plate);
         diffuseColor.rgb=mix(grip,pigment*mix(.92,1.08,layers.b),steel);
       `)
       .replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         float bladeRough=mix(.08,.18,layers.b*.55+(1.0-layers.r)*.45)-bevel*.04;
-        roughnessFactor=mix(.78,max(.05,bladeRough),steel);
+        roughnessFactor=mix(.78-.47*plate,max(.06,bladeRough),steel);
       `)
       .replace('#include <metalnessmap_fragment>',`
         #include <metalnessmap_fragment>
-        metalnessFactor=mix(.08,.86,steel);
+        metalnessFactor=mix(.06+.58*plate,.84,steel);
       `)
       .replace('#include <lights_physical_fragment>',`
         #include <lights_physical_fragment>
         material.clearcoat=steel;
         material.clearcoatRoughness=.06;
-        material.iridescence=.07*steel;
+        material.iridescence=.035*steel;
         material.iridescenceThickness=mix(220.0,380.0,layers.r);
       `)
       .replace('#include <opaque_fragment>',`
@@ -106,11 +115,12 @@ export function emeraldMaterial(original){
         float gleam=pow(max(0.0,dot(normal,halfDir)),58.0);
         // A narrow reflection moves across the bevel as the wrist rolls.
         float glint=pow(max(0.0,dot(normal,normalize(vec3(-.08,-.2,1.0)))),12.0);
-        vec3 lacquer=outgoingLight*(.16+.84*sqrt(pigment))+pigment*(.33+glint*.65);
-        lacquer+=glint*smoothstep(.071,.115,kp.x)*(.16+bevel*.42)*vec3(.48,.90,1.0);
-        float sweep=1.0-smoothstep(.002,.020,abs(kp.x+.58*kp.y-.093+normal.x*.039));
-        lacquer+=smoothstep(.068,.095,kp.x)*sweep*glint*vec3(.95,1.65,1.52);
-        outgoingLight=mix(outgoingLight,lacquer+gleam*vec3(1.18,1.68,1.56),steel);
+        vec3 lacquer=outgoingLight*(.075+.925*sqrt(pigment))+pigment*(.35+glint*.48);
+        lacquer+=grind*(.12+.63*glint)*vec3(.37,1.0,.69);
+        lacquer+=glint*smoothstep(.071,.115,kp.x)*(.04+bevel*.39)*vec3(.46,1.0,.72);
+        float sweep=1.0-smoothstep(.001,.011,abs(kp.x+.58*kp.y-.093+normal.x*.039));
+        lacquer+=smoothstep(.068,.095,kp.x)*sweep*glint*vec3(.25,.82,.43);
+        outgoingLight=mix(outgoingLight,lacquer+gleam*vec3(.74,1.21,.88),steel);
         #include <opaque_fragment>
       `);
   };
