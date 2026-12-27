@@ -54,7 +54,7 @@ export function installM9Finish(material){
     m9TwoTone:{value:0},
     m9Palette:{value:finishes.blue.colors.map(hex=>new T.Color(hex))}
   };
-  material.customProgramCacheKey=()=> 'deckfire-m9-flow-v4';
+  material.customProgramCacheKey=()=> 'deckfire-m9-flow-v5';
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=shader.vertexShader
@@ -82,35 +82,37 @@ export function installM9Finish(material){
         float fittings = 0.0;
         float polish = 0.0;
         float brush = .5;
-        vec3 oxide = vec3(0.0);
+        vec3 marble = vec3(0.0);
         if (m9Factory > 0.0) {
           float along = clamp((lengthwise-.037)/.312,0.0,1.0);
           vec2 factoryUv = vec2(m9Local.x*15.5+.38,along*.86+.07);
           vec3 grain = texture2D(m9Flow,factoryUv).rgb;
           vec3 speck = texture2D(m9Flow,factoryUv*vec2(3.6,5.4)).rgb;
           brush = texture2D(m9Flow,factoryUv*vec2(2.4,.38)).b;
-          // Preserve the factory heat colours across the fuller, saw and grind.
-          float tint = along+(grain.r-.5)*.135+(speck.r-.5)*.042+m9Local.x*1.2;
-          vec3 navy = vec3(.013,.042,.22);
-          vec3 copper = vec3(.55,.089,.027);
-          vec3 amber = vec3(.57,.304,.059);
-          oxide = mix(amber,navy,smoothstep(.065,.20,tint));
-          oxide = mix(oxide,vec3(.153,.031,.235),smoothstep(.29,.445,tint));
-          oxide = mix(oxide,copper,smoothstep(.415,.57,tint));
-          oxide = mix(oxide,amber,smoothstep(.565,.69,tint));
-          oxide = mix(oxide,navy,smoothstep(.81,.97,tint));
+          // Marble Fade in the factory slot, from guard to tip. Warp only
+          // the boundaries, keeping both ends gold on either blade face.
+          float tint = along+(grain.r-.5)*.11+(speck.r-.5)*.055+m9Local.x*.60;
+          vec3 gold = vec3(.86,.45,.006);
+          vec3 blue = vec3(.008,.026,.39);
+          vec3 violet = vec3(.104,.007,.36);
+          vec3 scarlet = vec3(.78,.007,.003);
+          marble = mix(gold,blue,smoothstep(.065,.17,tint));
+          marble = mix(marble,violet,smoothstep(.31,.55,tint));
+          marble = mix(marble,scarlet,smoothstep(.535,.635,tint));
+          marble = mix(marble,vec3(1.0,.136,.003),smoothstep(.69,.83,tint));
+          marble = mix(marble,gold,smoothstep(.79,.89,tint));
           // The geometric bevel and the milled cut-outs expose polished steel.
           float edge = smoothstep(.022,.029,m9Local.x);
           polish = max(edge,smoothstep(.055,.46,1.0-m9Face));
-          oxide *= .65+.36*grain.r+.24*speck.r+.17*brush+.20*grain.g;
-          oxide = mix(oxide,vec3(.58,.64,.69),polish*.72);
+          marble *= .65+.36*grain.r+.24*speck.r+.17*brush+.20*grain.g;
+          marble = mix(marble,sqrt(marble),polish*.32);
           float guard = 1.0-smoothstep(.008,.016,abs(lengthwise-.028));
           float pommel = 1.0-smoothstep(-.169,-.156,lengthwise);
           fittings = max(guard,pommel)*(1.0-bladeMask);
           vec3 grip = diffuseColor.rgb*vec3(.48,.52,.53);
-          vec3 bluedSteel = vec3(.034,.054,.095)*(.77+.45*brush);
-          diffuseColor.rgb = mix(grip,bluedSteel,fittings);
-          diffuseColor.rgb = mix(diffuseColor.rgb,oxide,factorySteel);
+          vec3 hardware = mix(vec3(.034,.054,.095),vec3(.025,.032,.015),guard)*(.77+.45*brush);
+          diffuseColor.rgb = mix(grip,hardware,fittings);
+          diffuseColor.rgb = mix(diffuseColor.rgb,marble,factorySteel);
         }
         vec3 jewel=vec3(0.0);
         if (m9Active > 0.0) {
@@ -146,18 +148,25 @@ export function installM9Finish(material){
       `)
       .replace('#include <lights_physical_fragment>',`
         #include <lights_physical_fragment>
-        material.clearcoat *= m9Blade+factorySteel*.36;
+        material.clearcoat *= m9Blade+factorySteel*.23;
         material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.20, m9Layers.g * 0.65);
         material.iridescence *= m9Blade*.35+factorySteel*.10;
         material.iridescenceThickness = mix(154.0, 340.0, m9Layers.r);
       `)
       .replace('#include <opaque_fragment>',`
+        // The dark guard picks up a yellow-green reflection along its rim.
+        float guardMetal=fittings*smoothstep(.0,.016,lengthwise);
+        if(guardMetal>0.0){
+          float rim=1.0-clamp(abs(dot(normalize(vViewPosition),normal)),0.0,1.0);
+          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.44,.48,.26)+rim*rim*vec3(.12,.15,.031),guardMetal);
+        }
         if(factorySteel>0.0){
           // A soft reflection travels across the face as the wrist turns.
           vec3 reflection=reflect(-normalize(vViewPosition),normal);
           float streak=1.0-smoothstep(.02,.28,abs(reflection.x+.46*reflection.y+.04));
-          vec3 steel=outgoingLight*(.33+.67*sqrt(oxide))+oxide*.27;
-          steel+=streak*(.13+.32*polish)*mix(oxide,vec3(1.0),.56);
+          vec3 steel=outgoingLight*(.055+.945*sqrt(marble))+marble*.29;
+          steel+=streak*(.16+.29*polish)*mix(marble,vec3(1.0),.13);
+          steel+=polish*(.045+.13*streak)*mix(marble,vec3(1.0),.36);
           outgoingLight=mix(outgoingLight,steel,factorySteel);
         }
         if(m9Active>0.0){

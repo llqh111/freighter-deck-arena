@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {installM9Finish} from './m9-finish.js?v=5';
+import {installM9Finish} from './m9-finish.js?v=6';
 
 export function bladeFinish(){
   const canvas=document.createElement('canvas');

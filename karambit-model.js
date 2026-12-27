@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {emeraldMaterial} from './karambit-finish.js?v=4';
+import {emeraldMaterial} from './karambit-finish.js?v=5';
 
 const defaultUrl=new URL('./assets/karambit/karambit_default.glb',import.meta.url).href;
 const fadeUrl=new URL('./assets/karambit/low_poly_karambit_bicagi.glb',import.meta.url).href;

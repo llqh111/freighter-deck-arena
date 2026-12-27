@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
 import {buildButterflyHands} from './butterfly-hands.js?v=1';
-import {buildKarambit} from './karambit-model.js?v=27';
+import {buildKarambit} from './karambit-model.js?v=28';
 
 import {buildButterflyKnife,butterflyTip} from './butterfly-model.js?v=5';
 

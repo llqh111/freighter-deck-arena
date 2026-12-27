@@ -55,9 +55,9 @@ export function emeraldMaterial(original){
     side:T.DoubleSide,envMapIntensity:1.38
   });
   material.name='Gamma Doppler';
-  material.customProgramCacheKey=()=>'karambit-gamma-v4';
+  material.customProgramCacheKey=()=>'karambit-gamma-v5';
   const flow=emeraldTexture();
-  const palette=[0x01291e,0x007744,0x08ed64,0x9affbd].map(hex=>new T.Color(hex));
+  const palette=[0x001c12,0x005d32,0x00d959,0x18fc66].map(hex=>new T.Color(hex));
   material.onBeforeCompile=shader=>{
     shader.uniforms.emeraldFlow={value:flow};
     shader.uniforms.emeraldPalette={value:palette};
@@ -85,10 +85,10 @@ export function emeraldMaterial(original){
         vec3 fleck=texture2D(emeraldFlow,coords*2.63+vec2(.23,.71)).rgb;
         float source=max(diffuseColor.r,diffuseColor.b);
         float band=sin(arc*10.0+radius*135.0+2.4*layers.r);
-        float mineral=.49*layers.r+.15*fleck.r+.19*source+.13*band+.16*arc+.11;
+        float mineral=.61*layers.r+.18*fleck.r+.16*source+.105*band+.08*arc+.085;
         vec3 pigment=mix(emeraldPalette[0],emeraldPalette[1],smoothstep(.12,.50,mineral));
         pigment=mix(pigment,emeraldPalette[2],smoothstep(.42,.85,mineral));
-        pigment=mix(pigment,emeraldPalette[3],.24*layers.g+.14*fleck.g+.19*bevel+.28*grind);
+        pigment=mix(pigment,emeraldPalette[3],.28*layers.g+.16*fleck.g+.14*bevel+.15*grind);
         // Keep the moulded grip and screws, separating satin hardware from rubber.
         float plate=smoothstep(.12,.43,diffuseColor.g)*(1.0-steel);
         vec3 grip=diffuseColor.g*mix(vec3(.39,.44,.45),vec3(.54,.69,.65),plate);
@@ -115,13 +115,23 @@ export function emeraldMaterial(original){
         float gleam=pow(max(0.0,dot(normal,halfDir)),58.0);
         // A narrow reflection moves across the bevel as the wrist rolls.
         float glint=pow(max(0.0,dot(normal,normalize(vec3(-.08,-.2,1.0)))),12.0);
-        vec3 lacquer=outgoingLight*(.075+.925*sqrt(pigment))+pigment*(.35+glint*.48);
-        lacquer+=grind*(.12+.63*glint)*vec3(.37,1.0,.69);
-        lacquer+=glint*smoothstep(.071,.115,kp.x)*(.04+bevel*.39)*vec3(.46,1.0,.72);
-        float sweep=1.0-smoothstep(.001,.011,abs(kp.x+.58*kp.y-.093+normal.x*.039));
-        lacquer+=smoothstep(.068,.095,kp.x)*sweep*glint*vec3(.25,.82,.43);
-        outgoingLight=mix(outgoingLight,lacquer+gleam*vec3(.74,1.21,.88),steel);
+        // Filter broad reflections through the emerald lacquer. Reserve the
+        // near-white glint for a narrow strip on the moving cutting edge.
+        vec3 lacquer=outgoingLight*(.025+.975*sqrt(pigment))+pigment*(.54+glint*.29);
+        float sweep=1.0-smoothstep(.0006,.006,abs(kp.x+.58*kp.y-.093+normal.x*.039));
+        lacquer+=pigment*(.74*sweep*glint+.61*gleam);
+        lacquer+=sweep*glint*vec3(.05,.43,.14);
+        lacquer+=grind*(.13+.48*glint)*vec3(.035,.89,.25);
+        lacquer+=gleam*(.07+.5*grind+.21*bevel)*vec3(.53,1.0,.68);
+        outgoingLight=mix(outgoingLight,lacquer,steel);
         #include <opaque_fragment>
+      `)
+      .replace('#include <colorspace_fragment>',`
+        // AgX desaturates the bright face. Restore the emerald hue in
+        // display-linear space while leaving the thin edge glint intact.
+        float enamel=steel*(1.0-grind*(.18+.50*gleam));
+        gl_FragColor.rgb*=mix(vec3(1.0),vec3(.085,1.0,.60),enamel);
+        #include <colorspace_fragment>
       `);
   };
   return material;
