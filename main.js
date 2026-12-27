@@ -2,7 +2,7 @@ import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,melee
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=9';
 import {createMatch} from './match.js?v=81';
-import {createViewModel} from './viewmodel.js?v=108';
+import {createViewModel} from './viewmodel.js?v=110';
 import {isMelee,melees} from './arsenal.js?v=40';
 import {createDeckAudio} from './deck-audio.js?v=73';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';

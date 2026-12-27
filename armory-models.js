@@ -2,7 +2,7 @@ import * as T from './three.module.js';
 import {buildButterflyHands} from './butterfly-hands.js?v=1';
 import {buildKarambit} from './karambit-model.js?v=25';
 
-import {buildButterflyKnife,butterflyTip} from './butterfly-model.js?v=1';
+import {buildButterflyKnife,butterflyTip} from './butterfly-model.js?v=3';
 
 export function buildArmory(parts) {
   const {box,tube,pad,profile,arm,bake,paint,graphite,alloy,edges,parker,rubber,amber,bone,cloth,clothFold,sleeveBand,steelGrain,twill}=parts;
