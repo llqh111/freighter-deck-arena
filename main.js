@@ -1,9 +1,9 @@
 import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=66';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=9';
-import {createMatch} from './match.js?v=81';
-import {createViewModel} from './viewmodel.js?v=110';
-import {isMelee,melees} from './arsenal.js?v=40';
+import {createMatch} from './match.js?v=82';
+import {createViewModel} from './viewmodel.js?v=112';
+import {isMelee,melees} from './arsenal.js?v=41';
 import {createDeckAudio} from './deck-audio.js?v=73';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';
 import {createDuelClient} from './duel-client.js?v=59';

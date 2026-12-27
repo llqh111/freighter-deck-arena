@@ -1,4 +1,4 @@
-import {buildArmory} from './armory-models.js?v=53';
+import {buildArmory} from './armory-models.js?v=55';
 import {buildGlbGuns} from './gun-models.js?v=20';
 import {createGunMotion} from './gun-motion.js?v=6';
 import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';

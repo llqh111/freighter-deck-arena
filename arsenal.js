@@ -63,5 +63,5 @@ export const skills={
   normal:{response:.42,miss:.61,sight:43,fov:1.85,head:.12,strafe:.30},
   hard:{response:.24,miss:.38,sight:55,fov:2.05,head:.26,strafe:.60},
   hell:{response:.15,miss:.20,sight:70,fov:2.20,head:.38,strafe:.86},
-  pro:{response:.095,miss:.12,sight:80,fov:2.32,head:.56,strafe:.95}
+  pro:{response:.088,miss:.105,sight:82,fov:2.38,head:.60,strafe:.97}
 };

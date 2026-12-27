@@ -547,6 +547,7 @@ export function createButterflyFinish({insert, spine, ricasso, flat, grind, swed
     insert.roughness = isFreehand ? 0.30 : 0.24;
     insert.metalness = isFreehand ? 0.54 : 0.54;
     insert.clearcoat = isFreehand ? 0.68 : 0.55;
+    insert.clearcoatRoughness = 0.16;
     insert.needsUpdate = true;
 
     if (frame) { frame.color.setHex(spec.frameHex); frame.needsUpdate = true; }
@@ -574,6 +575,10 @@ export function createButterflyFinish({insert, spine, ricasso, flat, grind, swed
         mat.metalness = 0.92;
         mat.roughness = 0.12;
         mat.clearcoat = 0.28;
+        mat.clearcoatRoughness = 0.12;
+        mat.iridescence = 0;
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
         mat.color.setHex(coatedTint);
         mat.envMapIntensity = 1.56;
       } else if (isFreehand) {
@@ -586,6 +591,9 @@ export function createButterflyFinish({insert, spine, ricasso, flat, grind, swed
         mat.metalness = 1.0;
         mat.clearcoat = cc;
         mat.clearcoatRoughness = 0.12;
+        mat.iridescence = 0;
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
         mat.color.setHex(coatedTint);
         mat.envMapIntensity = 1.48;
       } else {
@@ -598,6 +606,9 @@ export function createButterflyFinish({insert, spine, ricasso, flat, grind, swed
         mat.roughness = isSteel ? baseRough : baseRough * 0.95;
         mat.clearcoat = isSteel ? 0.35 : cc;
         mat.clearcoatRoughness = 0.10;
+        mat.iridescence = 0;
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
         mat.color.setHex(isSteel ? steelTint : coatedTint);
         mat.envMapIntensity = isSteel ? 1.52 : 1.32;
       }

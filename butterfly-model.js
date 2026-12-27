@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {createButterflyFinish} from './butterfly-finishes.js?v=3';
+import {createButterflyFinish} from './butterfly-finishes.js?v=5';
 
 // All profile coordinates use millimetres. Safe pivot is at (0,0,0), bite pivot at (0,-26,0).
 // +Z runs down the closed handles, -Z extends along the blade toward the needle tip.
