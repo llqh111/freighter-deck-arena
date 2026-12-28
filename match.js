@@ -1760,7 +1760,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
               const dur=(isPro?.20:isHell?.21:.22)+Math.random()*.13;
               b.swingDir=dirSign;b.strafeDir=dirSign;b.swingUntil=clock+dur;
               b.strafeAt=b.swingUntil+.35+Math.random()*.45;
-              if(w.id!=='mp5')b.fireAt=Math.max(b.fireAt,b.swingUntil+.035);
+              if(w.id!=='mp5')b.fireAt=Math.max(b.fireAt,b.swingUntil+(isPro?.075:isHell?.085:.095));
             }
           }
         }
@@ -1788,33 +1788,46 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         if(dist<.18)b.path.shift();
         else{const spd=dt*(b.tag>0?.55:1)*(b.crouch?.55:1)*4.35*def.speed;move(b,dx/dist*Math.min(spd,dist),dz/dist*Math.min(spd,dist));b.walking=true;moveSpd=spd/Math.max(1e-4,dt);}
       }else{
-        // Counter-strafe to steady aim before AWM shots and (on high skill) rifle/Deagle bursts,
-        // while letting wide swings (大拉) carry full lateral momentum before stopping to fire.
+        // Counter-strafe to steady aim before AWM shots and (on high skill / post-swing) rifle/Deagle bursts,
+        // using player-like acceleration/braking inertia so wide swings visibly brake to a stop before firing.
+        const postSwingStop=!wideSwinging&&b.swingUntil>0&&clock<b.swingUntil+.16&&w.id!=='mp5';
         const steadySniper=sniper&&!reloading&&aligned&&(settling||b.shot<=.22)&&w.ammo>0;
-        const steadyRifle=!wideSwinging&&!sniper&&w.id!=='mp5'&&!reloading&&aligned&&foe.shield<=0&&b.shot<=(isPro?.09:isHell?.08:.065)&&w.ammo>0&&skill.strafe>=.60;
+        const steadyRifle=!wideSwinging&&!sniper&&w.id!=='mp5'&&!reloading&&aligned&&foe.shield<=0&&w.ammo>0&&(postSwingStop||(skill.strafe>=.60&&b.shot<=(isPro?.11:isHell?.10:.085)));
         const steadyAim=steadySniper||steadyRifle;
         if(!wideSwinging&&clock>=b.strafeAt){b.strafeDir*=-1;b.strafeAt=clock+(isPro?.36:isHell?.45:.55)+Math.random()*(isPro?.52:isHell?.68:.95);}
         const activeDir=wideSwinging?(b.swingDir||b.strafeDir):b.strafeDir;
-        const strafeSpd=steadyAim?0:(wideSwinging?(4.45+skill.strafe*1.10):(1.55+skill.strafe*2.45))*def.speed*(b.crouch?.45:1)*(b.tag>0?.55:1);
+        const swingBase=w.id==='mp5'?(3.95+skill.strafe*.70):(4.45+skill.strafe*.95);
+        const strafeSpd=steadyAim?0:(wideSwinging?swingBase:(1.55+skill.strafe*2.35))*def.speed*(b.crouch?.45:1)*(b.tag>0?.55:1);
         let mx=Math.cos(b.yaw)*activeDir*strafeSpd,mz=-Math.sin(b.yaw)*activeDir*strafeSpd;
         const fwdX=-Math.sin(b.yaw),fwdZ=-Math.cos(b.yaw);
         if(!steadyAim&&!wideSwinging){
           if(range<pref.min&&!inSpawnZone(b)){mx-=fwdX*2.2;mz-=fwdZ*2.2;}
           else if(range>pref.max&&!sniper){mx+=fwdX*2.45;mz+=fwdZ*2.45;}
+          // Fan out laterally when a teammate is right ahead so 8v8 lanes spread into firing lines instead of stacking.
+          if(friendlyInLine(b,foe.x,foe.z,range,4.0,.52)){mx+=Math.cos(b.yaw)*activeDir*2.2;mz+=-Math.sin(b.yaw)*activeDir*2.2;}
         }
-        // Fan out laterally when a teammate is right ahead so 8v8 lanes spread into firing lines instead of stacking.
-        if(!wideSwinging&&friendlyInLine(b,foe.x,foe.z,range,4.0,.52)){mx+=Math.cos(b.yaw)*activeDir*2.5;mz+=-Math.sin(b.yaw)*activeDir*2.5;}
+        // Strictly cap combat lateral speed below player max ground speed so bots never overspeed-peek.
+        const maxCombatSpd=(wideSwinging?(w.id==='mp5'?4.80:5.20):4.35)*def.speed*(b.crouch?.45:1)*(b.tag>0?.55:1);
+        const goalMag=Math.hypot(mx,mz);
+        if(goalMag>maxCombatSpd){mx=mx/goalMag*maxCombatSpd;mz=mz/goalMag*maxCombatSpd;}
+        // Smooth horizontal acceleration & counter-strafe braking matching player physics.
+        const curVx=b.vx||0,curVz=b.vz||0;
+        const dvx=mx-curVx,dvz=mz-curVz,dv=Math.hypot(dvx,dvz);
+        const countering=goalMag>.1&&(curVx*mx+curVz*mz)<-.5;
+        const accel=steadyAim||countering?84:goalMag>.1?44:48;
+        const ratio=dv?Math.min(1,accel*dt/dv):0;
+        let stepVx=curVx+dvx*ratio,stepVz=curVz+dvz*ratio;
         const oldX=b.x,oldZ=b.z;
         if(wideSwinging&&b.y>.2){
-          const probeX=b.x+mx*Math.max(dt,.06),probeZ=b.z+mz*Math.max(dt,.06);
-          if(Math.abs(treadHeight(probeX,probeZ,treadGrid,b.y+STEP)-b.y)>.35){b.swingUntil=0;b.fireAt=Math.min(b.fireAt,clock+.04);b.shot=Math.min(b.shot,.04);mx=0;mz=0;}
+          const probeX=b.x+stepVx*Math.max(dt,.06),probeZ=b.z+stepVz*Math.max(dt,.06);
+          if(Math.abs(treadHeight(probeX,probeZ,treadGrid,b.y+STEP)-b.y)>.35){b.swingUntil=0;b.fireAt=Math.min(b.fireAt,clock+.075);b.shot=Math.min(b.shot,.075);stepVx=0;stepVz=0;}
         }
-        move(b,mx*dt,mz*dt);
+        move(b,stepVx*dt,stepVz*dt);
         const moved=Math.hypot(b.x-oldX,b.z-oldZ);
         moveSpd=dt>1e-5?moved/dt:0;
-        b.walking=moved>dt*.25;
-        if(wideSwinging&&moved<dt*1.2){b.swingUntil=0;b.fireAt=Math.min(b.fireAt,clock+.04);b.shot=Math.min(b.shot,.04);}
-        else if(!wideSwinging&&moved<dt*.15&&strafeSpd>.2){b.strafeDir*=-1;b.strafeAt=clock+.5;}
+        b.walking=moveSpd>.35;
+        if(wideSwinging&&moved<dt*1.0){b.swingUntil=0;b.fireAt=Math.min(b.fireAt,clock+.075);b.shot=Math.min(b.shot,.075);}
+        else if(!wideSwinging&&!steadyAim&&moved<dt*.15&&strafeSpd>.2){b.strafeDir*=-1;b.strafeAt=clock+.5;}
       }
       if(!reloading&&b.slot===0&&sniper&&range<9.5&&b.shot>.65&&foe.shield<=0&&b.inventory[1]?.ammo>0){
         b.slot=1;b.burst=newBurst();b.shot=.28;sfx('equip','deagle',b);
@@ -1832,7 +1845,10 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           const shotRamp=isPro?(shotIdx===0?.65:shotIdx===1?.92:1):isHell?(shotIdx===0?.48:shotIdx===1?.82:1):(shotIdx===0?.34:shotIdx===1?.72:1);
           const moveHeadScale=(foeAirborne?(isPro?.58:.45):1)/(1+foeSpeed*(isPro?.055:isHell?.072:.09));
           const flinchHeadScale=b.flinch>0?Math.max(isPro?.48:isHell?.38:.28,1-b.flinch*(isPro?1.3:isHell?1.6:2.0)):1;
-          let aimHead=headshotMode||Math.random()<skill.head*shotRamp*moveHeadScale*flinchHeadScale;
+          // Suppress head-locking when the bot itself is moving above the precision deadzone (no running head-locks).
+          const selfMoveRatio=Math.max(0,(moveSpd-1.45)/(3.4*def.speed));
+          const selfMoveHeadScale=(wideSwinging||moveSpd>2.1)?.15:clamp(1-selfMoveRatio*.85,.15,1);
+          let aimHead=headshotMode||Math.random()<skill.head*shotRamp*moveHeadScale*flinchHeadScale*selfMoveHeadScale;
           const botEyeY=b.y+eyeHeight(b);
           const headTargetY=foe.y+airLagY+(foe.crouch?1.06:1.63);
           const bodyTargetY=foe.y+airLagY+(foe.crouch?.72:(sniper?1.24:1.15));
@@ -1882,7 +1898,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
                   const dur=(isPro?.15:isHell?.17:.19)+Math.random()*.10;
                   b.swingDir=dirSign;b.strafeDir=dirSign;b.swingUntil=clock+dur;
                   b.strafeAt=b.swingUntil+.35+Math.random()*.45;
-                  b.shot=Math.max(b.shot,dur+.04);
+                  b.shot=Math.max(b.shot,dur+(isPro?.075:isHell?.085:.095));
                 }
               }
             }
