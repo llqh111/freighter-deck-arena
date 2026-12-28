@@ -14,3 +14,17 @@ video-ring-close.wav  be87269fb6c26da3ebb590477ced9ae6.mp4  14.645-14.810
 video-ring-turn.wav  be87269fb6c26da3ebb590477ced9ae6.mp4  22.035-22.342
 video-ring-out.wav  be87269fb6c26da3ebb590477ced9ae6.mp4  17.846-18.026
 video-ring-catch.wav  be87269fb6c26da3ebb590477ced9ae6.mp4  18.067-18.177
+
+Classic karambit, user recording 238c6830a2ebd23ddcb8f3a5ef9caf58.mp4 (seconds, mono, gain and edge fades)
+video-classic-pull.wav  11.390-11.780
+video-classic-catch.wav  11.820-12.030
+video-classic-lift.wav  5.690-5.864
+video-classic-grip.wav  5.864-6.040
+video-classic-flip.wav  6.120-6.390
+video-classic-reverse.wav  6.495-6.840
+video-classic-sweep.wav  6.847-7.090
+video-classic-roll.wav  7.100-7.760
+video-classic-lightair.wav  0.302-0.590
+video-classic-backcut.wav  0.780-1.070
+video-classic-heavyair.wav  3.598-3.910
+video-classic-return.wav  4.568-4.860

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createKarambitMotion, karambitContactTime} from '../karambit-motion.js';
+import {createKarambitMotion, karambitContactTime, KARAMBIT_INSPECT_CONFIG} from '../karambit-motion.js';
 
 for (const fps of [24,30,60,120,144]) {
   const events=[];
@@ -16,10 +16,77 @@ for (const fps of [24,30,60,120,144]) {
   motion.draw();
   step(1);
   assert.equal(state().style,'classic');
+  assert.deepEqual(events,['clawPull','clawCatch']);
+  const grip=motion.wristQuat.clone(),rest=motion.pose.slice(0,3);
+  events.length=0;
+  KARAMBIT_INSPECT_CONFIG.loopMode='loop';
   motion.inspect();step(4);
   assert.ok(state().cycles>0);
-  motion.inspect();step(.5);
+  assert.deepEqual(events,['clawLift','clawGrip',...Array(2).fill(
+    ['clawFlip','clawReverse','clawSweep','clawRoll']).flat()]);
+  KARAMBIT_INSPECT_CONFIG.loopMode='single';
+  step(2);
   assert.equal(state().state,'idle');
+  assert.equal(events.at(-1),'clawCatch');
+  assert.ok(grip.angleTo(motion.wristQuat)<1e-6);
+  assert.ok(rest.every((v,i)=>Math.abs(motion.pose[i]-v)<1e-7));
+
+  events.length=0;
+  motion.spin();step(.13);motion.spin();step(.25);motion.spin();
+  let angle=motion.pose[6];
+  for(let i=0;i<Math.floor(.32*fps);i++){
+    motion.update(1/fps);
+    assert.ok(motion.pose[6]>angle,'queued spin reversed');
+    angle=motion.pose[6];
+  }
+  step(.4);
+  assert.deepEqual(events,['clawFlip','clawFlip','clawFlip','clawCatch']);
+  assert.equal(state().state,'idle');
+  for(const [kind,cue] of [['light','clawLightAir'],['light','clawBackCut'],['heavy','clawHeavyAir']]){
+    motion.inspect();step(1.64);
+    const wrist=motion.wristQuat.clone();
+    events.length=0;
+    motion.attack(kind);
+    assert.ok(wrist.angleTo(motion.wristQuat)<1e-6);
+    step(karambitContactTime[kind]+.02);
+    assert.deepEqual(events,[cue]);
+    motion.contact('air');step(.85);
+    assert.deepEqual(events,kind==='heavy'?[cue,'clawReturn','clawCatch']:[cue]);
+    assert.equal(state().state,'idle');
+  }
+
+  // Classic F repeats the opening turn, including taps during the return arc.
+  for(const cadence of [.11,.19,.22,.26]) {
+    events.length=0;
+    motion.inspect();
+    for(let i=0;i<3*fps;i++){
+      if(i && i%Math.round(cadence*fps)===0)motion.inspect();
+      const before=motion.pose[6];
+      step(1/fps);
+      if(i>fps*.12)assert.ok(motion.pose[6]>before && (motion.pose[6]-before)*fps<55);
+    }
+    assert.deepEqual(events,Array(10).fill('clawLift'));
+    step(3.5);
+    assert.equal(events.filter(c=>c==='clawGrip').length,1);
+    assert.equal(events.filter(c=>c==='clawCatch').length,1);
+    assert.equal(state().state,'idle');
+  }
+  for(const at of [.32,.42,.81,1.21,1.33,1.87,2.37,2.58]){
+    motion.inspect();step(at);
+    const wrist=motion.wristQuat.clone(),blade=motion.spinQuat.clone();
+    events.length=0;
+    motion.inspect();
+    assert.ok(wrist.angleTo(motion.wristQuat)<1e-6 && blade.angleTo(motion.spinQuat)<1e-6);
+    for(let i=0;i<Math.ceil(fps*.3);i++){
+      const angle=motion.pose[6];
+      step(1/fps);
+      const speed=(motion.pose[6]-angle)*fps;
+      assert.ok(speed>=-1e-6 && speed<55,'F restart reversed or jumped');
+    }
+    assert.equal(events[0],'clawLift');
+    motion.attack('light');motion.contact('air');step(.6);
+    assert.equal(state().state,'idle');
+  }
 
   motion.setStyle('ring');
   events.length=0;

@@ -3,7 +3,7 @@ import {buildGlbGuns} from './gun-models.js?v=23';
 import {createGunMotion} from './gun-motion.js?v=6';
 import {AK_EXO_FINISH,AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js?v=3';
 import {isMelee} from './arsenal.js?v=39';
-import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG} from './karambit-motion.js?v=32';
+import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG} from './karambit-motion.js?v=34';
 import {createButterflyMotion} from './butterfly-motion.js?v=29';
 import {buildBayonet} from './bayonet-model.js?v=12';
 import {createBayonetMotion} from './bayonet-motion.js?v=17';
@@ -371,7 +371,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     butterflyMotion.reset();karambitMotion.reset();karambitFraming=0;
     if(current.isGlbGun){draw=0;glbGuns.readyFor?.([id]);gunMotion.equip(id);}
     else{gunMotion.stopInspect();}
-    if(isMelee(id)&&!current.motion?.videoStyle&&!(id==='karambit'&&karambitMotion.ringStyle))bladeCue(id,'bladeCloth',.56);
+    if(isMelee(id)&&!current.motion?.videoStyle&&id!=='karambit')bladeCue(id,'bladeCloth',.56);
     if(id==='karambit'){draw=0;karambitMotion.draw();}
     if(current.motion){draw=0;current.model.resetTrail();current.motion.equip();}
     if(id==='butterfly'){
@@ -391,7 +391,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     if(!motion?.fidget())return;
     if(!chained)interruptHandling();
     rolling=true;rollBuffer=0;
-    bladeCue(id,'bladeCloth',chained?.24:.39);
+    if(id!=='karambit'||motion.ringStyle)bladeCue(id,'bladeCloth',chained?.24:.39);
   }
   function flourish(){
     if(current.motion?.redraw){
@@ -807,7 +807,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         karambitFraming=ease(karambitFraming,Number(karambitTrail!==null),dt,18);
         const part=current.karambit;
         // Keep the off hand low and independent of the rotating wrist.
-        part.leftRig.visible=karambitMotion.ringStyle;
+        part.leftRig.visible=true;
         if(karambitMotion.ringStyle){
           const inset=Math.min(.205,Math.max(0,16/9-aspect)*.256);
           mx-=inset*T.MathUtils.clamp((mx+.018)/.145,0,1);
@@ -880,13 +880,11 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
         'YXZ'
       );
       rig.quaternion.copy(karambitBaseRigQ.setFromEuler(karambitRigEul)).multiply(karambitMotion.handQuat);
-      if(karambitMotion.ringStyle){
-        const left=current.karambit.leftRig;
-        left.quaternion.copy(rig.quaternion).invert();
-        left.position.set(-Math.min(.25,.139*aspect),-.21-karambitMotion.leftPose*.17+swayY,-.585)
-          .sub(rig.position).applyQuaternion(left.quaternion);
-        left.quaternion.multiply(karambitLeftQ);
-      }
+      const left=current.karambit.leftRig;
+      left.quaternion.copy(rig.quaternion).invert();
+      left.position.set(-Math.min(.25,.139*aspect),-.21-karambitMotion.leftPose*.17+swayY,-.585)
+        .sub(rig.position).applyQuaternion(left.quaternion);
+      left.quaternion.multiply(karambitLeftQ);
     }else{
       rig.rotation.set(
         .045*idle+springP+reloadPitch-gunSprint*.20-draw*(melee?.35:.52)+gPose.rx*gDrawScale+throwing*.85+swayY*1.4+landDip*1.1,
@@ -959,7 +957,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
       if(motion){
         if(motion.inspect()){
           interruptHandling();
-          if(!motion.videoStyle&&!motion.ringStyle)bladeCue(id,'bladeCloth',.42);
+          if(id!=='karambit'&&!motion.videoStyle&&!motion.ringStyle)bladeCue(id,'bladeCloth',.42);
         }
       }else if(current.isGlbGun&&loading<0&&gesture>=.98)gunMotion.inspect();
       else if(loading<0&&gesture>=.98)inspectT=0;
