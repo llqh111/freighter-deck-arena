@@ -1668,19 +1668,19 @@ export function createDeckAudio() {
     if (kind === 'shot') {
       if (weapon === 'awm') {
         const lpHz = awpLowpass(dist, behind);
-        if (awmFinish === 'imperium' && samples.imperium_shot) {
+        if (local && awmFinish === 'imperium' && samples.imperium_shot) {
         play(samples.imperium_shot, level * 1.05, spread, 0, .985 + Math.random() * .03, lpHz);
         return;
       }
-      if (awmFinish === 'ion' && samples.ion_awm_shot) {
+      if (local && awmFinish === 'ion' && samples.ion_awm_shot) {
           play(samples.ion_awm_shot, level * 1.05, spread, 0, .985 + Math.random() * .03, lpHz);
           return;
         }
-        if (awmFinish === 'reaver' && samples.reaver_shot) {
+        if (local && awmFinish === 'reaver' && samples.reaver_shot) {
           play(samples.reaver_shot, level * 1.05, spread, 0, .985 + Math.random() * .03, lpHz);
           return;
         }
-        if (awmFinish === 'forsaken' && samples.forsaken_shot) {
+        if (local && awmFinish === 'forsaken' && samples.forsaken_shot) {
           play(samples.forsaken_shot, level * 1.05, spread, 0, .985 + Math.random() * .03, lpHz);
           return;
         }
@@ -1691,29 +1691,29 @@ export function createDeckAudio() {
         }
         return;
       }
-      if ((mp5Finish === 'overdrive' || mp5Finish === 'bubblegum') && weapon === 'mp5' && samples[`${mp5Finish}_shot`]) {
+      if (local && (mp5Finish === 'overdrive' || mp5Finish === 'bubblegum') && weapon === 'mp5' && samples[`${mp5Finish}_shot`]) {
         play(samples[`${mp5Finish}_shot`], level * 1.04, spread, 0, .98 + Math.random() * .04);
         return;
       }
-      const isSingularityDeagle = deagleFinish === 'singularity' && weapon === 'deagle';
+      const isSingularityDeagle = local && deagleFinish === 'singularity' && weapon === 'deagle';
       if (isSingularityDeagle && samples.singularity_shot) {
         play(samples.singularity_shot, level * 1.06, spread, 0, .98 + Math.random() * .04);
         return;
       }
-      const isIonDeagle = deagleFinish === 'ion' && weapon === 'deagle';
+      const isIonDeagle = local && deagleFinish === 'ion' && weapon === 'deagle';
       if (isIonDeagle && samples.ion_shot) {
         play(samples.ion_shot, level * 1.06, spread, 0, .98 + Math.random() * .04);
         return;
       }
-      if (m4Finish === 'nocturnum' && weapon === 'm4a1' && samples.nocturnum_shot) {
+      if (local && m4Finish === 'nocturnum' && weapon === 'm4a1' && samples.nocturnum_shot) {
         play(samples.nocturnum_shot, level * 1.04, spread, 0, .985 + Math.random() * .03);
         return;
       }
-      if (akFinish === 'rgx' && weapon === 'ak47' && samples.rgx_shot) {
+      if (local && akFinish === 'rgx' && weapon === 'ak47' && samples.rgx_shot) {
         play(samples.rgx_shot, level * 1.05, spread, 0, .985 + Math.random() * .03);
         return;
       }
-      const isGaiaAk = akFinish === 'gaia' && weapon === 'ak47';
+      const isGaiaAk = local && akFinish === 'gaia' && weapon === 'ak47';
       if (isGaiaAk && samples.gaia_shot) {
         const rate = .985 + Math.random() * .03;
         play(samples.gaia_shot, level * 1.05, spread, 0, rate);
