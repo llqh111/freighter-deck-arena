@@ -1,17 +1,17 @@
-import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=68';
+import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=71';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=9';
 import {createMatch} from './match.js?v=88';
-import {createViewModel} from './viewmodel.js?v=117';
+import {createViewModel} from './viewmodel.js?v=120';
 import {isMelee,melees} from './arsenal.js?v=44';
-import {createDeckAudio} from './deck-audio.js?v=75';
+import {createDeckAudio} from './deck-audio.js?v=78';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';
 import {createDuelClient} from './duel-client.js?v=59';
 import {createDuelRoom,invited} from './duel-room.js?v=28';
 import {matchRules,matchDuration,isSoloMode,isRivalMode} from './match-rules.js?v=27';
 import {breachRules,sideName} from './breach-round.js';
 import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=3';
-import {AK_PRISM_FINISH,drawRifleBadge,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
+import {AK_EXO_FINISH,AK_PRISM_FINISH,drawRifleBadge,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH,M4_RECON_FINISH} from './rifle-finishes.js?v=3';
 import {createCareerStore,formatRatio,localDateKey} from './career.js';
 import {createBootController,createFpsAdvisor,createFrameSampler,getFrustrationOffer,selectGoalLine,selectSecondaryAction} from './v12-flow.js?v=3';
 
@@ -972,8 +972,8 @@ function announceHit(data){
   }
   if(data.revenge)tags.push('复仇成功');
   if(data.victim)tags.push(data.victim);
-  const finish=data.weapon==='m4a1'&&(prefs.m4Finish===M4_GHOST_FINISH||prefs.m4Finish===M4_CHAMPIONS_FINISH)?prefs.m4Finish:
-    data.weapon==='ak47'&&prefs.akFinish===AK_PRISM_FINISH?AK_PRISM_FINISH:'';
+  const finish=data.weapon==='m4a1'&&(prefs.m4Finish===M4_GHOST_FINISH||prefs.m4Finish===M4_CHAMPIONS_FINISH||prefs.m4Finish===M4_RECON_FINISH)?prefs.m4Finish:
+    data.weapon==='ak47'&&(prefs.akFinish===AK_PRISM_FINISH||prefs.akFinish===AK_EXO_FINISH)?prefs.akFinish:'';
   if(finish){
     const crest=document.createElement('canvas');
     crest.width=192;crest.height=132;

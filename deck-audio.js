@@ -2,7 +2,7 @@ import {isMelee} from './arsenal.js?v=39';
 import {bayonetSounds,bayonetLayers,bayonetSample} from './bayonet-audio.js?v=4';
 import {kunaiSounds,kunaiLayers,kunaiSample} from './kunai-audio.js?v=1';
 import {classicCueNames,classicLayers,classicSound} from './classic-blade-audio.js?v=2';
-import {AK_PRISM_FINISH, M4_CHAMPIONS_FINISH, M4_GHOST_FINISH} from './rifle-finishes.js';
+import {AK_EXO_FINISH, AK_PRISM_FINISH, M4_CHAMPIONS_FINISH, M4_GHOST_FINISH, M4_RECON_FINISH} from './rifle-finishes.js?v=3';
 import {makeRifleFinishCue, rifleFinishFoley} from './rifle-finish-audio.js';
 
 // Short, separately interruptible cues cut from the supplied gameplay capture.
@@ -226,6 +226,39 @@ const rgxAudioAssets = {
   rgx_kill_3: new URL('./assets/guns/sfx/rgx/rgx_kill_3.mp3', import.meta.url).href,
   rgx_kill_4: new URL('./assets/guns/sfx/rgx/rgx_kill_4.mp3', import.meta.url).href,
   rgx_kill_5: new URL('./assets/guns/sfx/rgx/rgx_kill_5.mp3', import.meta.url).href
+};
+const imperiumAudioAssets = {
+  imperium_shot: new URL('./assets/guns/sfx/imperium/imperium_shot.wav', import.meta.url).href,
+  imperium_equip: new URL('./assets/guns/sfx/imperium/imperium_equip.wav', import.meta.url).href,
+  imperium_mag_out: new URL('./assets/guns/sfx/imperium/imperium_mag_out.wav', import.meta.url).href,
+  imperium_mag_in: new URL('./assets/guns/sfx/imperium/imperium_mag_in.wav', import.meta.url).href,
+  imperium_rack_pull: new URL('./assets/guns/sfx/imperium/imperium_rack_pull.wav', import.meta.url).href,
+  imperium_rack_rel: new URL('./assets/guns/sfx/imperium/imperium_rack_rel.wav', import.meta.url).href,
+  imperium_kill_1: new URL('./assets/guns/sfx/imperium/imperium_kill_1.mp3', import.meta.url).href,
+  imperium_kill_2: new URL('./assets/guns/sfx/imperium/imperium_kill_2.mp3', import.meta.url).href,
+  imperium_kill_3: new URL('./assets/guns/sfx/imperium/imperium_kill_3.mp3', import.meta.url).href,
+  imperium_kill_4: new URL('./assets/guns/sfx/imperium/imperium_kill_4.mp3', import.meta.url).href,
+  imperium_kill_5: new URL('./assets/guns/sfx/imperium/imperium_kill_5.mp3', import.meta.url).href
+};
+const exoAudioAssets = {
+  exo_shot: new URL('./assets/guns/sfx/exo/exo_shot.wav', import.meta.url).href,
+  exo_equip: new URL('./assets/guns/sfx/exo/exo_equip.wav', import.meta.url).href,
+  exo_mag_out: new URL('./assets/guns/sfx/exo/exo_mag_out.wav', import.meta.url).href,
+  exo_mag_in: new URL('./assets/guns/sfx/exo/exo_mag_in.wav', import.meta.url).href,
+  exo_rack_pull: new URL('./assets/guns/sfx/exo/exo_rack_pull.wav', import.meta.url).href,
+  exo_rack_rel: new URL('./assets/guns/sfx/exo/exo_rack_rel.wav', import.meta.url).href,
+  exo_kill_1: new URL('./assets/guns/sfx/exo/exo_kill_1.mp3', import.meta.url).href,
+  exo_kill_2: new URL('./assets/guns/sfx/exo/exo_kill_2.mp3', import.meta.url).href,
+  exo_kill_3: new URL('./assets/guns/sfx/exo/exo_kill_3.mp3', import.meta.url).href,
+  exo_kill_4: new URL('./assets/guns/sfx/exo/exo_kill_4.mp3', import.meta.url).href,
+  exo_kill_5: new URL('./assets/guns/sfx/exo/exo_kill_5.mp3', import.meta.url).href
+};
+const reconAudioAssets = {
+  recon_kill_1: new URL('./assets/guns/sfx/recon/recon_kill_1.mp3', import.meta.url).href,
+  recon_kill_2: new URL('./assets/guns/sfx/recon/recon_kill_2.mp3', import.meta.url).href,
+  recon_kill_3: new URL('./assets/guns/sfx/recon/recon_kill_3.mp3', import.meta.url).href,
+  recon_kill_4: new URL('./assets/guns/sfx/recon/recon_kill_4.mp3', import.meta.url).href,
+  recon_kill_5: new URL('./assets/guns/sfx/recon/recon_kill_5.mp3', import.meta.url).href
 };
 const nocturnumAudioAssets = {
   nocturnum_shot: new URL('./assets/guns/sfx/nocturnum/nocturnum_shot.wav', import.meta.url).href,
@@ -609,8 +642,8 @@ export function createDeckAudio() {
   }
 
   function activeRifleFinish(weapon) {
-    if (weapon === 'm4a1' && (m4Finish === M4_GHOST_FINISH || m4Finish === M4_CHAMPIONS_FINISH)) return m4Finish;
-    if (weapon === 'ak47' && akFinish === AK_PRISM_FINISH) return akFinish;
+    if (weapon === 'm4a1' && (m4Finish === M4_GHOST_FINISH || m4Finish === M4_CHAMPIONS_FINISH || m4Finish === M4_RECON_FINISH)) return m4Finish;
+    if (weapon === 'ak47' && (akFinish === AK_PRISM_FINISH || akFinish === AK_EXO_FINISH)) return akFinish;
     return '';
   }
 
@@ -1306,7 +1339,7 @@ export function createDeckAudio() {
         master.connect(context.destination);
       }
       samples = {};
-      for (const [asset, url] of Object.entries({...recordedMeleeAssets, ...butterflyAssets, ...bayonetAssets, ...kunaiAssets, ...waveAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...nocturnumAudioAssets, ...ionAwmAudioAssets, ...footstepAssets})) {
+      for (const [asset, url] of Object.entries({...recordedMeleeAssets, ...butterflyAssets, ...bayonetAssets, ...kunaiAssets, ...waveAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...nocturnumAudioAssets, ...reconAudioAssets, ...exoAudioAssets, ...imperiumAudioAssets, ...ionAwmAudioAssets, ...footstepAssets})) {
         fetch(url)
           .then(response => response.ok ? response.arrayBuffer() : null)
           .then(data => data && context.decodeAudioData(data))
@@ -1473,7 +1506,11 @@ export function createDeckAudio() {
       const finish = activeRifleFinish(opts.weapon);
       if (finish) {
         const idx = Math.min(5, Math.max(1, Math.trunc(multi)));
-        const prefix = finish === AK_PRISM_FINISH ? 'prime_' : finish === M4_GHOST_FINISH ? 'oni_' : finish === M4_CHAMPIONS_FINISH ? 'champions2024_' : '';
+        const prefix = finish === AK_PRISM_FINISH ? 'prime_'
+          : finish === AK_EXO_FINISH ? 'exo_'
+          : finish === M4_GHOST_FINISH ? 'oni_'
+          : finish === M4_CHAMPIONS_FINISH ? 'champions2024_'
+          : finish === M4_RECON_FINISH ? 'recon_' : '';
         const customKill = prefix && samples[prefix + 'kill_' + idx];
         if (customKill) {
           play(customKill, .98, 0);
@@ -1485,6 +1522,14 @@ export function createDeckAudio() {
       if (m4Finish === 'nocturnum' && opts.weapon === 'm4a1') {
         const idx = Math.min(5, Math.max(1, multi));
         const customKill = samples['nocturnum_kill_' + idx];
+        if (customKill) {
+          play(customKill, .98, 0);
+          return;
+        }
+      }
+      if (awmFinish === 'imperium' && opts.weapon === 'awm') {
+        const idx = Math.min(5, Math.max(1, multi));
+        const customKill = samples['imperium_kill_' + idx];
         if (customKill) {
           play(customKill, .98, 0);
           return;
@@ -1578,7 +1623,10 @@ export function createDeckAudio() {
     const finish = activeRifleFinish(weapon);
     if (finish && ((kind === 'shot' && local) || rifleFinishFoley.includes(kind))) {
       const rate = .98 + Math.random() * .04;
-      const prefix = finish === AK_PRISM_FINISH ? 'prime_' : finish === M4_GHOST_FINISH ? 'oni_' : finish === M4_CHAMPIONS_FINISH ? 'champions2024_' : '';
+      const prefix = finish === AK_PRISM_FINISH ? 'prime_'
+        : finish === AK_EXO_FINISH ? 'exo_'
+        : (finish === M4_GHOST_FINISH || finish === M4_RECON_FINISH) ? 'oni_'
+        : finish === M4_CHAMPIONS_FINISH ? 'champions2024_' : '';
       const mapped = {
         shot: 'shot',
         gunCloth: 'equip',
@@ -1589,7 +1637,7 @@ export function createDeckAudio() {
       }[kind];
       if (prefix && mapped && samples[prefix + mapped]) {
         const gain = kind === 'shot'
-          ? (prefix === 'prime_' ? 1.06 : .94)
+          ? (prefix === 'prime_' || prefix === 'exo_' ? 1.06 : .94)
           : (kind === 'gunCloth' ? (prefix === 'oni_' ? .58 : .72) : .90);
         play(samples[prefix + mapped], level * gain, spread, 0, rate);
         return;
@@ -1620,7 +1668,11 @@ export function createDeckAudio() {
     if (kind === 'shot') {
       if (weapon === 'awm') {
         const lpHz = awpLowpass(dist, behind);
-        if (awmFinish === 'ion' && samples.ion_awm_shot) {
+        if (awmFinish === 'imperium' && samples.imperium_shot) {
+        play(samples.imperium_shot, level * 1.05, spread, 0, .985 + Math.random() * .03, lpHz);
+        return;
+      }
+      if (awmFinish === 'ion' && samples.ion_awm_shot) {
           play(samples.ion_awm_shot, level * 1.05, spread, 0, .985 + Math.random() * .03, lpHz);
           return;
         }
@@ -1684,6 +1736,10 @@ export function createDeckAudio() {
         }
         return;
       }
+    }
+    if (kind === 'gunCloth' && awmFinish === 'imperium' && weapon === 'awm' && samples.imperium_equip) {
+      play(samples.imperium_equip, level * .82, spread, 0, .98 + Math.random() * .04);
+      return;
     }
     if (kind === 'gunCloth' && awmFinish === 'reaver' && weapon === 'awm' && samples.reaver_equip) {
       play(samples.reaver_equip, level * .82, spread, 0, .98 + Math.random() * .04);
@@ -1758,6 +1814,19 @@ export function createDeckAudio() {
         const iKey = ionFoleyMap[kind];
         if (iKey && samples[iKey]) {
           play(samples[iKey], level * .92, spread, 0, .98 + Math.random() * .04);
+          return;
+        }
+      }
+      if (awmFinish === 'imperium' && weapon === 'awm') {
+        const impFoleyMap = {
+          gunMagOut: 'imperium_mag_out',
+          gunMagIn: 'imperium_mag_in',
+          gunRackPull: 'imperium_rack_pull',
+          gunRackRelease: 'imperium_rack_rel'
+        };
+        const impKey = impFoleyMap[kind];
+        if (impKey && samples[impKey]) {
+          play(samples[impKey], level * .92, spread, 0, .98 + Math.random() * .04);
           return;
         }
       }

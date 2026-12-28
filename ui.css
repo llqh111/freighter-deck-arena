@@ -125,6 +125,8 @@ button[data-pref=kunaiFinish][data-value=crimson]::before{background:linear-grad
 #killBadge canvas{width:96px;height:66px}
 #callout[data-finish="night-warden"]{--finish-light:#ffc184;--finish-panel:#24233c}
 #callout[data-finish="daybreak-prism"]{--finish-light:#86f5dd;--finish-panel:#12323a}
+#callout[data-finish="exo"]{--finish-light:#ff66e6;--finish-panel:#21142c}
+#callout[data-finish="recon"]{--finish-light:#d5c486;--finish-panel:#232820}
 #callout[data-finish]{border-top-color:var(--finish-light);background:linear-gradient(180deg,var(--finish-panel),#101820ec);box-shadow:0 8px 26px #0009}
 #callout[data-finish] #killTitle{color:var(--finish-light);text-shadow:0 0 12px var(--finish-panel)}
 #callout[data-finish] #killBadge{filter:drop-shadow(0 3px 8px var(--finish-light)) drop-shadow(0 4px 10px #000a)}

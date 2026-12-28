@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {AK_PRISM_FINISH, createRifleFinish, M4_CHAMPIONS_FINISH, M4_GHOST_FINISH} from './rifle-finishes.js';
+import {AK_EXO_FINISH, AK_PRISM_FINISH, createRifleFinish, M4_CHAMPIONS_FINISH, M4_GHOST_FINISH, M4_RECON_FINISH} from './rifle-finishes.js?v=3';
 
 const GUN_URLS = {
   ak47: new URL('./assets/guns/ak47.glb', import.meta.url).href,
@@ -384,6 +384,160 @@ function makeNocturnumM4Texture() {
   return tex;
 }
 
+// Glowing neon magenta-pink plasma bar & translucent holographic fins for EX.O Vandal (AK-47)
+function buildExoAkCore(bodyGroup, magGroup) {
+  const violetShellMat = new T.MeshStandardMaterial({
+    color: 0xb93df5,
+    emissive: 0x7b2cbf,
+    emissiveIntensity: 0.95,
+    roughness: 0.14,
+    metalness: 0.22
+  });
+  const holoFinMat = new T.MeshBasicMaterial({
+    color: 0xf25ce8,
+    transparent: true,
+    opacity: 0.56,
+    side: T.DoubleSide,
+    depthWrite: false,
+    toneMapped: false
+  });
+  const coreMat = new T.MeshBasicMaterial({color: 0xffd6fa, toneMapped: false});
+
+  const bodyCore = new T.Group();
+  const magCore = new T.Group();
+  const boxGeo = new T.BoxGeometry(1, 1, 1);
+
+  for (const side of [-1, 1]) {
+    // Elongated horizontal neon magenta-pink plasma chamber bar along upper-mid receiver
+    const housing = new T.Mesh(boxGeo, violetShellMat);
+    housing.position.set(side * 0.0222, 0.048, -0.105);
+    housing.scale.set(0.0032, 0.0072, 0.22);
+    bodyCore.add(housing);
+
+    const plasma = new T.Mesh(boxGeo, coreMat);
+    plasma.position.set(side * 0.0235, 0.048, -0.105);
+    plasma.scale.set(0.0014, 0.0034, 0.195);
+    bodyCore.add(plasma);
+
+    // Secondary glowing accent slit behind main chamber
+    const rearSlit = new T.Mesh(boxGeo, coreMat);
+    rearSlit.position.set(side * 0.0228, 0.048, 0.045);
+    rearSlit.scale.set(0.0014, 0.0028, 0.046);
+    bodyCore.add(rearSlit);
+
+    // Translucent holographic magenta blade fin along front barrel/handguard lower edge
+    const barrelFin = new T.Mesh(boxGeo, holoFinMat);
+    barrelFin.position.set(side * 0.0185, 0.020, -0.355);
+    barrelFin.scale.set(0.0016, 0.0095, 0.18);
+    bodyCore.add(barrelFin);
+
+    const barrelEdge = new T.Mesh(boxGeo, coreMat);
+    barrelEdge.position.set(side * 0.0192, 0.016, -0.355);
+    barrelEdge.scale.set(0.0010, 0.0018, 0.165);
+    bodyCore.add(barrelEdge);
+
+    // Stepped holographic neon fins wrapping curved banana magazine front & toe
+    for (let i = 0; i < 3; i++) {
+      const fin = new T.Mesh(boxGeo, holoFinMat);
+      fin.position.set(side * 0.0145, -0.056 - i * 0.036, -0.095 - i * 0.016);
+      fin.scale.set(0.0018, 0.018, 0.042);
+      fin.rotation.x = 0.24;
+      magCore.add(fin);
+    }
+
+    const toeGlow = new T.Mesh(boxGeo, coreMat);
+    toeGlow.position.set(side * 0.0148, -0.148, -0.144);
+    toeGlow.scale.set(0.0016, 0.0038, 0.046);
+    toeGlow.rotation.x = 0.26;
+    magCore.add(toeGlow);
+  }
+
+  bodyGroup.add(bodyCore);
+  magGroup.add(magCore);
+  return {bodyCore, magCore};
+}
+
+// Compact tactical side-rail laser sight module & handguard panel for Recon Phantom
+function buildReconM4Core(bodyGroup) {
+  const oliveMat = new T.MeshStandardMaterial({
+    color: 0x867e56,
+    roughness: 0.48,
+    metalness: 0.24
+  });
+  const matteDarkMat = new T.MeshStandardMaterial({
+    color: 0x1e2123,
+    roughness: 0.56,
+    metalness: 0.30
+  });
+  const lensMat = new T.MeshBasicMaterial({color: 0x5cff8a, toneMapped: false});
+  const lensHaloMat = new T.MeshStandardMaterial({
+    color: 0x2ad95e,
+    emissive: 0x1ca845,
+    emissiveIntensity: 0.85,
+    roughness: 0.16,
+    metalness: 0.18
+  });
+
+  const bodyCore = new T.Group();
+  const boxGeo = new T.BoxGeometry(1, 1, 1);
+  const cylGeo = new T.CylinderGeometry(1, 1, 1, 12);
+
+  // Side-mounted Level 2 green laser sight module on the camera-facing left rail
+  const mount = new T.Mesh(boxGeo, matteDarkMat);
+  mount.position.set(-0.0225, 0.036, -0.255);
+  mount.scale.set(0.009, 0.014, 0.064);
+  bodyCore.add(mount);
+
+  const housing = new T.Mesh(cylGeo, oliveMat);
+  housing.rotation.x = Math.PI / 2;
+  housing.position.set(-0.0275, 0.038, -0.262);
+  housing.scale.set(0.0072, 0.056, 0.0072);
+  bodyCore.add(housing);
+
+  const frontRing = new T.Mesh(cylGeo, matteDarkMat);
+  frontRing.rotation.x = Math.PI / 2;
+  frontRing.position.set(-0.0275, 0.038, -0.290);
+  frontRing.scale.set(0.0080, 0.009, 0.0080);
+  bodyCore.add(frontRing);
+
+  const halo = new T.Mesh(cylGeo, lensHaloMat);
+  halo.rotation.x = Math.PI / 2;
+  halo.position.set(-0.0275, 0.038, -0.295);
+  halo.scale.set(0.0046, 0.002, 0.0046);
+  bodyCore.add(halo);
+
+  const emitter = new T.Mesh(cylGeo, lensMat);
+  emitter.rotation.x = Math.PI / 2;
+  emitter.position.set(-0.0275, 0.038, -0.296);
+  emitter.scale.set(0.0026, 0.0016, 0.0026);
+  bodyCore.add(emitter);
+
+  // Opposite-side low-profile olive-trimmed rail cover for balanced silhouette
+  const railCover = new T.Mesh(boxGeo, matteDarkMat);
+  railCover.position.set(0.0215, 0.036, -0.245);
+  railCover.scale.set(0.0048, 0.013, 0.115);
+  bodyCore.add(railCover);
+
+  const railTab = new T.Mesh(boxGeo, oliveMat);
+  railTab.position.set(0.0226, 0.036, -0.245);
+  railTab.scale.set(0.0032, 0.0052, 0.088);
+  bodyCore.add(railTab);
+
+  // Compact top-front laser switch / pressure pad indicator dot
+  const switchPad = new T.Mesh(boxGeo, matteDarkMat);
+  switchPad.position.set(-0.006, 0.064, -0.215);
+  switchPad.scale.set(0.016, 0.0055, 0.032);
+  bodyCore.add(switchPad);
+
+  const statusLed = new T.Mesh(boxGeo, lensMat);
+  statusLed.position.set(-0.0145, 0.0445, -0.252);
+  statusLed.scale.set(0.0018, 0.0022, 0.0045);
+  bodyCore.add(statusLed);
+
+  bodyGroup.add(bodyCore);
+  return {bodyCore};
+}
+
 // Bioluminescent teal-cyan & pale-amethyst ritual crystal accents for Nocturnum M4A1
 function buildNocturnumM4Core(bodyGroup, magGroup) {
   const tealMat = new T.MeshStandardMaterial({
@@ -601,6 +755,171 @@ function makeReaverAwmTexture() {
   tex.flipY = false;
   tex.anisotropy = 4;
   return tex;
+}
+
+// Imperium (帝国) carved emerald-jade stone, sinuous antique gold dragon trim & crimson cord texture
+function makeImperiumAwmTexture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+
+  // Rich carved emerald-jade gradient base
+  const bg = ctx.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, '#10543f');
+  bg.addColorStop(0.32, '#1f8f6b');
+  bg.addColorStop(0.56, '#28b885');
+  bg.addColorStop(0.82, '#14664c');
+  bg.addColorStop(1, '#0b3a2c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Translucent marbled jade cloud veining
+  ctx.strokeStyle = 'rgba(110, 231, 183, 0.34)';
+  ctx.lineWidth = 4.5;
+  for (let i = 0; i < 6; i++) {
+    const y0 = 18 + i * 42;
+    ctx.beginPath();
+    ctx.moveTo(0, y0);
+    ctx.bezierCurveTo(64, y0 - 18, 152, y0 + 20, size, y0 - 6);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(167, 243, 208, 0.24)';
+  ctx.lineWidth = 2.0;
+  for (let i = 0; i < 5; i++) {
+    const y0 = 32 + i * 46;
+    ctx.beginPath();
+    ctx.moveTo(0, y0);
+    ctx.bezierCurveTo(88, y0 + 16, 176, y0 - 16, size, y0 + 8);
+    ctx.stroke();
+  }
+
+  // Deep vermilion-crimson braided cord bands
+  ctx.fillStyle = 'rgba(185, 28, 28, 0.88)';
+  ctx.fillRect(0, 96, size, 12);
+  ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
+  ctx.lineWidth = 1.4;
+  for (let x = -8; x < size + 8; x += 12) {
+    ctx.beginPath();
+    ctx.moveTo(x, 96);
+    ctx.lineTo(x + 8, 108);
+    ctx.stroke();
+  }
+
+  // Sinuous antique burnished gold dragon-ribbon borders & cloud scrolls
+  ctx.strokeStyle = 'rgba(226, 184, 87, 0.92)';
+  ctx.lineWidth = 3.6;
+  for (const y of [34, 94, 110, 178, 224]) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(size * 0.28, y - 6, size * 0.62, y + 8, size, y - 2);
+    ctx.stroke();
+  }
+  // Subtle bronze-gold shadow bevel under main ribbons
+  ctx.strokeStyle = 'rgba(122, 86, 24, 0.72)';
+  ctx.lineWidth = 1.8;
+  for (const y of [38, 182, 228]) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(size * 0.28, y - 6, size * 0.62, y + 8, size, y - 2);
+    ctx.stroke();
+  }
+
+  // Stylized dragon-scale diamond lattice accent strip
+  ctx.strokeStyle = 'rgba(218, 174, 72, 0.45)';
+  ctx.lineWidth = 1.3;
+  for (let x = 0; x < size; x += 24) {
+    ctx.beginPath();
+    ctx.moveTo(x, 146);
+    ctx.lineTo(x + 12, 134);
+    ctx.lineTo(x + 24, 146);
+    ctx.lineTo(x + 12, 158);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Sculpted antique gold dragon rails, vermilion cord rings & luminous emerald-jade crystals for Imperium AWM
+function buildImperiumAwmCrystals(bodyGroup, magGroup) {
+  const goldMat = new T.MeshStandardMaterial({
+    color: 0xdcb24d,
+    emissive: 0x5c3f0c,
+    emissiveIntensity: 0.22,
+    roughness: 0.24,
+    metalness: 0.82
+  });
+  goldMat.envMapIntensity = 1.45;
+  const jadeMat = new T.MeshStandardMaterial({
+    color: 0x26ba86,
+    emissive: 0x0f7554,
+    emissiveIntensity: 0.78,
+    roughness: 0.14,
+    metalness: 0.24
+  });
+  jadeMat.envMapIntensity = 1.35;
+  const jadeCoreMat = new T.MeshBasicMaterial({color: 0x7ef7d4, toneMapped: false});
+  const cordMat = new T.MeshStandardMaterial({
+    color: 0xb91c1c,
+    roughness: 0.62,
+    metalness: 0.08
+  });
+
+  const bodyCrystals = new T.Group();
+  const magCrystals = new T.Group();
+  const shardGeo = new T.OctahedronGeometry(1, 0);
+  const boxGeo = new T.BoxGeometry(1, 1, 1);
+  const cylGeo = new T.CylinderGeometry(1, 1, 1, 12);
+
+  function addShard(parent, x, y, z, sx, sy, sz, rx, ry, rz, mat) {
+    const m = new T.Mesh(shardGeo, mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.set(rx, ry, rz);
+    parent.add(m);
+  }
+
+  for (const side of [-1, 1]) {
+    // Sweeping burnished gold dragon-spine rails hugging receiver & forend
+    const rail = new T.Mesh(boxGeo, goldMat);
+    rail.position.set(side * 0.0235, 0.015, -0.17);
+    rail.scale.set(0.0032, 0.0056, 0.36);
+    bodyCrystals.add(rail);
+
+    const railGlow = new T.Mesh(boxGeo, jadeCoreMat);
+    railGlow.position.set(side * 0.0246, 0.015, -0.17);
+    railGlow.scale.set(0.0012, 0.0020, 0.31);
+    bodyCrystals.add(railGlow);
+
+    // Carved emerald-jade & glowing dragon spirit crystal crests
+    addShard(bodyCrystals, side * 0.025, 0.014, -0.02, 0.007, 0.014, 0.050, 0.12, 0, side * 0.20, goldMat);
+    addShard(bodyCrystals, side * 0.0265, 0.016, -0.10, 0.0055, 0.011, 0.036, -0.12, 0, side * 0.16, jadeCoreMat);
+    addShard(bodyCrystals, side * 0.022, 0.018, -0.26, 0.006, 0.011, 0.044, 0.12, 0, side * 0.22, jadeMat);
+    addShard(bodyCrystals, side * 0.018, 0.020, -0.43, 0.005, 0.009, 0.036, -0.08, 0, side * 0.15, goldMat);
+
+    // Emerald-jade & gold trimmed sniper magazine inlay
+    addShard(magCrystals, side * 0.014, -0.068, -0.055, 0.005, 0.028, 0.016, 0.18, 0, side * 0.12, jadeMat);
+    addShard(magCrystals, side * 0.015, -0.098, -0.060, 0.004, 0.018, 0.012, 0.24, 0, side * 0.10, jadeCoreMat);
+  }
+
+  // Vermilion crimson braided cord collar rings at barrel/forend & mid-receiver
+  for (const [z, radius] of [[-0.085, 0.024], [-0.46, 0.015]]) {
+    const ring = new T.Mesh(cylGeo, cordMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(0, 0.017, z);
+    ring.scale.set(radius, 0.012, radius);
+    bodyCrystals.add(ring);
+  }
+
+  bodyGroup.add(bodyCrystals);
+  magGroup.add(magCrystals);
+  return {bodyCrystals, magCrystals};
 }
 
 // Sculpted glowing soul-violet crystal shards for Reaver AWM
@@ -1252,21 +1571,29 @@ export function buildGlbGuns(parts, priority = []) {
   let awmFinish = 'reaver';
   let mp5Finish = 'overdrive';
   let deagleFinish = 'singularity';
-  let akDefaultMat = null, akGaiaMat = null, akRgxMat = null, akMeshes = [], akCrystals = null, akRgxCore = null;
-  let m4NocturnumMat = null, m4Meshes = [], m4NocturnumCore = null;
-  let awmDefaultMat = null, awmForsakenMat = null, awmReaverMat = null, awmIonMat = null, awmMeshes = [], awmCrystals = null, awmReaverCrystals = null, awmIonCore = null;
+  let akDefaultMat = null, akGaiaMat = null, akRgxMat = null, akMeshes = [], akCrystals = null, akRgxCore = null, akExoCore = null;
+  let m4NocturnumMat = null, m4Meshes = [], m4NocturnumCore = null, m4ReconCore = null;
+  let awmDefaultMat = null, awmForsakenMat = null, awmReaverMat = null, awmIonMat = null, awmImperiumMat = null, awmMeshes = [], awmCrystals = null, awmReaverCrystals = null, awmIonCore = null, awmImperiumCrystals = null;
   let mp5DefaultMat = null, mp5OverdriveMat = null, mp5BubblegumMat = null, mp5Meshes = [], mp5OverdriveCore = null, mp5BubblegumCore = null;
   let deagleDefaultMat = null, deagleIonMat = null, deagleSingularityMat = null, deagleMeshes = [], deagleCore = null, deagleSingularityCore = null;
-  let applyPrism, applyGhost, applyChampions;
+  let applyPrism, applyExo, applyGhost, applyChampions, applyRecon;
 
   function applyM4Finish() {
     const isNocturnum = m4Finish === 'nocturnum';
+    const isRecon = m4Finish === M4_RECON_FINISH;
     if (m4NocturnumCore) {
       m4NocturnumCore.bodyCore.visible = isNocturnum;
       m4NocturnumCore.magCore.visible = isNocturnum;
     }
+    if (m4ReconCore) {
+      m4ReconCore.bodyCore.visible = isRecon;
+    }
     if (isNocturnum && m4NocturnumMat) {
       for (const m of m4Meshes) m.material = m4NocturnumMat;
+      return;
+    }
+    if (isRecon) {
+      applyRecon?.(m4Finish);
       return;
     }
     if (m4Finish === M4_CHAMPIONS_FINISH) {
@@ -1279,6 +1606,7 @@ export function buildGlbGuns(parts, priority = []) {
   function applyAkFinish() {
     const isGaia = akFinish === 'gaia';
     const isRgx = akFinish === 'rgx';
+    const isExo = akFinish === AK_EXO_FINISH;
     if (akCrystals) {
       akCrystals.bodyCrystals.visible = isGaia;
       akCrystals.magCrystals.visible = isGaia;
@@ -1287,8 +1615,16 @@ export function buildGlbGuns(parts, priority = []) {
       akRgxCore.bodyCore.visible = isRgx;
       akRgxCore.magCore.visible = isRgx;
     }
+    if (akExoCore) {
+      akExoCore.bodyCore.visible = isExo;
+      akExoCore.magCore.visible = isExo;
+    }
     if (akFinish === AK_PRISM_FINISH) {
       applyPrism?.(akFinish);
+      return;
+    }
+    if (isExo) {
+      applyExo?.(akFinish);
       return;
     }
     const mat = isRgx ? akRgxMat : isGaia ? akGaiaMat : akDefaultMat;
@@ -1301,6 +1637,7 @@ export function buildGlbGuns(parts, priority = []) {
     const isForsaken = awmFinish === 'forsaken';
     const isReaver = awmFinish === 'reaver';
     const isIon = awmFinish === 'ion';
+    const isImperium = awmFinish === 'imperium';
     if (awmCrystals) {
       awmCrystals.bodyCrystals.visible = isForsaken;
       awmCrystals.magCrystals.visible = isForsaken;
@@ -1313,7 +1650,11 @@ export function buildGlbGuns(parts, priority = []) {
       awmIonCore.bodyCore.visible = isIon;
       awmIonCore.magCore.visible = isIon;
     }
-    const mat = isIon ? awmIonMat : isReaver ? awmReaverMat : isForsaken ? awmForsakenMat : awmDefaultMat;
+    if (awmImperiumCrystals) {
+      awmImperiumCrystals.bodyCrystals.visible = isImperium;
+      awmImperiumCrystals.magCrystals.visible = isImperium;
+    }
+    const mat = isImperium ? awmImperiumMat : isIon ? awmIonMat : isReaver ? awmReaverMat : isForsaken ? awmForsakenMat : awmDefaultMat;
     if (mat) {
       for (const m of awmMeshes) m.material = mat;
     }
@@ -1397,14 +1738,17 @@ export function buildGlbGuns(parts, priority = []) {
     if (id === 'ak47') {
       akCrystals = buildGaiaAkCrystals(body, mag);
       akRgxCore = buildRgxAkCore(body, mag);
+      akExoCore = buildExoAkCore(body, mag);
     }
     if (id === 'm4a1') {
       m4NocturnumCore = buildNocturnumM4Core(body, mag);
+      m4ReconCore = buildReconM4Core(body);
     }
     if (id === 'awm') {
       awmCrystals = buildForsakenAwmCrystals(body, mag);
       awmReaverCrystals = buildReaverAwmCrystals(body, mag);
       awmIonCore = buildIonAwmCore(body, mag);
+      awmImperiumCrystals = buildImperiumAwmCrystals(body, mag);
     }
     if (id === 'deagle') {
       deagleCore = buildIonDeagleCore(body, action);
@@ -1470,6 +1814,7 @@ export function buildGlbGuns(parts, priority = []) {
           });
           akRgxMat.envMapIntensity = 1.20;
           applyPrism = createRifleFinish(buckets, AK_PRISM_FINISH);
+          applyExo = createRifleFinish(buckets, AK_EXO_FINISH);
           applyAkFinish();
         }
         if (id === 'm4a1') {
@@ -1483,6 +1828,7 @@ export function buildGlbGuns(parts, priority = []) {
           m4NocturnumMat.envMapIntensity = 1.18;
           applyGhost = createRifleFinish(buckets, M4_GHOST_FINISH);
           applyChampions = createRifleFinish(buckets, M4_CHAMPIONS_FINISH);
+          applyRecon = createRifleFinish(buckets, M4_RECON_FINISH);
           applyM4Finish();
         }
         if (id === 'awm') {
@@ -1509,6 +1855,13 @@ export function buildGlbGuns(parts, priority = []) {
             side: T.FrontSide
           });
           awmIonMat.envMapIntensity = 1.25;
+          awmImperiumMat = new T.MeshStandardMaterial({
+            map: makeImperiumAwmTexture(),
+            roughness: 0.26,
+            metalness: 0.46,
+            side: T.FrontSide
+          });
+          awmImperiumMat.envMapIntensity = 1.32;
           applyAwmFinish();
         }
         if (id === 'deagle') {

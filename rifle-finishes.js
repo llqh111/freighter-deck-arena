@@ -2,7 +2,9 @@ import * as T from './three.module.js';
 
 export const M4_GHOST_FINISH = 'night-warden';
 export const M4_CHAMPIONS_FINISH = 'champions-2024';
+export const M4_RECON_FINISH = 'recon';
 export const AK_PRISM_FINISH = 'daybreak-prism';
+export const AK_EXO_FINISH = 'exo';
 
 function shape(ctx, points, fill, stroke, width = 1) {
   ctx.beginPath();
@@ -199,9 +201,246 @@ function paintChampions2024(ctx, canvas) {
   shape(ctx, [[740,104],[756,120],[740,136],[724,120]], '#231e29');
 }
 
+function paintReconCrest(ctx, x, y, scale, bright = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.lineJoin = 'round';
+  // Tactical "Connore Industries" shield/wing emblem
+  shape(ctx, [[-18,-18],[18,-18],[16,4],[0,20],[-16,4]],
+    bright ? '#2a3027' : '#1b1d19', bright ? '#d8cb94' : '#c8ba84', 1.8);
+  shape(ctx, [[-13,-13],[13,-13],[11,2],[0,13],[-11,2]], '#2c2f28');
+  shape(ctx, [[-10,-9],[-3,-9],[-3,3],[-7,0]], bright ? '#efe3af' : '#b7aa74');
+  shape(ctx, [[3,-9],[10,-9],[7,0],[3,3]], bright ? '#efe3af' : '#b7aa74');
+  shape(ctx, [[-3,-10],[3,-10],[2,8],[0,11],[-2,8]], bright ? '#85ff9f' : '#c9bc84');
+  ctx.restore();
+}
+
+function paintRecon(ctx, canvas) {
+  // Base muted tactical olive-drab / coyote-tan military coating (two-tone with charcoal front)
+  const base = ctx.createLinearGradient(0, 56, 0, 290);
+  base.addColorStop(0, '#a39a6e');
+  base.addColorStop(.28, '#8b835b');
+  base.addColorStop(.60, '#726b49');
+  base.addColorStop(1, '#262825');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Subtle horizontal brushed-metal / matte anodized sheen bands
+  ctx.fillStyle = 'rgba(255, 248, 220, 0.06)';
+  ctx.fillRect(0, 84, canvas.width, 16);
+  ctx.fillStyle = 'rgba(18, 20, 18, 0.14)';
+  ctx.fillRect(0, 148, canvas.width, 18);
+
+  // 1. Suppressor (x: 0..238): olive-tan body, knurled charcoal locking collar, slotted pill vents
+  shape(ctx, [[0,74],[206,74],[216,84],[216,136],[206,142],[0,142]], '#877f58', '#5c563c', 1.6);
+  shape(ctx, [[0,80],[206,80],[206,96],[0,96]], '#9f966a');
+  shape(ctx, [[0,126],[206,126],[206,141],[0,141]], '#655f41');
+  // Muzzle tip ring & double row of dark pill-shaped slotted vents
+  shape(ctx, [[0,74],[16,74],[16,142],[0,142]], '#474538');
+  for (const x of [36, 62, 88]) {
+    shape(ctx, [[x,96],[x+18,96],[x+18,104],[x,104]], '#1c1e1b', '#514d37', 1);
+    shape(ctx, [[x,112],[x+18,112],[x+18,120],[x,120]], '#1c1e1b', '#514d37', 1);
+  }
+  // Micro-stencil bar on suppressor body
+  ctx.fillStyle = 'rgba(240, 234, 205, 0.72)';
+  ctx.fillRect(122, 106, 48, 3);
+  ctx.fillStyle = 'rgba(30, 32, 28, 0.60)';
+  ctx.fillRect(122, 112, 34, 2);
+  // Knurled charcoal-black locking collar at base of suppressor
+  shape(ctx, [[196,72],[236,78],[238,142],[196,144]], '#202322', '#101211', 1.8);
+  for (let x = 202; x <= 230; x += 6) {
+    shape(ctx, [[x,76],[x,140]], null, '#3b3f3d', 2);
+  }
+
+  // 2. Front Handguard & Rails (x: 224..635): matte charcoal-black tactical shroud + tan upper strip
+  shape(ctx, [[224,76],[635,76],[614,154],[228,166],[214,132]], '#1f2224', '#141618', 2);
+  // Top chamfered Picatinny rail teeth
+  shape(ctx, [[232,72],[632,72],[632,88],[232,88]], '#292d30');
+  for (let x = 244; x < 620; x += 18) {
+    shape(ctx, [[x,74],[x+10,74],[x+10,85],[x,85]], '#151718');
+  }
+  // Thin olive-tan tactical bridge strip echoing Recon Phantom's two-tone seam
+  shape(ctx, [[252,92],[588,92],[606,102],[246,102]], '#77704d', '#4f4a32', 1.2);
+  // Modular slotted dark side rail panels & cooling cuts
+  shape(ctx, [[248,112],[572,112],[566,144],[244,148]], '#16181a', '#35393c', 1.5);
+  for (let i = 0; i < 6; i++) {
+    const x = 264 + i * 48;
+    shape(ctx, [[x,119],[x+32,119],[x+30,136],[x-2,136]], '#262a2d', '#111314', 1.2);
+    // Subtle recessed rail bolt pin
+    shape(ctx, [[x+37,125],[x+41,125],[x+41,129],[x+37,129]], '#6f6b56');
+  }
+  // Side charging latch / forward assist block (charcoal)
+  shape(ctx, [[262,98],[296,98],[300,111],[258,111]], '#2d3134', '#9e966c', 1.3);
+
+  // 3. Upper & Lower Receiver (x: 595..930): crisp khaki-olive / FDE tactical armor
+  shape(ctx, [[600,82],[870,82],[932,118],[894,162],[618,166],[592,140]],
+    '#898159', '#4a4530', 2);
+  // Highlight bevel across upper receiver
+  shape(ctx, [[608,86],[866,86],[892,102],[606,102]], '#a69d71');
+  // Shadowed lower receiver bevel & magwell lip
+  shape(ctx, [[616,142],[894,142],[884,164],[622,165]], '#686142');
+  // Top continuous Picatinny rail across receiver
+  shape(ctx, [[604,72],[882,72],[882,84],[604,84]], '#262a2d');
+  for (let x = 616; x < 874; x += 18) {
+    shape(ctx, [[x,74],[x+10,74],[x+10,82],[x,82]], '#151718');
+  }
+  // Three angled diagonal rear receiver serrations/vents
+  for (let i = 0; i < 3; i++) {
+    const x = 804 + i * 16;
+    shape(ctx, [[x,96],[x+7,96],[x-5,126],[x-12,126]], '#242725', '#57523a', 1);
+  }
+  // Dark tactical controls (bolt release, selector switch, pins)
+  shape(ctx, [[664,128],[682,128],[680,150],[662,150]], '#232628', '#141617', 1);
+  shape(ctx, [[782,138],[812,134],[815,146],[785,150]], '#222526', '#111314', 1);
+  for (const [px, py] of [[650,154],[762,154],[846,144]]) {
+    ctx.fillStyle = '#242728';
+    ctx.beginPath();
+    ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Horizontal "CONNORE INDUSTRIES" micro-stencil + shield crest on mid-receiver
+  ctx.fillStyle = 'rgba(24, 26, 23, 0.78)';
+  ctx.fillRect(692, 92, 74, 4);
+  ctx.fillStyle = 'rgba(240, 233, 204, 0.65)';
+  ctx.fillRect(692, 98, 52, 2);
+  paintReconCrest(ctx, 730, 124, 0.92, false);
+
+  // 4. Magazine (x: 609..733, y: 166..321): matte dark charcoal ribbed box mag + olive-tan flared baseplate
+  shape(ctx, [[634,166],[714,166],[732,202],[711,284],[685,314],[624,322],[608,278]],
+    '#202326', '#111314', 2.2);
+  // Subtle ribbed side face
+  for (let i = 0; i < 3; i++) {
+    const y = 200 + i * 24;
+    shape(ctx, [[620-i*3,y],[714-i*4,y-8],[710-i*4,y+2],[617-i*3,y+10]], '#303438', '#151719', 1);
+  }
+  // Flared khaki-olive tactical mag-pull baseplate loop at bottom
+  shape(ctx, [[616,282],[698,270],[692,312],[622,324]], '#8c845a', '#4a452e', 2);
+  shape(ctx, [[628,296],[682,288],[678,308],[628,314]], '#1e2123');
+
+  // 5. Pistol Grip (x: 752..1200, y: 159..336): matte dark charcoal-grey polymer with waffle pads
+  shape(ctx, [[752,175],[958,159],[1132,165],[1200,192],[1200,336],[844,336]], '#202325');
+  for (let i = 0; i < 4; i++) {
+    const gx = 824 + i * 16;
+    const gy = 208 + i * 24;
+    shape(ctx, [[gx,gy],[gx+44,gy-6],[gx+38,gy+8],[gx-6,gy+14]], '#2d3134', '#16181a', 1);
+  }
+
+  // 6. Skeletal Buttstock (x: 912..1160, y: 96..158): olive-tan frame, dark cheek rest & buttpad, stencil
+  shape(ctx, [[918,100],[1124,100],[1156,112],[1152,152],[1098,148],[936,152]],
+    '#898159', '#4c4732', 2);
+  // Dark charcoal cheek rest on top
+  shape(ctx, [[946,96],[1112,96],[1122,110],[940,110]], '#222527', '#131516', 1.4);
+  // Dark buffer tube entry & trapezoidal cutout
+  shape(ctx, [[908,116],[946,116],[946,136],[908,136]], '#222527');
+  shape(ctx, [[978,122],[1088,122],[1078,140],[992,140]], '#1d2022', '#524d36', 1.5);
+  // Dark rubber buttpad
+  shape(ctx, [[1142,102],[1164,102],[1164,158],[1142,158]], '#1a1c1e');
+  // Micro-stencil on lower stock strut
+  ctx.fillStyle = 'rgba(240, 234, 205, 0.65)';
+  ctx.fillRect(996, 144, 52, 2.5);
+}
+
+function paintExo(ctx, canvas) {
+  // Deep obsidian & anodized slate-indigo cybernetic base (AK-47 planar coordinates)
+  const base = ctx.createLinearGradient(0, 52, 0, 326);
+  base.addColorStop(0, '#2c2942');
+  base.addColorStop(.30, '#181726');
+  base.addColorStop(.68, '#101018');
+  base.addColorStop(1, '#090910');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Subtle diagonal translucent holographic field wash behind barrel & mag zones
+  const holoWash = ctx.createLinearGradient(160, 80, 760, 300);
+  holoWash.addColorStop(0, 'rgba(226, 78, 240, 0.22)');
+  holoWash.addColorStop(.45, 'rgba(130, 56, 210, 0.14)');
+  holoWash.addColorStop(1, 'rgba(255, 102, 230, 0.10)');
+  ctx.fillStyle = holoWash;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 1. Split front barrel & gas-tube holographic shroud (x: 110..445)
+  shape(ctx, [[120,104],[375,104],[408,128],[375,134],[145,126]], '#2d243b', '#f262e8', 2.2);
+  shape(ctx, [[142,110],[364,110],[368,117],[148,117]], '#a84fe8');
+  shape(ctx, [[226,80],[392,80],[418,98],[254,98]], '#262338', '#e658df', 2.0);
+  shape(ctx, [[236,84],[372,84],[386,90],[248,90]], '#ffb8f6');
+  // Small angular front under-lug fin
+  shape(ctx, [[320,126],[368,126],[352,158],[332,158]], '#2b1e39', '#ef63e6', 2.0);
+
+  // 2. Handguard (x: 345..612): obsidian armor + slate-indigo upper bevel + 3 diagonal vents
+  shape(ctx, [[345,76],[470,71],[548,88],[612,88],[576,136],[394,142],[362,124]],
+    '#1b1b29', '#5a547a', 1.8);
+  shape(ctx, [[392,90],[598,90],[574,104],[382,104]], '#4d4a6e', '#9b95be', 1.3);
+  // Three forward-slanted diagonal vents
+  for (let i = 0; i < 3; i++) {
+    const x = 414 + i * 24;
+    shape(ctx, [[x,94],[x+10,94],[x+22,126],[x+12,126]], '#0c0c14', '#c94cf0', 1.3);
+  }
+  // Crisp neon magenta circuit trace along lower handguard lip
+  shape(ctx, [[358,128],[468,128],[510,118],[596,118]], null, '#f25ce8', 2.6);
+  shape(ctx, [[376,78],[474,78],[516,86],[592,86]], null, '#b84ff5', 2.0);
+
+  // 3. Upper & Lower Receiver (x: 540..892): slate-indigo armor + lilac-chrome spine + glowing core chamber
+  shape(ctx, [[540,74],[852,69],[894,98],[848,136],[660,138],[592,150],[544,122]],
+    '#201f31', '#6e6896', 2.0);
+  // Anodized slate-indigo mid plate
+  shape(ctx, [[560,104],[838,104],[878,118],[856,132],[612,134],[582,140]],
+    '#4f4b73', '#9690be', 1.5);
+  // Pale lilac-chrome specular top spine / rail crest
+  shape(ctx, [[548,74],[848,70],[860,82],[556,84]], '#8c87b0', '#dcd9f0', 1.6);
+  // Elongated recessed neon magenta-pink plasma core chamber
+  shape(ctx, [[564,87],[768,85],[778,99],[572,102]], '#120b1d', '#7b2cbf', 2.0);
+  shape(ctx, [[572,90],[760,89],[765,97],[577,98]], '#f03cd8');
+  shape(ctx, [[580,92],[748,91],[752,95],[584,96]], '#ffd6fa');
+  // Secondary glowing accent slit behind main chamber
+  shape(ctx, [[786,87],[834,87],[840,97],[792,97]], '#1a0e29', '#b847ef', 1.5);
+  shape(ctx, [[792,90],[828,90],[832,94],[796,94]], '#ff5be4');
+  // Circuit trim lines along receiver flank
+  shape(ctx, [[566,118],[642,118],[668,128],[846,128]], null, '#d946ef', 2.2);
+  shape(ctx, [[798,109],[846,109],[862,118]], null, '#f26ae8', 1.8);
+
+  // 4. Curved AK Banana Magazine (x: 544..724, y: 158..325): obsidian core + stepped holographic plates
+  shape(ctx, [[632,164],[724,158],[700,232],[646,302],[570,326],[544,314],[578,256],[602,202]],
+    '#14131f', '#5a4d78', 2.2);
+  // Two slanted dark slate locking ribs near magwell
+  for (const [y1, y2] of [[176,172],[196,192]]) {
+    shape(ctx, [[618,y1],[712,y2],[707,y2+9],[612,y1+9]], '#2e2b42', '#706896', 1.2);
+  }
+  // Stepped geometric holographic magenta-pink plates wrapping front spine & toe
+  for (let i = 0; i < 4; i++) {
+    const t = i * 28;
+    const x0 = 612 - i * 16;
+    const y0 = 208 + t;
+    shape(ctx, [[x0,y0],[x0+46,y0-6],[x0+38,y0+16],[x0-8,y0+22]], '#2c183c', '#f05ce8', 2.0);
+    shape(ctx, [[x0+4,y0+6],[x0+34,y0+2]], null, '#ffb8f8', 1.5);
+  }
+  // Bright glowing bottom toe fin
+  shape(ctx, [[546,312],[596,294],[644,300],[574,326]], '#3c1b4a', '#ff64e8', 2.4);
+  shape(ctx, [[560,310],[620,300]], null, '#ffd6fa', 1.6);
+
+  // 5. Pistol Grip region (x: 748..888, y: 156..298)
+  shape(ctx, [[752,158],[822,158],[862,238],[832,262],[778,196]], '#161522', '#c84ee8', 1.8);
+  shape(ctx, [[756,162],[802,162],[814,174],[766,174]], '#a8a2cc', '#e2dff2', 1.2);
+
+  // 6. Angular Skeleton Stock (x: 854..1162, y: 94..180): slate-indigo spine, lilac top edge, magenta cutout
+  shape(ctx, [[854,94],[966,100],[1012,112],[1142,112],[1164,122],[1156,174],[1112,180],
+    [1028,154],[922,148],[878,128]], '#1d1c2b', '#7b6fa0', 2.0);
+  // Bright lilac-silver upper stock tube highlight
+  shape(ctx, [[862,96],[1138,113],[1134,124],[866,108]], '#5e5984', '#dad6f2', 1.5);
+  // Hollowed polygonal cutout window traced in glowing magenta-purple
+  shape(ctx, [[942,126],[1088,128],[1080,148],[974,142]], '#0c0b13', '#ef58e6', 2.2);
+  // Glowing magenta rear buttplate accent & lower blade fin
+  shape(ctx, [[1126,114],[1154,118],[1148,166],[1120,164]], '#2d193d', '#ff64e8', 2.2);
+  shape(ctx, [[982,152],[1108,164],[1148,170],[1108,178],[1018,162]], '#351845', '#f25ce8', 2.0);
+}
+
 export function createRifleFinish(buckets, finish) {
+  const isRecon = finish === M4_RECON_FINISH;
+  const isExo = finish === AK_EXO_FINISH;
   const painter = finish === AK_PRISM_FINISH ? paintPrism
+    : isExo ? paintExo
     : finish === M4_CHAMPIONS_FINISH ? paintChampions2024
+    : isRecon ? paintRecon
     : paintGhost;
   const atlas = rifleAtlas(painter);
   const variants = new Map();
@@ -211,8 +450,8 @@ export function createRifleFinish(buckets, finish) {
     originals.set(mesh, original);
     if (variants.has(original)) continue;
     const painted = original.clone();
-    painted.roughness = .36;
-    painted.metalness = .32;
+    painted.roughness = isRecon ? .48 : isExo ? .28 : .36;
+    painted.metalness = isRecon ? .28 : isExo ? .44 : .32;
     painted.onBeforeCompile = shader => {
       shader.uniforms.wardAtlas = {value: atlas};
       shader.vertexShader = 'varying vec3 vWardPosition;\n' + shader.vertexShader.replace(
@@ -223,10 +462,18 @@ export function createRifleFinish(buckets, finish) {
           vec2 paintUv = vec2((vWardPosition.z + .740) / 1.200, (vWardPosition.y + .186) / .336);
           vec3 pigment = texture2D(wardAtlas, paintUv).rgb;
           float side = smoothstep(.006, .019, abs(vWardPosition.x));
-          pigment = mix(pigment * .67, pigment, side);
-          diffuseColor.rgb = pigment * (.78 + .52 * sqrt(max(diffuseColor.rgb, vec3(0.0))));
+          pigment = mix(pigment * ${isRecon ? '.78' : '.67'}, pigment, side);
+          diffuseColor.rgb = pigment * (${isRecon ? '.84 + .38' : '.78 + .52'} * sqrt(max(diffuseColor.rgb, vec3(0.0))));
         `)
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        .replace('#include <emissivemap_fragment>', isRecon
+          ? '#include <emissivemap_fragment>'
+          : isExo
+          ? `#include <emissivemap_fragment>
+          float magenta = smoothstep(.50, .95, pigment.r) * smoothstep(.42, .94, pigment.b) * (1.0 - smoothstep(.58, .92, pigment.g));
+          float hotPink = smoothstep(.82, .98, pigment.r) * smoothstep(.76, .98, pigment.b);
+          totalEmissiveRadiance += pigment * (magenta * .58 + hotPink * .42) * (.55 + .45 * side);
+        `
+          : `#include <emissivemap_fragment>
           float amber = smoothstep(.68, .98, pigment.r) * (1.0 - smoothstep(.13, .34, pigment.b));
           float teal = smoothstep(.65, .95, pigment.g) * (1.0 - smoothstep(.12, .38, pigment.r));
           totalEmissiveRadiance += pigment * (amber + teal) * side * .32;
@@ -245,18 +492,31 @@ export function drawRifleBadge(canvas, finish, head, multi) {
   const ctx = canvas.getContext('2d');
   ctx.scale(2, 2);
   const prism = finish === AK_PRISM_FINISH;
+  const exo = finish === AK_EXO_FINISH;
   const champions = finish === M4_CHAMPIONS_FINISH;
+  const recon = finish === M4_RECON_FINISH;
   if (prism) {
     const light = head ? '#fff5c8' : '#8affec';
     shape(ctx, [[48,4],[84,25],[71,49],[48,55],[25,49],[12,25]], '#182d35', light, 1.5);
     shape(ctx, [[48,12],[68,23],[62,41],[48,49]], '#4b8a91', '#b4faf1', 1);
     shape(ctx, [[48,12],[48,49],[34,41],[28,23]], '#d0dfd4', '#f1fff7', 1);
     shape(ctx, [[28,23],[48,31],[68,23]], null, light, 1.5);
+  } else if (exo) {
+    const neon = head ? '#ffd6fa' : '#ff5be4';
+    shape(ctx, [[48,3],[82,22],[74,47],[48,55],[22,47],[14,22]], '#141122', neon, 1.7);
+    shape(ctx, [[48,9],[74,24],[66,43],[48,49],[30,43],[22,24]], '#2b183d', '#a855f7', 1.1);
+    shape(ctx, [[48,15],[63,28],[48,42],[33,28]], '#e642df', '#ffd6fa', 1.2);
+    shape(ctx, [[48,21],[55,28],[48,35],[41,28]], '#161124', neon, 1);
   } else if (champions) {
     const gold = head ? '#fff0b3' : '#f2c252';
     shape(ctx, [[48,3],[82,24],[70,51],[26,51],[14,24]], '#181620', gold, 1.6);
     shape(ctx, [[48,10],[69,28],[48,46],[27,28]], '#cfa03a', '#ffe8a3', 1.2);
     shape(ctx, [[48,17],[59,28],[48,39],[37,28]], '#231e29', gold, 1);
+  } else if (recon) {
+    const accent = head ? '#85ff9f' : '#d5c486';
+    shape(ctx, [[48,4],[82,16],[78,42],[48,54],[18,42],[14,16]], '#222620', accent, 1.6);
+    shape(ctx, [[48,9],[76,19],[72,39],[48,49],[24,39],[20,19]], null, '#7e7753', 1);
+    paintReconCrest(ctx, 48, 30, 0.96, head);
   } else {
     shape(ctx, [[48,3],[78,16],[84,42],[70,54],[26,54],[12,42],[18,16]],
       '#292844', head ? '#ffd190' : '#7699c6', 1.5);
@@ -267,6 +527,6 @@ export function drawRifleBadge(canvas, finish, head, multi) {
   const tally = Math.min(5, Math.max(1, multi || 1));
   for (let i = 0; i < tally; i++) {
     const x = 48 + (i - (tally - 1) / 2) * 9;
-    shape(ctx, [[x,55],[x+3,59],[x,63],[x-3,59]], prism ? '#86f5dd' : '#ffc184');
+    shape(ctx, [[x,55],[x+3,59],[x,63],[x-3,59]], prism ? '#86f5dd' : exo ? (head ? '#ffd6fa' : '#ff5be4') : recon ? (head ? '#85ff9f' : '#d5c486') : '#ffc184');
   }
 }

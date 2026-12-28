@@ -1,7 +1,7 @@
 import {buildArmory} from './armory-models.js?v=58';
-import {buildGlbGuns} from './gun-models.js?v=20';
+import {buildGlbGuns} from './gun-models.js?v=23';
 import {createGunMotion} from './gun-motion.js?v=6';
-import {AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js';
+import {AK_EXO_FINISH,AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js?v=3';
 import {isMelee} from './arsenal.js?v=39';
 import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG} from './karambit-motion.js?v=32';
 import {createButterflyMotion} from './butterfly-motion.js?v=29';
@@ -434,8 +434,10 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
     spark=.045;flash.visible=true;
     const ghost=id==='m4a1'&&m4Finish===M4_GHOST_FINISH;
     const prism=id==='ak47'&&akFinish===AK_PRISM_FINISH;
-    flare.color.setHex(prism?0x65f5e3:ghost?0xff9e50:0xffd27a);
-    core.color.setHex(prism?0xd5fff6:ghost?0xffe2ad:0xfff2c6);
+    const exo=id==='ak47'&&akFinish===AK_EXO_FINISH;
+    const imperium=id==='awm'&&awmFinish==='imperium';
+    flare.color.setHex(imperium?0x34d399:exo?0xf056e8:prism?0x65f5e3:ghost?0xff9e50:0xffd27a);
+    core.color.setHex(imperium?0xe6fff5:exo?0xffe0fb:prism?0xd5fff6:ghost?0xffe2ad:0xfff2c6);
     flash.rotation.z=Math.random()*Math.PI;flash.scale.setScalar(id==='mp5'?.70:id==='awm'?1.4:1);
   }
   function updateFixedBlade(entry,dt,values){
