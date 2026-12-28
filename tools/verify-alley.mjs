@@ -79,6 +79,104 @@ const BRIDGE_Y = world.ai.bridgeY;
   }
   try {
     Math.random = () => .05;
+    {
+      const target = arrange('normal');
+      Object.assign(bot, {x: -1, z: -13, burstLeft: 1});
+      Object.assign(target, {x: -1, hp: 1000});
+      firstShot();
+      let hidden = 0;
+      while (elapsed < 2.5 && shots.length < 2) {
+        tick();
+        if (!hasLOS({...target, y: 1.6}, {...bot, y: 1.6})) {
+          hidden++;
+          assert(shots.length === 1, 'No shot through the corner');
+        }
+      }
+      assert(hidden >= 12 && shots.length === 2, 'Break sight behind cover and fire again after peeking');
+    }
+    {
+      const player = arrange('hell');
+      Object.assign(bot, {hp: 1, armor: 0, think: 99, shot: 99});
+      player.yaw = 0;
+      const [mate, other] = match.state.actors.filter(a => a !== bot && a.team === 1);
+      for (const [a,x] of [[mate,1.5],[other,-2.5]]) {
+        Object.assign(a, {x, y: 0, z: -6.2, alive: true, think: 99, shot: 0, shield: 0, yaw: 0});
+      }
+      for (let i = 0; i < 10; i++) tick();
+      match.look(0, 18);
+      match.input('fire', true);
+      tick();
+      match.input('fire', false);
+      assert(!bot.alive && mate.trade && !other.trade, 'Only the closest ready teammate should respond');
+      assert(Math.hypot(mate.lastHeard.x-player.x,mate.lastHeard.z-player.z) > .5, 'Sound should not provide exact coordinates');
+      const clip = mate.inventory[0].ammo;
+      for (let i = 0; i < 9; i++) tick();
+      assert(!mate.trade.active && mate.inventory[0].ammo === clip, 'Allow time for the callout');
+      while (elapsed < 2 && mate.inventory[0].ammo === clip) tick();
+      assert(mate.inventory[0].ammo < clip && hasLOS({...mate,y:1.6},{...player,y:1.6}), 'Responder should acquire a clear firing angle');
+    }
+    {
+      const player = arrange('normal');
+      player.z = -11.5;
+      match.input('walk', true);
+      match.input('right', true);
+      for (let i = 0; i < 10; i++) tick();
+      assert(player.walking && !bot.lastSeen && !bot.lastHeard && !shots.length, 'Silent flank must not reveal the player');
+      match.input('walk', false);
+      match.input('right', false);
+    }
+    {
+      const patrol = x => {
+        match.start({mode: 'knife', size: 3, diff: 'normal', team: 0});
+        bot = match.state.actors.find(a => a.team === 1);
+        for (const a of match.state.actors) if (a !== bot) Object.assign(a, {alive: false, respawn: 99});
+        Object.assign(bot, {x: 0, y: 0, z: -6.2, yaw: Math.PI, shield: 0, think: 0});
+        Object.assign(match.state.player, {x, y: 0, z: -12, shield: 0});
+        match.input('walk', true);
+        for (let i = 0; i < 30; i++) tick();
+        match.input('walk', false);
+        assert(!bot.lastSeen && !bot.lastHeard && bot.path.length, 'Patrol without contact');
+        return JSON.stringify([bot.x, bot.z, bot.path]);
+      };
+      assert(patrol(-12) === patrol(12), 'An unseen silent player must not steer knife patrols');
+    }
+    console.log('[PASS] Cover and re-peek, delayed trade, sound uncertainty, silent flanking and knife patrols');
+    {
+      const target = arrange('normal');
+      bot.inventory[0].ammo = 0;
+      while (bot.slot === 0 && elapsed < .6) tick();
+      assert(bot.slot === 1, 'An empty rifle at close range should trigger a pistol draw');
+      target.x = 4.5;
+      bot.think = 0;
+      tick();
+      assert(bot.slot === 1 && !bot.reloadUntil, 'Keep the pistol through a brief loss of sight');
+      target.x = 0;
+      bot.think = 0;
+      firstShot();
+      assert(bot.inventory[1].ammo === 6, 'Answer a re-peek with the loaded pistol');
+      Object.assign(target, {alive: false, respawn: 99});
+      while (elapsed < 3.5) tick();
+      assert(bot.slot === 0 && bot.reloadUntil > 0 && !bot.walking, 'Reload the rifle without pushing after contact');
+      while (elapsed < 6.5) tick();
+      assert(bot.inventory[0].ammo === bot.inventory[0].max, 'Complete rifle recovery');
+
+      match.start({mode: 'pistol', players: 8, diff: 'normal'});
+      bot = match.state.actors[0];
+      for (const a of [match.state.player, ...match.state.actors]) {
+        if (a !== bot) Object.assign(a, {alive: false, respawn: 99});
+      }
+      const pistol = bot.inventory[0];
+      Object.assign(pistol, {ammo: 0, reserve: 3});
+      bot.think = 0;
+      for (let i = 0; i < 140; i++) tick();
+      assert(pistol.ammo === 3 && pistol.reserve === 0, 'Only load remaining pistol rounds');
+      pistol.ammo = 0;
+      for (let i = 0; i < 110; i++) tick();
+      assert(!bot.reloadUntil && !pistol.ammo && !pistol.reserve, 'Wait for pistol resupply');
+      for (let i = 0; i < 175; i++) tick();
+      assert(pistol.ammo === pistol.max && pistol.reserve === 28, 'Resume after resupply and reload');
+      console.log('[PASS] Bot pistol re-peek, rifle recovery and limited pistol resupply');
+    }
     arrange('normal');
     const held = firstShot();
     assert(held.elapsed >= .08 && held.elapsed <= .15, 'A bot already holding the angle should fire quickly, with a short reaction');

@@ -137,7 +137,7 @@ const forsakenAudioAssets = {
   forsaken_kill_5: new URL('./assets/guns/sfx/forsaken/forsaken_kill_5.mp3', import.meta.url).href
 };
 const ionAudioAssets = {
-  ion_shot: new URL('./assets/guns/sfx/ion/ion_shot.wav', import.meta.url).href,
+  ion_shot: new URL('./assets/guns/sfx/ion/ion_shot.wav?v=2', import.meta.url).href,
   ion_equip: new URL('./assets/guns/sfx/ion/ion_equip.wav', import.meta.url).href,
   ion_mag_out: new URL('./assets/guns/sfx/ion/ion_mag_out.wav', import.meta.url).href,
   ion_mag_in: new URL('./assets/guns/sfx/ion/ion_mag_in.wav', import.meta.url).href,
@@ -176,7 +176,7 @@ const reaverAudioAssets = {
   reaver_kill_5: new URL('./assets/guns/sfx/reaver/reaver_kill_5.mp3', import.meta.url).href
 };
 const singularityAudioAssets = {
-  singularity_shot: new URL('./assets/guns/sfx/singularity/singularity_shot.wav', import.meta.url).href,
+  singularity_shot: new URL('./assets/guns/sfx/singularity/singularity_shot.wav?v=2', import.meta.url).href,
   singularity_equip: new URL('./assets/guns/sfx/singularity/singularity_equip.wav', import.meta.url).href,
   singularity_mag_out: new URL('./assets/guns/sfx/singularity/singularity_mag_out.wav', import.meta.url).href,
   singularity_mag_in: new URL('./assets/guns/sfx/singularity/singularity_mag_in.wav', import.meta.url).href,
@@ -228,7 +228,7 @@ const rgxAudioAssets = {
   rgx_kill_5: new URL('./assets/guns/sfx/rgx/rgx_kill_5.mp3', import.meta.url).href
 };
 const imperiumAudioAssets = {
-  imperium_shot: new URL('./assets/guns/sfx/imperium/imperium_shot.wav', import.meta.url).href,
+  imperium_shot: new URL('./assets/guns/sfx/imperium/imperium_shot.wav?v=2', import.meta.url).href,
   imperium_equip: new URL('./assets/guns/sfx/imperium/imperium_equip.wav', import.meta.url).href,
   imperium_mag_out: new URL('./assets/guns/sfx/imperium/imperium_mag_out.wav', import.meta.url).href,
   imperium_mag_in: new URL('./assets/guns/sfx/imperium/imperium_mag_in.wav', import.meta.url).href,

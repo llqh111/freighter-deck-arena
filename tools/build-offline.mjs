@@ -98,9 +98,10 @@ const offlineAssets = {
       contents = contents.replace(
         /new URL\(['"](\.\/[^'"]+)['"]\s*,\s*import\.meta\.url\)\.href/g,
         (expression, asset) => {
-          if (!inlineTypes[asset]) return expression;
-          const base64 = fs.readFileSync(path.join(root, asset)).toString('base64');
-          return JSON.stringify(`data:${inlineTypes[asset]};base64,${base64}`);
+          const pathKey = asset.replace(/\?v=\d+$/, '');
+          if (!inlineTypes[pathKey]) return expression;
+          const base64 = fs.readFileSync(path.join(root, pathKey)).toString('base64');
+          return JSON.stringify(`data:${inlineTypes[pathKey]};base64,${base64}`);
         }
       );
       return {contents, loader: 'js'};
