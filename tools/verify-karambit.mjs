@@ -16,8 +16,50 @@ for (const fps of [24,30,60,120,144]) {
   motion.draw();
   step(1);
   assert.equal(state().style,'classic');
-  motion.inspect();step(4);
-  assert.ok(state().cycles>0);
+  // A single press (including a held key) starts the continuous classic figure.
+  // The 32-frame lead-in plays once. The next 100 frames repeat at 54 Hz.
+  events.length=0;
+  motion.inspect();
+  for(let i=0;i<6*fps;i++){
+    const [x,y,z,,,,angle]=motion.pose;
+    step(1/fps);
+    const travel=Math.hypot(motion.pose[0]-x,motion.pose[1]-y,motion.pose[2]-z);
+    assert.ok(travel*fps<3.1,'classic wrist jump at '+i+' / '+fps);
+    assert.ok(Math.abs(motion.pose[6]-angle)*fps<55,'classic spin jump at '+i+' / '+fps);
+  }
+  assert.equal(state().cycles,2);
+  const pass=['karambitSpin','karambitFlick','karambitRing','karambitSpin','karambitRing','karambitRing'];
+  assert.deepEqual(events,['karambitFlick','karambitRing',...pass,...pass,...pass]);
+  motion.inspect();step(.5);
+  assert.equal(state().state,'idle');
+
+  // F/Y toggle the classic inspection, including re-entry during the catch.
+  for(let i=0;i<10;i++){
+    const wrist=motion.wristQuat.clone(),blade=motion.spinQuat.clone();
+    motion.inspect();
+    assert.ok(wrist.angleTo(motion.wristQuat)<1e-6 && blade.angleTo(motion.spinQuat)<1e-6);
+    step(.14);
+    assert.equal(state().state,i%2?'inspectOutro':'inspectLoop');
+  }
+  step(.5);
+  assert.equal(state().state,'idle');
+  for(const at of [.04,.32,.61,1.15,1.65,2.44,2.48]){
+    for(const kind of ['light','heavy']){
+      motion.reset();motion.inspect();step(at);
+      const wrist=motion.wristQuat.clone(),blade=motion.spinQuat.clone();
+      motion.attack(kind);
+      assert.ok(wrist.angleTo(motion.wristQuat)<1e-6 && blade.angleTo(motion.spinQuat)<1e-6);
+      step(karambitContactTime[kind]+.04);
+      assert.equal(state().state,'attack');
+      assert.ok(!motion.inspect());
+      motion.contact('wall');step(.8);
+      assert.equal(state().state,'idle');
+    }
+  }
+  motion.inspect();step(1.5);motion.holster();step(.5);
+  assert.equal(state().state,'holster');
+  motion.reset();
+  motion.inspect();step(1.5);
   motion.inspect();step(.5);
   assert.equal(state().state,'idle');
 
@@ -102,5 +144,5 @@ for (const fps of [24,30,60,120,144]) {
   assert.equal(state().state,'holster');
   motion.reset();motion.spin();step(.6);
   assert.equal(state().state,'idle');
-  console.log(fps,'fps: both styles, 7 wraps in 3s, 8 re-entries, catch, release, 16 interrupts, holster and R passed');
+  console.log(fps,'fps: classic 2 wraps in 6s, ring 7 wraps in 3s, re-entries, release, 30 interrupts, holster and R passed');
 }

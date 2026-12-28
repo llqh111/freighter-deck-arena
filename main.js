@@ -1,8 +1,8 @@
-import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=71';
+import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=72';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=9';
 import {createMatch} from './match.js?v=88';
-import {createViewModel} from './viewmodel.js?v=120';
+import {createViewModel} from './viewmodel.js?v=121';
 import {isMelee,melees} from './arsenal.js?v=44';
 import {createDeckAudio} from './deck-audio.js?v=80';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';

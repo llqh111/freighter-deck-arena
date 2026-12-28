@@ -62,7 +62,7 @@ export const groups={
   m9Style:['M9 动作',[['video','新版 · 翻腕亮刃'],['classic','原版 · 掌旋']]],
   m9Finish:['M9 涂装',[['fade','原厂'],['blue','蓝 · 深海'],['green','绿 · 翡翠'],['red','红 · 绯晶']]],
   kunaiFinish:['苦无涂装',[['prime','紫金 · 尊享'],['jade','青莲 · 翡翠'],['crimson','绯红 · 赤晶']]],
-  karambitStyle:['爪刀动作',[['classic','原版 · 翻面'],['ring','新版 · 指环亮刃']]],
+  karambitStyle:['爪刀动作',[['classic','翻面连旋'],['ring','新版 · 指环亮刃']]],
   karambitFinish:['爪刀涂装',[['default','原厂'],['fade','渐变之色'],['skin3','深海流蓝'],['skin4','霓虹粉紫'],['emerald','伽马多普勒']]],
   akFinish:['AK-47 涂装',[[AK_EXO_FINISH,'EX.O · 全息破坏者'],['rgx','RGX 11z Pro · 赛博'],['gaia','盖亚的复仇'],[AK_PRISM_FINISH,'极昼 · 棱镜'],['default','经典原厂']]],
   m4Finish:['M4A1 涂装',[[M4_RECON_FINISH,'侦察行动 · 幻影'],['nocturnum','夜曲 · 幽冥'],[M4_CHAMPIONS_FINISH,'2024 全球冠军赛'],[M4_GHOST_FINISH,'夜巡 · 鬼面'],['default','经典原厂']]],
