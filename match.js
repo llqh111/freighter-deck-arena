@@ -1,6 +1,6 @@
 import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=10';
 import * as T from './three.module.js';
-import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=41';
+import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=42';
 import {karambitContactTime} from './karambit-motion.js?v=25';
 import {butterflyContactTime} from './butterfly-motion.js?v=25';
 import {bayonetContactTime} from './bayonet-timing.js?v=3';
@@ -991,13 +991,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(b!==a){
       b.lastAttacker=a;b.hurtAt=clock;
       if((!network||b.isBot)&&b!==p){
-        b.lastHeard={x:a.x,z:a.z,t:clock};b.alertYaw=angleTo(b,a);b.alertUntil=clock+1.8;b.think=Math.min(b.think,.12);
+        b.lastHeard={x:a.x,y:a.y,z:a.z,t:clock};b.alertYaw=angleTo(b,a);b.alertUntil=clock+1.8;b.think=Math.min(b.think,.12);
         // Brief aim-punch when taking fire so shooting first rewards aggressive peeking.
         b.flinch=Math.min(.38,(b.flinch||0)+(head?.28:.16));
       }
       for(const mate of bots){
         if(isAlly(b,mate)&&mate.alive&&!mate.enemy&&Math.hypot(mate.x-b.x,mate.z-b.z)<16){
-          mate.lastHeard={x:a.x,z:a.z,t:clock};mate.alertYaw=angleTo(mate,a);mate.alertUntil=clock+1.4;
+          mate.lastHeard={x:a.x,y:a.y,z:a.z,t:clock};mate.alertYaw=angleTo(mate,a);mate.alertUntil=clock+1.4;
         }
       }
     }
@@ -1119,14 +1119,15 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     slot.m.scale.y=Math.max(.01,v.length());slot.m.quaternion.setFromUnitVectors(axis,v.normalize());
     slot.m.visible=true;slot.left=.055;
     world.fx.muzzle(startVec,direction);world.fx.eject(startVec,direction);sfx('shot',id,a);a.radarT=1.25;
-    for(const b of bots)if(isEnemy(a,b)&&Math.hypot(b.x-a.x,b.z-a.z)<28)b.lastHeard={x:a.x,z:a.z,t:clock};
+    for(const b of bots)if(isEnemy(a,b)&&Math.hypot(b.x-a.x,b.z-a.z)<28)b.lastHeard={x:a.x,y:a.y,z:a.z,t:clock};
   }
-  function toss(a,direction){
+  function toss(a,direction,speedOverride=null){
     if(headshotMode)return;
     a.shield=0;
     if(breach)breach.smoke[a.team]=Math.max(0,breach.smoke[a.team]-1);
     const m=new T.Mesh(nadeGeo,nadeMat);m.position.set(a.x,a.y+eyeHeight(a)-.13,a.z);scene.add(m);
-    grenades.push({a,m,velocity:direction.clone().multiplyScalar(breach?13.2:12).add(new T.Vector3(0,breach?3.2:3.5,0)),time:breach?1.15:2.55});sfx('throw','he',a);
+    const speed=speedOverride??(breach?13.2:12);
+    grenades.push({a,m,velocity:direction.clone().multiplyScalar(speed).add(new T.Vector3(0,breach?3.2:3.5,0)),time:breach?1.15:2.55});sfx('throw','he',a);
   }
   const nadeSurface={material:'metal',normal:new T.Vector3()};
   function updateGrenades(dt){
@@ -1272,7 +1273,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(dt>0){p.vx=(p.x-oldX)/dt;p.vz=(p.z-oldZ)/dt;}
     p.quiet=!!keys.walk||p.crouch;const walked=Math.hypot(p.x-oldX,p.z-oldZ);p.walking=walked>dt*.45;
     if(p.walking&&!p.quiet&&grounded&&Math.floor(bob)!==Math.floor(bob+walked*2))for(const b of bots){
-      if(isEnemy(p,b)&&Math.hypot(b.x-p.x,b.z-p.z)<11)b.lastHeard={x:p.x,z:p.z,t:clock};
+      if(isEnemy(p,b)&&Math.hypot(b.x-p.x,b.z-p.z)<11)b.lastHeard={x:p.x,y:p.y,z:p.z,t:clock};
     }bob+=walked*2;vertical(dt);state.grounded=grounded;state.verticalSpeed=jumpVel;
     state.sprinting=false;cameraAt(dt);
     if(pendingStrike&&clock+1e-8>=pendingStrike.at){
@@ -1393,18 +1394,18 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         if(bomb.status==='planted'){
           const sorted=[...mates].sort((u,v)=>Math.hypot(u.x-bomb.position.x,u.z-bomb.position.z)-Math.hypot(v.x-bomb.position.x,v.z-bomb.position.z));
           if(sorted[0]===b||mates.length===1)return bomb.position;
-          if(b.lastSeen&&clock-b.lastSeen.t<3.5)return {x:b.lastSeen.x,z:b.lastSeen.z};
+          if(b.lastSeen&&clock-b.lastSeen.t<3.5)return {x:b.lastSeen.x,y:b.lastSeen.y,z:b.lastSeen.z};
           const pp=world.postPlant||world.holds;
           return pp[b.id%pp.length];
         }
-        if(b.lastSeen&&clock-b.lastSeen.t<3.2&&Math.hypot(b.lastSeen.x-site.x,b.lastSeen.z-site.z)<14)return {x:b.lastSeen.x,z:b.lastSeen.z};
+        if(b.lastSeen&&clock-b.lastSeen.t<3.2&&Math.hypot(b.lastSeen.x-site.x,b.lastSeen.z-site.z)<14)return {x:b.lastSeen.x,y:b.lastSeen.y,z:b.lastSeen.z};
         if(b.lastHeard&&clock-(b.lastHeard.t||0)<3.6&&Math.hypot(b.lastHeard.x-site.x,b.lastHeard.z-site.z)<14)return b.lastHeard;
         return hold;
       }
       // Attackers: post-plant crossfire + immediate contest when hearing defuse!
       if(bomb.status==='planted'){
         if(action?.kind==='defuse')return bomb.position;
-        if(b.lastSeen&&clock-b.lastSeen.t<2.8)return {x:b.lastSeen.x,z:b.lastSeen.z};
+        if(b.lastSeen&&clock-b.lastSeen.t<2.8)return {x:b.lastSeen.x,y:b.lastSeen.y,z:b.lastSeen.z};
         const pp=world.postPlant||world.holds;
         return pp[(b.id+breach.number)%pp.length];
       }
@@ -1415,7 +1416,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       while(b.routeIndex<lane.length&&Math.hypot(b.x-lane[b.routeIndex].x,b.z-lane[b.routeIndex].z)<1.5)b.routeIndex++;
       if(lane[b.routeIndex])return lane[b.routeIndex];
       if(bomb.carrier===b)return site;
-      if(b.lastSeen&&clock-b.lastSeen.t<3.2)return {x:b.lastSeen.x,z:b.lastSeen.z};
+      if(b.lastSeen&&clock-b.lastSeen.t<3.2)return {x:b.lastSeen.x,y:b.lastSeen.y,z:b.lastSeen.z};
       return hold;
     }
     const solo=isSolo();
@@ -1425,7 +1426,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const midX=(minX+maxX)*.5,midZ=(minZ+maxZ)*.5,halfZ=(maxZ-minZ)*.5;
     const meleeNow=isMelee(active(b).id);
     if(knifeMode||meleeNow){
-      if(b.lastSeen&&clock-b.lastSeen.t<4.2)return {x:b.lastSeen.x,z:b.lastSeen.z};
+      if(b.lastSeen&&clock-b.lastSeen.t<4.2)return {x:b.lastSeen.x,y:b.lastSeen.y,z:b.lastSeen.z};
       if(enemies.length){
         let target=enemies[0],bestD=Infinity;
         for(const e of enemies){
@@ -1478,7 +1479,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(!solo&&b.role==='wingman'&&p.alive&&p.z>minZ+5&&p.z<maxZ-5){
       const side=p.x>midX?-4.2:4.2;
       const tx=clamp(p.x+side,loX,hiX),tz=clamp(p.z+dirZ*3.5,loZ,hiZ);
-      if(Math.hypot(b.x-tx,b.z-tz)>3.2)return {x:tx,z:tz};
+      if(Math.hypot(b.x-tx,b.z-tz)>3.2)return {x:tx,y:p.y,z:tz};
     }
     if(!solo&&b.role==='sniper'){
       const spots=world.ai?.snipers?.[b.team]??(b.team===0?[{x:0,z:18.7},{x:-7.8,z:13.5},{x:7.8,z:12.5}]:[{x:0,z:-18.7},{x:7.8,z:-13.5},{x:-7.8,z:-12.5}]);
@@ -1533,7 +1534,8 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
       if(deepEnemy&&b.style!=='roamer')b.lane=((b.lane+2)%3)-1;
       const anchors=world.ai?.upperAnchors;
-      if(anchors?.length&&((b.id+Math.floor(clock/9))%5<2)){
+      const upperSlots=(b.style==='roamer'||b.role==='flanker'||b.role==='sniper')?3:2;
+      if(anchors?.length&&((b.id+Math.floor(clock/9))%5<upperSlots)){
         const pick=anchors[(b.id*2+Math.floor(clock/7))%anchors.length];
         b.holdPos=clampOutOfEnemySpawn(b,{x:pick.x+(Math.random()-.5)*1.2,z:pick.z+(Math.random()-.5)*1.2,y:pick.y});
       }else{
@@ -1565,6 +1567,8 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     damage(b,foe,damageAmount*(rear?1.8:1)*(head?1.3:1),id,head);
   }
   function advanceBot(b,dt){
+    const startX=b.x,startZ=b.z;
+    try{
     const wNow=active(b);
     recoverBurst(b.burst,arsenal[wNow.id],clock,dt);
     const support=treadHeight(b.x,b.z,treadGrid,b.y+.085);
@@ -1587,22 +1591,30 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     const wasWalking=b.walking;
     b.think-=dt;b.shot-=dt;b.swingT=Math.max(0,(b.swingT||0)-dt);b.walking=false;
-    if(breach?.available(b)){
-      const {action,bomb}=breach;
-      if(!action||action.actor===b){
-        b.enemy=null;b.fireTarget=null;b.fireShots=0;b.path=[];
-        b.yaw=turnToward(b.yaw,angleTo(b,bomb.position||breach.site),dt*4);
-        return;
-      }
+    if(breach?.phase==='prep'){
+      b.walking=false;b.crouch=false;
+      b.yaw=turnToward(b.yaw,breach.sideOf(b.team)===0?0:Math.PI,5*dt);
+      return;
     }
+    const isPro=skill===skills.pro;
+    const isHell=skill===skills.hell||isPro;
+    const turnSpeed=(5.2+(1-skill.response)*5.8)*(isPro?1.20:1);
+    const breachAvail=breach?.available(b);
+    const canDoBreach=(breachAvail==='plant'||breachAvail==='defuse')&&(!breach.action||breach.action.actor===b);
+    if(canDoBreach&&botWantsBreach(b,breachAvail)){
+      // Hold crouch & plant/defuse only when no immediate visible enemy interrupts (or time is critical).
+      b.enemy=null;b.fireTarget=null;b.fireShots=0;b.path=[];
+      b.walking=false;b.crouch=true;
+      const aimTarget=breach.bomb.position||breach.site;
+      b.yaw=turnToward(b.yaw,angleTo(b,aimTarget),turnSpeed*dt);
+      return;
+    }
+    if(breach?.action?.actor===b){b.crouch=false;b.think=0;}
     const meleeNow=isMelee(wNow.id);
     if(knifeMode||meleeNow){
       resolveBotStrike(b);
       if(state.phase!=='playing')return;
     }
-    const isPro=skill===skills.pro;
-    const isHell=skill===skills.hell||isPro;
-    const turnSpeed=(5.2+(1-skill.response)*5.8)*(isPro?1.20:1);
     // Soft separation so teammates do not clump or body-block the player.
     let sepX=0,sepZ=0;
     for(const u of units){
@@ -1617,18 +1629,6 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     if(sepX||sepZ){const mag=Math.hypot(sepX,sepZ);move(b,sepX/mag*Math.min(1,mag)*1.4*dt,sepZ/mag*Math.min(1,mag)*1.4*dt);}
     const reloadingNow=b.reloadUntil>clock;
-    if(breach?.phase==='prep'){
-      b.walking=false;b.crouch=false;
-      b.yaw=turnToward(b.yaw,breach.sideOf(b.team)===0?0:Math.PI,5*dt);
-      return;
-    }
-    if(breach?.action?.actor===b){
-      // Bot actively planting or defusing: hold crouch & stay still until finished or interrupted
-      b.walking=false;b.crouch=true;b.fireTarget=null;b.fireShots=0;
-      const aimTarget=breach.bomb.position||world.site;
-      b.yaw=turnToward(b.yaw,angleTo(b,aimTarget),turnSpeed*dt);
-      return;
-    }
     // Tactical breach smoke usage: attackers smoke defender holds when entering A; defenders smoke bomb to defuse
     if(breach&&breach.phase==='live'&&!reloadingNow&&b.inventory[3]?.ammo>0&&b.shot<=0&&world.smokeTargets){
       const {bomb,site,attack}=breach;
@@ -1641,7 +1641,10 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
       if(smokeGoal){
         b.inventory[3].ammo=0;b.shot=Math.max(b.shot,.55);
-        toss(b,new T.Vector3(smokeGoal.x-b.x,2.6,smokeGoal.z-b.z).normalize());
+        const y0=b.y+eyeHeight(b)-.13,y1=(smokeGoal.y??0)+.2,flight=1.15;
+        const throwVec=new T.Vector3((smokeGoal.x-b.x)/1.12,(y1-y0+6*flight*flight)/flight-3.2,(smokeGoal.z-b.z)/1.12);
+        const spd=clamp(throwVec.length(),2.8,13.2);
+        toss(b,throwVec.normalize(),spd);
       }
     }
     // Solo respawns can reuse the same actor object. Forget the old target
@@ -1656,7 +1659,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         const dx=e.x-b.x,dz=e.z-b.z,r=Math.hypot(dx,dz);
         if(r>skill.sight)continue;
         const front=(-Math.sin(b.yaw)*dx-Math.cos(b.yaw)*dz)/Math.max(.01,r);
-        const aware=front>Math.cos(skill.fov)||r<8||e.radarT>0||(e===b.lastAttacker&&clock-b.hurtAt<3.5);
+        const aware=front>Math.cos(skill.fov*.5)||r<(e.quiet?3.0:8)||e.radarT>0||(e===b.lastAttacker&&clock-b.hurtAt<3.5);
         if(!aware||(!visible(b,e)&&!(!reloadingNow&&b.crouch&&visible(b,e,true))))continue;
         let sc=52-r;
         if(e.shield>0)sc-=65;
@@ -1672,7 +1675,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         // Share target intel with nearby teammates.
         for(const mate of bots){
           if(isAlly(b,mate)&&mate.alive&&!mate.enemy&&Math.hypot(mate.x-b.x,mate.z-b.z)<14){
-            mate.lastHeard={x:bestFoe.x,z:bestFoe.z,t:clock};
+            mate.lastHeard={x:bestFoe.x,y:bestFoe.y,z:bestFoe.z,t:clock};
           }
         }
         // Seek cover if low HP or reloading under fire.
@@ -1714,7 +1717,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       if(knifeMode||meleeNow){
         b.crouch=false;
         if(clock>=b.strafeAt){b.strafeDir*=-1;b.strafeAt=clock+.42+Math.random()*.7;}
-        const speed=3.65*def.speed*(b.strike?.35:b.tag>0?.65:1);
+        const speed=(4.85+skill.strafe*.65)*def.speed*(b.strike?.40:b.tag>0?.65:1);
         const fwdX=-Math.sin(b.yaw),fwdZ=-Math.cos(b.yaw);
         const sideX=Math.cos(b.yaw)*b.strafeDir,sideZ=-Math.sin(b.yaw)*b.strafeDir;
         const baitBack=!b.strike&&b.shot>.16&&range<def.reach*1.2;
@@ -1777,30 +1780,30 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       const pref=botWeaponRange(w.id);
       const wantCrouch=(sniper&&range>13)||(range>16&&b.burst.count>=2&&skill.strafe<.65);
       b.crouch=reloading||(wantCrouch&&visibleCrouched(b,foe));
+      const wideSwinging=clock<(b.swingUntil||0)&&!reloading&&!b.crouch&&!sniper;
       let moveSpd=0;
       // If retreating to cover while low HP or reloading, follow cover path while still facing threat.
       if((b.hp<38||reloading)&&b.path.length&&clock<b.coverUntil){
         const q=b.path[0],dx=q.x-b.x,dz=q.z-b.z,dist=Math.hypot(dx,dz);
         if(dist<.18)b.path.shift();
-        else{const spd=dt*(b.tag>0?.55:1)*3.1;move(b,dx/dist*Math.min(spd,dist),dz/dist*Math.min(spd,dist));b.walking=true;moveSpd=spd/Math.max(1e-4,dt);}
+        else{const spd=dt*(b.tag>0?.55:1)*(b.crouch?.55:1)*4.35*def.speed;move(b,dx/dist*Math.min(spd,dist),dz/dist*Math.min(spd,dist));b.walking=true;moveSpd=spd/Math.max(1e-4,dt);}
       }else{
         // Counter-strafe to steady aim before AWM shots and (on high skill) rifle/Deagle bursts,
         // while letting wide swings (大拉) carry full lateral momentum before stopping to fire.
-        const wideSwinging=clock<(b.swingUntil||0)&&!reloading&&!b.crouch&&!sniper;
         const steadySniper=sniper&&!reloading&&aligned&&(settling||b.shot<=.22)&&w.ammo>0;
-        const steadyRifle=!wideSwinging&&!sniper&&w.id!=='mp5'&&!reloading&&aligned&&foe.shield<=0&&b.shot<=(isPro?.08:isHell?.07:.05)&&w.ammo>0&&skill.strafe>=.60;
+        const steadyRifle=!wideSwinging&&!sniper&&w.id!=='mp5'&&!reloading&&aligned&&foe.shield<=0&&b.shot<=(isPro?.09:isHell?.08:.065)&&w.ammo>0&&skill.strafe>=.60;
         const steadyAim=steadySniper||steadyRifle;
         if(!wideSwinging&&clock>=b.strafeAt){b.strafeDir*=-1;b.strafeAt=clock+(isPro?.36:isHell?.45:.55)+Math.random()*(isPro?.52:isHell?.68:.95);}
         const activeDir=wideSwinging?(b.swingDir||b.strafeDir):b.strafeDir;
-        const strafeSpd=steadyAim?0:(wideSwinging?(3.6+skill.strafe*.95):(1.15+skill.strafe*2.15))*def.speed*(b.crouch?.45:1)*(b.tag>0?.55:1);
+        const strafeSpd=steadyAim?0:(wideSwinging?(4.45+skill.strafe*1.10):(1.55+skill.strafe*2.45))*def.speed*(b.crouch?.45:1)*(b.tag>0?.55:1);
         let mx=Math.cos(b.yaw)*activeDir*strafeSpd,mz=-Math.sin(b.yaw)*activeDir*strafeSpd;
         const fwdX=-Math.sin(b.yaw),fwdZ=-Math.cos(b.yaw);
         if(!steadyAim&&!wideSwinging){
-          if(range<pref.min&&!inSpawnZone(b)){mx-=fwdX*1.6;mz-=fwdZ*1.6;}
-          else if(range>pref.max&&!sniper){mx+=fwdX*1.85;mz+=fwdZ*1.85;}
+          if(range<pref.min&&!inSpawnZone(b)){mx-=fwdX*2.2;mz-=fwdZ*2.2;}
+          else if(range>pref.max&&!sniper){mx+=fwdX*2.45;mz+=fwdZ*2.45;}
         }
         // Fan out laterally when a teammate is right ahead so 8v8 lanes spread into firing lines instead of stacking.
-        if(!wideSwinging&&friendlyInLine(b,foe.x,foe.z,range,4.0,.52)){mx+=Math.cos(b.yaw)*activeDir*2.2;mz+=-Math.sin(b.yaw)*activeDir*2.2;}
+        if(!wideSwinging&&friendlyInLine(b,foe.x,foe.z,range,4.0,.52)){mx+=Math.cos(b.yaw)*activeDir*2.5;mz+=-Math.sin(b.yaw)*activeDir*2.5;}
         const oldX=b.x,oldZ=b.z;
         if(wideSwinging&&b.y>.2){
           const probeX=b.x+mx*Math.max(dt,.06),probeZ=b.z+mz*Math.max(dt,.06);
@@ -1810,7 +1813,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         const moved=Math.hypot(b.x-oldX,b.z-oldZ);
         moveSpd=dt>1e-5?moved/dt:0;
         b.walking=moved>dt*.25;
-        if(wideSwinging&&moved<dt*.9){b.swingUntil=0;b.fireAt=Math.min(b.fireAt,clock+.04);b.shot=Math.min(b.shot,.04);}
+        if(wideSwinging&&moved<dt*1.2){b.swingUntil=0;b.fireAt=Math.min(b.fireAt,clock+.04);b.shot=Math.min(b.shot,.04);}
         else if(!wideSwinging&&moved<dt*.15&&strafeSpd>.2){b.strafeDir*=-1;b.strafeAt=clock+.5;}
       }
       if(!reloading&&b.slot===0&&sniper&&range<9.5&&b.shot>.65&&foe.shield<=0&&b.inventory[1]?.ammo>0){
@@ -1826,9 +1829,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           const flinchErr=(b.flinch||0)*(isPro?.020:.038);
           const airLagY=foeAirborne&&foe===p?-jumpVel*.06:0;
           // Opening shots dial in onto torso before escalating headshot pressure; strafing and hit-flinch disrupt head lock.
-          const shotRamp=isPro?(shotIdx===0?.65:shotIdx===1?.92:1):(shotIdx===0?.34:shotIdx===1?.72:1);
-          const moveHeadScale=(foeAirborne?(isPro?.58:.45):1)/(1+foeSpeed*(isPro?.055:.09));
-          const flinchHeadScale=b.flinch>0?Math.max(isPro?.48:.28,1-b.flinch*(isPro?1.3:2.0)):1;
+          const shotRamp=isPro?(shotIdx===0?.65:shotIdx===1?.92:1):isHell?(shotIdx===0?.48:shotIdx===1?.82:1):(shotIdx===0?.34:shotIdx===1?.72:1);
+          const moveHeadScale=(foeAirborne?(isPro?.58:.45):1)/(1+foeSpeed*(isPro?.055:isHell?.072:.09));
+          const flinchHeadScale=b.flinch>0?Math.max(isPro?.48:isHell?.38:.28,1-b.flinch*(isPro?1.3:isHell?1.6:2.0)):1;
           let aimHead=headshotMode||Math.random()<skill.head*shotRamp*moveHeadScale*flinchHeadScale;
           const botEyeY=b.y+eyeHeight(b);
           const headTargetY=foe.y+airLagY+(foe.crouch?1.06:1.63);
@@ -1836,6 +1839,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           let targetY=aimHead?headTargetY:bodyTargetY;
           // Cover-aware vertical aim: if low cover/window sill blocks torso shots, lift aim to the exposed upper chest or head.
           if(!clearPointSight(b,botEyeY,foe,targetY)){
+            if(headshotMode)return;
             if(!aimHead){
               const upperChestY=foe.y+airLagY+(foe.crouch?1.00:1.40);
               if(clearPointSight(b,botEyeY,foe,upperChestY))targetY=upperChestY;
@@ -1851,18 +1855,24 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           const distScale=isPro?(.62+Math.min(range,36)/61):isHell?(.68+Math.min(range,36)/52):(.72+Math.min(range,36)/44);
           const errRad=(skill.miss*(b.crouch?.78:1)*.052*sniperScale*firstShotScale+airPenalty*.045+moveErr+flinchErr)*distScale;
           const aimErrX=(Math.random()-.5)*2*errRad,aimErrY=(Math.random()-.5)*1.7*errRad;
-          const botMoveSpeed=b.walking?Math.min(moveSpd,skill.strafe*1.6):0;
-          const spread=firingCone(def,b.burst,{speed:botMoveSpeed,grounded:!b.fall,crouch:b.crouch,scoped:!!def.scopeSettle,ads:w.id!=='mp5'});
+          const botMoveSpeed=moveSpd;
+          const botAds=w.id!=='mp5'&&!wideSwinging&&moveSpd<2.2;
+          const spread=firingCone(def,b.burst,{speed:botMoveSpeed,grounded:!b.fall,crouch:b.crouch,scoped:!!def.scopeSettle,ads:botAds});
           const offset=spreadOffset(spread);
-          const recoilPitch=b.burst.pitch*(aimHead?(isPro?.72:1):(isPro?.74:.72));
+          const recoilPitch=b.burst.pitch*(headshotMode?(isPro?.35:isHell?.45:.58):(aimHead?(isPro?.72:isHell?.84:1):(isPro?.74:.72)));
           rot.set(aimPitch+recoilPitch+offset.y+aimErrY,b.yaw+b.burst.yaw+offset.x+aimErrX,0,'YXZ');
-          dir.set(0,0,-1).applyEuler(rot);w.ammo--;shot(b,dir,w.id);recordShot(b.burst,def,clock,w.id!=='mp5',b.crouch);
+          dir.set(0,0,-1).applyEuler(rot);w.ammo--;shot(b,dir,w.id);recordShot(b.burst,def,clock,botAds,b.crouch);
           b.fireShots=shotIdx+1;
           b.burstLeft=(b.burstLeft||3)-1;
           const autoGun=['ak47','m4a1','mp5'].includes(w.id);
           if(autoGun&&b.burstLeft<=0){
-            b.burstLeft=isHell?(3+Math.floor(Math.random()*2)):(3+Math.floor(Math.random()*3));
-            b.shot=def.interval+(isPro?.08:isHell?.13:.16)+skill.response*(isPro?.22:isHell?.30:.38);
+            if(headshotMode){
+              b.burstLeft=isHell?2:(Math.random()<.55?1:2);
+              b.shot=def.interval+(isPro?.07:isHell?.11:.15)+skill.response*(isPro?.18:isHell?.24:.30);
+            }else{
+              b.burstLeft=isHell?(3+Math.floor(Math.random()*2)):(3+Math.floor(Math.random()*3));
+              b.shot=def.interval+(isPro?.08:isHell?.13:.16)+skill.response*(isPro?.22:isHell?.30:.38);
+            }
             // Between rifle bursts, occasionally wide-step laterally to break the opponent's crosshair placement.
             if(w.id!=='mp5'&&skill.strafe>=.60&&!b.crouch&&range>4.5&&range<24){
               const reSwingChance=(b.style==='aggressive'||b.style==='roamer')?.46:.34;
@@ -1926,7 +1936,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }
       b.stuckPos={x:b.x,z:b.z};b.stuckAt=clock+.65;
     }
-    let remaining=dt*(b.tag>0?.55:1)*((knifeMode||meleeNow)?(3.75+(b.id%3)*.18)*arsenal[wNow.id].speed:(b.crouch?2.0:b.role==='flanker'?3.35:2.95+(b.id%3)*.16));
+    let remaining=dt*(b.tag>0?.55:1)*((knifeMode||meleeNow)?(5.05+(b.id%3)*.20):(b.crouch?2.25:b.role==='flanker'?4.85:4.30+(b.id%3)*.18))*arsenal[wNow.id].speed;
     while(remaining>0 && b.path.length){
       const q=b.path[0], dx=q.x-b.x,dz=q.z-b.z,dist=Math.hypot(dx,dz);
       if(dist<.12){b.path.shift();continue;}
@@ -1936,6 +1946,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       move(b,dx/dist*step,dz/dist*step);
       b.walking=true;remaining-=step;
       if(dist<=step+.02)b.path.shift();
+    }
+    }finally{
+      if(dt>1e-5){b.vx=(b.x-startX)/dt;b.vz=(b.z-startZ)/dt;}
     }
   }
   function clearKeys(){fireTap=altTap=false;for(const k in keys)keys[k]=false;}
@@ -2005,18 +2018,16 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     state.spectating=mate?.name??'';
   }
   function botWantsBreach(actor,kind){
-    // Don't blindly plant/defuse mid-gunfight unless time is critical
-    const foe=actor.enemy;
-    const immediateThreat=foe?.alive&&visible(actor,foe)&&Math.hypot(actor.x-foe.x,actor.z-foe.z)<(kind==='plant'?9.2:12.0);
-    if(kind==='defuse'){
-      if(breach.remaining<=breachRules.defuse+2.8)return true;
-      return !immediateThreat;
+    // Don't blindly plant/defuse mid-gunfight unless time is critical.
+    if(kind==='defuse'&&breach.remaining<=breachRules.defuse+2.8)return true;
+    if(kind==='plant'&&breach.remaining<=breachRules.plant+7.0)return true;
+    if(kind!=='plant'&&kind!=='defuse')return false;
+    const committed=breach.action?.actor===actor&&breach.progress>=.50;
+    const maxDist=committed?(kind==='plant'?4.5:6.0):(kind==='plant'?9.2:12.0);
+    for(const u of units){
+      if(u.alive&&isEnemy(actor,u)&&Math.hypot(u.x-actor.x,u.z-actor.z)<maxDist&&visible(actor,u))return false;
     }
-    if(kind==='plant'){
-      if(breach.remaining<=breachRules.plant+7.0)return true;
-      return !immediateThreat;
-    }
-    return false;
+    return true;
   }
   function updateBreach(dt){
     const previousStatus=breach.bomb.status;
@@ -2037,14 +2048,14 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       }else if(ev.type==='planted'){
         c4BeepIn=.08;
         sfx('c4Planted','',ev.position,{volume:1.05});
-        for(const b of bots){b.think=0;b.coverUntil=0;b.lastHeard={x:ev.position.x,z:ev.position.z,t:clock};}
+        for(const b of bots){b.think=0;b.coverUntil=0;b.lastHeard={x:ev.position.x,y:ev.position.y??0,z:ev.position.z,t:clock};}
         emit('breachEvent',{type:'planted',actor:ev.actor.name});
       }else if(ev.type==='defuseStart'){
         sfx('c4DefuseStart','',ev.position,{volume:.92});
         // Nearby attackers hear the defuse click and rush to contest!
         for(const b of bots){
           if(b.alive&&b.team===breach.attack&&Math.hypot(b.x-ev.position.x,b.z-ev.position.z)<20){
-            b.lastHeard={x:ev.position.x,z:ev.position.z,t:clock};
+            b.lastHeard={x:ev.position.x,y:ev.position.y??0,z:ev.position.z,t:clock};
             b.think=0;b.coverUntil=0;
           }
         }
