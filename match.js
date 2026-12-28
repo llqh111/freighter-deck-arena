@@ -1,6 +1,6 @@
 import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=10';
 import * as T from './three.module.js';
-import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=43';
+import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=44';
 import {karambitContactTime} from './karambit-motion.js?v=25';
 import {butterflyContactTime} from './butterfly-motion.js?v=25';
 import {bayonetContactTime} from './bayonet-timing.js?v=3';
@@ -1842,7 +1842,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           const flinchErr=(b.flinch||0)*(isPro?.020:.038);
           const airLagY=foeAirborne&&foe===p?-jumpVel*.06:0;
           // Opening shots dial in onto torso before escalating headshot pressure; strafing and hit-flinch disrupt head lock.
-          const shotRamp=isPro?(shotIdx===0?.65:shotIdx===1?.92:1):isHell?(shotIdx===0?.43:shotIdx===1?.78:1):(shotIdx===0?.34:shotIdx===1?.72:1);
+          const shotRamp=isPro?(shotIdx===0?.65:shotIdx===1?.92:1):isHell?(shotIdx===0?.48:shotIdx===1?.82:1):(shotIdx===0?.34:shotIdx===1?.72:1);
           const moveHeadScale=(foeAirborne?(isPro?.58:.45):1)/(1+foeSpeed*(isPro?.055:isHell?.072:.09));
           const flinchHeadScale=b.flinch>0?Math.max(isPro?.48:isHell?.38:.28,1-b.flinch*(isPro?1.3:isHell?1.6:2.0)):1;
           // Suppress head-locking when the bot itself is moving above the precision deadzone (no running head-locks).
