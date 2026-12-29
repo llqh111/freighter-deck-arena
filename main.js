@@ -1,11 +1,11 @@
 import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=71';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=9';
-import {createMatch} from './match.js?v=88';
+import {createMatch} from './match.js?v=89';
 import {createViewModel} from './viewmodel.js?v=123';
 import {isMelee,melees} from './arsenal.js?v=44';
 import {createDeckAudio} from './deck-audio.js?v=82';
-import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=16';
+import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio,parseValorantCode,exportValorantCode} from './crosshair.js?v=16';
 import {createDuelClient} from './duel-client.js?v=59';
 import {createDuelRoom,invited} from './duel-room.js?v=28';
 import {matchRules,matchDuration,isSoloMode,isRivalMode} from './match-rules.js?v=27';
@@ -83,10 +83,24 @@ addEventListener('pointerdown',()=>deckAudio.prime(),{once:true});
 addEventListener('keydown',()=>deckAudio.prime(),{once:true});
 const canvas=$('viewport'), panel=$('panel'), coarse=matchMedia('(pointer:coarse)').matches;
 let renderer,world,match,localMatch,onlineMatch,view, elapsed=0, mode='menu', dialogKind='',lockPending=false, frameDirty=true, lastIdleRender=0;
-let sensitivity=1, sound=true, draggingMouse=false, touchLook=null, locker=0;
+const DECKFIRE_BASE_RAD=0.00205,VALORANT_YAW_RAD=0.07*Math.PI/180,VALORANT_TO_DECKFIRE=VALORANT_YAW_RAD/DECKFIRE_BASE_RAD;
+const valorantToSens=v=>T.MathUtils.clamp(v*VALORANT_TO_DECKFIRE,.005,5);
+const sensToValorant=s=>s/VALORANT_TO_DECKFIRE;
+const fmtValSens=v=>Number(v.toFixed(3)).toString();
+let sensitivity=1, valSensitivity=null, sound=true, draggingMouse=false, touchLook=null, locker=0;
 let pointerLockFailed=false, unadjustedSupported=true, lockToken=0, expectedRelease=false, lockFromUnadjusted=false, lockUsedPromise=false, lockRetryRaf=0;
 let dialogCleanup=null;
-try {sensitivity=Number(localStorage.getItem('df-sensitivity'))||1;sound=localStorage.getItem('df-sound')!=='off';}catch{}
+try {
+  const savedVal=Number(localStorage.getItem('df-val-sens'));
+  if(Number.isFinite(savedVal)&&savedVal>0){
+    valSensitivity=T.MathUtils.clamp(savedVal,.01,8);
+    sensitivity=valorantToSens(valSensitivity);
+  }else{
+    const savedSens=Number(localStorage.getItem('df-sensitivity'));
+    if(Number.isFinite(savedSens)&&savedSens>0)sensitivity=T.MathUtils.clamp(savedSens,.005,5);
+  }
+  sound=localStorage.getItem('df-sound')!=='off';
+}catch{}
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(72,1,.06,550);
 const fly=new T.PerspectiveCamera(51,1,.15,550);
 const icons={
@@ -413,11 +427,62 @@ function controlRows(){
 }
 function settings(){
   stopRebind();
-  let ranges='';for(const [id,name,min,max,step,value] of [['sens','视角灵敏度',.2,3,.05,sensitivity],['fov','视野',65,100,1,prefs.fov],['vol','音量',0,1,.05,prefs.vol]])ranges+='<div class="row"><label for="'+id+'">'+name+'</label><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"><output>'+value+'</output></div>';
-  showDialog('settings','CONTROLS','设置与操作',ranges+selectors(prefs,['wheel','tod','quality'])+'<div class="row"><span>自定义准星</span><button id="openXhFromSet" class="secondary">打开准星工坊</button></div>'+controlRows()+'<div class="row"><span>游戏声音</span><button id="audioToggle" class="secondary">'+(sound?'开启':'关闭')+'</button></div><p class="panelNote">爪刀模型 <a href="https://sketchfab.com/3d-models/low-poly-karambit-bicagi-9f48d6ee01584347ad54df3526170bd9" target="_blank" rel="noopener">OldTÜRK34</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · 已适配握持与材质</p>'+(mode==='paused'?'<div class="actions dialogResumeActions"><button id="settingsResume" type="button" class="primary">返回对局</button><button id="settingsToPause" type="button" class="secondary">返回暂停菜单</button></div>':''));
-  for(const el of panel.querySelectorAll('input'))el.oninput=()=>{
-    el.nextElementSibling.value=el.value;if(el.id==='sens'){sensitivity=+el.value;try{localStorage.setItem('df-sensitivity',sensitivity);}catch{}}
-    else{prefs[el.id]=+el.value;applyPref(el.id);}
+  const curVal=valSensitivity??sensToValorant(sensitivity);
+  const valSyncHtml='<div class="valSyncBox"><div class="valSyncHead"><label for="valSens"><strong>无畏契约灵敏度同步</strong><small>输入无畏契约游戏内灵敏度，1:1 等距转身</small></label><div class="valSyncControls"><input type="number" id="valSens" min="0.01" max="8" step="0.001" inputmode="decimal" placeholder="如 0.35" value="'+fmtValSens(curVal)+'"><button id="valFovSync" type="button" class="secondary valFovBtn" title="无畏契约 16:9 固定水平 FOV 103° 对应垂直 FOV 70.53°"'+(prefs.fov===71?' aria-pressed="true"':'')+'>同步视野 71°</button></div></div><p class="valSyncMeta" id="valSyncMeta"></p></div>';
+  let ranges='';for(const [id,name,min,max,step,value,out] of [['sens','视角灵敏度',.05,3,.01,T.MathUtils.clamp(sensitivity,.05,3),sensitivity.toFixed(3)],['fov','视野',65,100,1,prefs.fov,prefs.fov],['vol','音量',0,1,.05,prefs.vol,prefs.vol]])ranges+='<div class="row"><label for="'+id+'">'+name+'</label><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"><output>'+out+'</output></div>';
+  showDialog('settings','CONTROLS','设置与操作',valSyncHtml+ranges+selectors(prefs,['wheel','tod','quality'])+'<div class="row"><span>自定义准星</span><button id="openXhFromSet" class="secondary">打开准星工坊</button></div>'+controlRows()+'<div class="row"><span>游戏声音</span><button id="audioToggle" class="secondary">'+(sound?'开启':'关闭')+'</button></div><p class="panelNote">爪刀模型 <a href="https://sketchfab.com/3d-models/low-poly-karambit-bicagi-9f48d6ee01584347ad54df3526170bd9" target="_blank" rel="noopener">OldTÜRK34</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · 已适配握持与材质</p>'+(mode==='paused'?'<div class="actions dialogResumeActions"><button id="settingsResume" type="button" class="primary">返回对局</button><button id="settingsToPause" type="button" class="secondary">返回暂停菜单</button></div>':''));
+  const valInput=$('valSens'),valMeta=$('valSyncMeta'),sensRange=$('sens'),fovRange=$('fov'),valFovBtn=$('valFovSync');
+  const updateValMeta=()=>{
+    const equiv=valSensitivity??sensToValorant(sensitivity);
+    valMeta.innerHTML=(valSensitivity!==null?'已同步无畏契约 <b>':'当前相当于无畏契约 <b>')+equiv.toFixed(3)+'</b> · 游戏内系数 '+sensitivity.toFixed(3)+'（按 0.07°/count 换算）';
+  };
+  updateValMeta();
+  valInput.oninput=()=>{
+    const raw=parseFloat(valInput.value);
+    if(!Number.isFinite(raw)||raw<=0)return;
+    const clampedVal=T.MathUtils.clamp(raw,.01,8);
+    valSensitivity=clampedVal;
+    sensitivity=valorantToSens(clampedVal);
+    sensRange.value=T.MathUtils.clamp(sensitivity,.05,3);
+    sensRange.nextElementSibling.value=sensitivity.toFixed(3);
+    updateValMeta();
+    try{localStorage.setItem('df-val-sens',String(clampedVal));localStorage.setItem('df-sensitivity',String(sensitivity));}catch{}
+  };
+  valInput.onchange=()=>{
+    const raw=parseFloat(valInput.value);
+    if(!Number.isFinite(raw)||raw<=0){valInput.value=fmtValSens(valSensitivity??sensToValorant(sensitivity));return;}
+    const clampedVal=T.MathUtils.clamp(raw,.01,8);
+    valInput.value=fmtValSens(clampedVal);
+  };
+  valInput.onkeydown=e=>{
+    if(e.key==='Enter'){
+      e.preventDefault();
+      valInput.blur();
+      notify('已同步无畏契约灵敏度 '+fmtValSens(valSensitivity??sensToValorant(sensitivity)));
+    }
+  };
+  valFovBtn.onclick=()=>{
+    prefs.fov=71;
+    fovRange.value='71';
+    fovRange.nextElementSibling.value='71';
+    applyPref('fov');
+    valFovBtn.setAttribute('aria-pressed','true');
+    notify('已同步无畏契约视野（垂直 FOV 71° ≈ 16:9 水平 103°）');
+  };
+  for(const el of panel.querySelectorAll('input[type=range]'))el.oninput=()=>{
+    if(el.id==='sens'){
+      sensitivity=+el.value;
+      valSensitivity=null;
+      el.nextElementSibling.value=sensitivity.toFixed(3);
+      valInput.value=fmtValSens(sensToValorant(sensitivity));
+      updateValMeta();
+      try{localStorage.setItem('df-sensitivity',String(sensitivity));localStorage.removeItem('df-val-sens');}catch{}
+    }else{
+      el.nextElementSibling.value=el.value;
+      prefs[el.id]=+el.value;
+      applyPref(el.id);
+      if(el.id==='fov')valFovBtn.setAttribute('aria-pressed',String(prefs.fov===71));
+    }
   };bindPrefs();
   for(const btn of panel.querySelectorAll('.kbBtn'))btn.onclick=e=>{
     e.stopPropagation();
@@ -445,6 +510,64 @@ function settings(){
     if(sticky)sticky.before(download);else $('panelContent').append(download);
   }
   $('audioToggle').onclick=()=>{sound=!sound;setSound();$('audioToggle').textContent=sound?'开启':'关闭';};
+}
+function openValTrainer(inGame=false){
+  if(inGame){if(mode==='playing')match.pause();setMode('paused');release();}
+  const curVal=valSensitivity??sensToValorant(sensitivity);
+  const curXhCode=exportValorantCode(crosshairCfg);
+  const html=
+    '<div class="vtSec">'+
+      '<div class="vtSecHead"><strong>硬件手感一站式同步</strong><small>灵敏度 · 视野 71° · 无畏准星码</small></div>'+
+      '<div class="vtRow"><label for="vtSens">无畏灵敏度</label><input type="number" id="vtSens" min="0.01" max="8" step="0.001" inputmode="decimal" placeholder="如 0.35" value="'+fmtValSens(curVal)+'"><button id="vtFov" type="button" class="secondary vtMiniBtn"'+(prefs.fov===71?' aria-pressed="true"':'')+'>'+(prefs.fov===71?'视野已对齐 71°':'同步视野 71°')+'</button></div>'+
+      '<p class="vtHint" id="vtSensHint"></p>'+
+      '<div class="vtRow"><label for="vtXhCode">无畏准星码</label><input type="text" id="vtXhCode" placeholder="粘贴无畏契约准星代码 0;s;1;P;..." spellcheck="false" value="'+curXhCode.replace(/"/g,'&quot;')+'"><button id="vtXhApply" type="button" class="secondary vtMiniBtn">导入</button><button id="vtXhStudio" type="button" class="secondary vtMiniBtn">微调</button></div>'+
+      '<p class="vtHint" id="vtXhHint">直接粘贴无畏契约导出的准星代码，点「导入」即可 1:1 生效。</p>'+
+    '</div>'+
+    (inGame?'<div class="actions dialogResumeActions"><button id="vtResume" type="button" class="primary">返回对局</button><button id="vtToPause" type="button" class="secondary">返回暂停菜单</button></div>':'<div class="actions"><button id="vtDone" type="button" class="primary">完成</button></div>');
+  showDialog('valTrain','VALORANT SYNC','无畏手感同步',html);
+  const sensInput=$('vtSens'),sensHint=$('vtSensHint'),fovBtn=$('vtFov'),xhInput=$('vtXhCode'),xhHint=$('vtXhHint');
+  const syncSensHint=()=>{
+    const eq=valSensitivity??sensToValorant(sensitivity);
+    sensHint.innerHTML='已对齐无畏灵敏度 <b>'+eq.toFixed(3)+'</b>（游戏内系数 '+sensitivity.toFixed(3)+' · 按 0.07°/count 1:1 换算 cm/360）· 当前视野 <b>'+prefs.fov+'°</b>';
+  };
+  syncSensHint();
+  sensInput.oninput=()=>{
+    const raw=parseFloat(sensInput.value);
+    if(!Number.isFinite(raw)||raw<=0)return;
+    const clamped=T.MathUtils.clamp(raw,.01,8);
+    valSensitivity=clamped;sensitivity=valorantToSens(clamped);
+    try{localStorage.setItem('df-val-sens',String(clamped));localStorage.setItem('df-sensitivity',String(sensitivity));}catch{}
+    syncSensHint();
+  };
+  sensInput.onchange=()=>{
+    const raw=parseFloat(sensInput.value);
+    sensInput.value=fmtValSens((!Number.isFinite(raw)||raw<=0)?(valSensitivity??sensToValorant(sensitivity)):T.MathUtils.clamp(raw,.01,8));
+  };
+  sensInput.onkeydown=e=>{
+    if(e.key==='Enter'){e.preventDefault();sensInput.blur();notify('已同步无畏契约灵敏度 '+fmtValSens(valSensitivity??sensToValorant(sensitivity)));}
+  };
+  fovBtn.onclick=()=>{
+    prefs.fov=71;applyPref('fov');
+    fovBtn.setAttribute('aria-pressed','true');fovBtn.textContent='视野已对齐 71°';
+    syncSensHint();
+    notify('已同步无畏契约视野（垂直 71° ≈ 16:9 水平 103°）');
+  };
+  const applyXh=()=>{
+    const parsed=parseValorantCode(xhInput.value.trim());
+    if(!parsed){xhHint.textContent='准星代码格式无效，请确认是从无畏契约复制的完整代码（以 0; 开头）。';return;}
+    crosshairCfg=saveCrosshair(parsed);updateCrosshair();
+    xhHint.textContent='已成功导入无畏契约准星并立即生效。';
+    notify('已导入无畏契约准星');
+  };
+  $('vtXhApply').onclick=applyXh;
+  xhInput.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyXh();}};
+  $('vtXhStudio').onclick=crosshairStudio;
+  if(inGame){
+    $('vtResume').onclick=resume;
+    $('vtToPause').onclick=pauseUI;
+  }else if($('vtDone')){
+    $('vtDone').onclick=closePanel;
+  }
 }
 function openCareerDialog(activeTab='overview'){
   const p=careerStore.getProfile();
@@ -520,6 +643,7 @@ $('modePick').onclick=()=>{
   panel.querySelector('[data-pref=mode][aria-pressed=true]')?.focus();
 };
 $('battleSetup').onclick=setup;$('friendLobby').onclick=()=>duelRoom.open();$('armory').onclick=()=>armory(false);$('openCrosshair').onclick=crosshairStudio;
+if($('openValTrain'))$('openValTrain').onclick=()=>openValTrainer(false);
 if($('openCareer'))$('openCareer').onclick=()=>openCareerDialog('overview');
 summary();
 $('controls').onclick=$('options').onclick=settings;
@@ -822,10 +946,10 @@ function pauseUI(){
   const botSwap=m==='duel'&&!onlineMatch;
   const swapButton='<button id="inLoadout" class="secondary">'+swapLabel+'</button>';
   const fpsBanner=renderFpsAdviceBanner();
-  showDialog('pause','MATCH MENU',onlineMatch?'好友对局进行中':'对局已暂停',fpsBanner+'<div class="actions"><button id="resume" class="primary">继续对局</button>'+swapButton+(botSwap?'<button id="inBotWeapon" class="secondary">电脑武器</button>':'')+'<button id="inCrosshair" class="secondary">自定义准星</button><button id="inBoard" class="secondary">查看战绩</button><button id="inSettings" class="secondary">设置与操作</button><button id="leave" class="secondary">返回甲板首页</button></div>');
+  showDialog('pause','MATCH MENU',onlineMatch?'好友对局进行中':'对局已暂停',fpsBanner+'<div class="actions"><button id="resume" class="primary">继续对局</button>'+swapButton+(botSwap?'<button id="inBotWeapon" class="secondary">电脑武器</button>':'')+'<button id="inValTrain" class="secondary">无畏同步</button><button id="inCrosshair" class="secondary">自定义准星</button><button id="inBoard" class="secondary">查看战绩</button><button id="inSettings" class="secondary">设置与操作</button><button id="leave" class="secondary">返回甲板首页</button></div>');
   bindFpsAdviceBanner();
   if(swapButton)$('inLoadout').onclick=()=>armory(true);
-  if(botSwap)$('inBotWeapon').onclick=botWeapon;$('inCrosshair').onclick=crosshairStudio;$('inBoard').onclick=()=>{showDialog('board','SCOREBOARD',match.state.solo?'个人排行':'团队战绩',board(match.state)+'<div class="actions dialogResumeActions"><button id="boardResume" type="button" class="primary">返回对局</button><button id="boardToPause" type="button" class="secondary">返回暂停菜单</button></div>');$('boardResume').onclick=resume;$('boardToPause').onclick=pauseUI;};$('resume').onclick=resume;$('inSettings').onclick=settings;$('leave').onclick=toMenu;
+  if(botSwap)$('inBotWeapon').onclick=botWeapon;$('inValTrain').onclick=()=>openValTrainer(true);$('inCrosshair').onclick=crosshairStudio;$('inBoard').onclick=()=>{showDialog('board','SCOREBOARD',match.state.solo?'个人排行':'团队战绩',board(match.state)+'<div class="actions dialogResumeActions"><button id="boardResume" type="button" class="primary">返回对局</button><button id="boardToPause" type="button" class="secondary">返回暂停菜单</button></div>');$('boardResume').onclick=resume;$('boardToPause').onclick=pauseUI;};$('resume').onclick=resume;$('inSettings').onclick=settings;$('leave').onclick=toMenu;
 }
 function dismiss(fromCancel=false){
   if(dialogKind==='duelRoom'){duelRoom.leave();closePanel();return;}

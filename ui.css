@@ -516,3 +516,34 @@ dialog#panel[data-dialog="end"] .fullStatsDrawer summary{cursor:pointer;font-siz
   dialog#panel[data-dialog="end"] .settleActions{margin-top:6px;gap:6px;padding-bottom:2px}
   dialog#panel[data-dialog="end"] .settleActions button{padding:7px 11px;font-size:13px}
 }
+.valSyncBox{margin:0 0 12px;padding:11px 12px 9px;background:#101c22cc;border:1px solid #ffffff26;border-left:3px solid var(--gold);border-radius:2px}
+.valSyncHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.valSyncHead label{display:flex;flex-direction:column;gap:2px;color:var(--ink);font-size:14px}
+.valSyncHead label strong{color:var(--gold);letter-spacing:.3px}
+.valSyncHead label small{font-size:11.5px;color:#aebfc0}
+.valSyncControls{display:flex;align-items:center;gap:6px}
+#valSens{width:92px;padding:6px 8px;background:#0b151a;border:1px solid #7c8d94;border-radius:2px;color:var(--ink);font:700 15px Consolas,monospace;text-align:center}
+#valSens:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 2px #ffc04c44}
+.valFovBtn{padding:6px 9px;font-size:12px;white-space:nowrap}
+.valFovBtn[aria-pressed="true"]{color:var(--gold);border-color:var(--gold);background:#38382c}
+.valSyncMeta{margin:7px 0 0;font-size:12px;line-height:1.5;color:#b8c7c6}
+.valSyncMeta b{color:var(--ice);font-family:Consolas,monospace}
+
+/* Valorant Hardware Feel Sync Panel */
+#menu .armoryBar .valTrainBtn{color:var(--gold);font-weight:700}
+#menu .armoryBar .valTrainBtn:hover{color:#ffe08a}
+dialog[data-dialog="valTrain"]{width:min(520px,92vw)}
+.vtSec{margin:0 0 12px;padding:12px;background:#101c22cc;border:1px solid #ffffff24;border-left:3px solid var(--gold);border-radius:2px}
+.vtSecHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+.vtSecHead strong{font-size:14px;color:var(--gold);letter-spacing:.4px}
+.vtSecHead small{font-size:11.5px;color:#aebfc0}
+.vtRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
+.vtRow:first-of-type{margin-top:0}
+.vtRow label{font-size:13px;color:#d6e0dc;min-width:74px}
+.vtRow input[type="number"],.vtRow input[type="text"]{flex:1;min-width:96px;padding:6px 8px;background:#0b151a;border:1px solid #7c8d94;border-radius:2px;color:var(--ink);font:600 13.5px Consolas,monospace}
+.vtRow input[type="number"]{flex:0 0 92px;text-align:center;font-size:15px}
+.vtRow input:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 2px #ffc04c44}
+.vtMiniBtn{padding:6px 10px;font-size:12px;white-space:nowrap}
+.vtMiniBtn[aria-pressed="true"]{color:var(--gold);border-color:var(--gold);background:#38382c}
+.vtHint{margin:6px 0 0;font-size:12px;line-height:1.5;color:#b8c7c6}
+.vtHint b{color:var(--ice);font-family:Consolas,monospace}

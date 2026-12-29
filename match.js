@@ -677,7 +677,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       a.respawnCount=(a.respawnCount||0)+1;
       a.lastRespawnAt=clock;
     }
-    a.strike=null;a.scopeTarget=null;a.fireTarget=null;a.fireShots=0;a.lastSniperSpot=null;a.swingUntil=0;a.swingDir=0;
+    a.strike=null;a.scopeTarget=null;a.fireTarget=null;a.fireShots=0;a.lastSniperSpot=null;a.swingUntil=0;a.swingDir=0;a.swingGoal=0;a.swingTraveled=0;a.swingKind='';a.swingSpd=0;a.swingStopUntil=0;a.jiggleReady=0;a.repeekUntil=0;
     if(breach){
       a.inventory[3].ammo=0;
       a.routeIndex=0;
@@ -1331,34 +1331,99 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(id==='deagle')return {min:5,max:16};
     return {min:9.5,max:23};
   }
-  function pickWideSwingDir(b,aimYaw,preferFlip=false){
+  function pickWideSwingDir(b,aimYaw,preferFlip=false,minClearance=1.05){
     const rx=Math.cos(aimYaw),rz=-Math.sin(aimYaw);
     let preferred=0;
     if(preferFlip&&b.strafeDir){
       preferred=Math.random()<.65?-b.strafeDir:b.strafeDir;
-    }else if(b.path?.length){
-      const q=b.path[0],dx=q.x-b.x,dz=q.z-b.z,len=Math.hypot(dx,dz);
-      if(len>.15){
-        const lat=(dx*rx+dz*rz)/len;
-        if(Math.abs(lat)>.24)preferred=Math.sign(lat);
+    }else{
+      const vLat=(b.vx||0)*rx+(b.vz||0)*rz;
+      if(Math.abs(vLat)>.55){
+        preferred=Math.sign(vLat);
+      }else if(b.path?.length){
+        const q=b.path[0],dx=q.x-b.x,dz=q.z-b.z,len=Math.hypot(dx,dz);
+        if(len>.15){
+          const lat=(dx*rx+dz*rz)/len;
+          if(Math.abs(lat)>.22)preferred=Math.sign(lat);
+        }
       }
     }
     const clearance=s=>{
       eye.set(b.x,b.y+1.1,b.z);aim.set(rx*s,0,rz*s);
-      const d=wallDistance(eye,aim,2.2);
-      if(d<1.05)return 0;
+      const d=wallDistance(eye,aim,2.6);
+      if(d<minClearance)return 0;
       if(b.y>.2){
-        const tx=b.x+rx*s*1.05,tz=b.z+rz*s*1.05;
+        const probe=Math.min(d,1.35);
+        const tx=b.x+rx*s*probe,tz=b.z+rz*s*probe;
         if(Math.abs(treadHeight(tx,tz,treadGrid,b.y+STEP)-b.y)>.35)return 0;
       }
       return d;
     };
     const cPos=clearance(1),cNeg=clearance(-1);
-    if(preferred>0&&cPos>=1.05)return 1;
-    if(preferred<0&&cNeg>=1.05)return -1;
-    if(cPos<1.05&&cNeg<1.05)return 0;
-    if(cPos>=1.05&&cNeg>=1.05)return Math.abs(cPos-cNeg)>.35?(cPos>cNeg?1:-1):(Math.random()<.5?1:-1);
-    return cPos>=1.05?1:-1;
+    if(preferred>0&&cPos>=minClearance)return {dir:1,clearance:cPos};
+    if(preferred<0&&cNeg>=minClearance)return {dir:-1,clearance:cNeg};
+    if(cPos<minClearance&&cNeg<minClearance)return null;
+    if(cPos>=minClearance&&cNeg>=minClearance){
+      const dir=Math.abs(cPos-cNeg)>.35?(cPos>cNeg?1:-1):(Math.random()<.5?1:-1);
+      return {dir,clearance:dir>0?cPos:cNeg};
+    }
+    return cPos>=minClearance?{dir:1,clearance:cPos}:{dir:-1,clearance:cNeg};
+  }
+  function startCornerPeek(b,foe,aimYaw,w,range,isPro,isHell,isRepeek=false){
+    const def=arsenal[w.id];
+    const highSkill=skill.strafe>=.60;
+    const canJiggle=highSkill&&!isRepeek&&clock>=(b.jiggleReady||0)&&b.hp>=42&&!b.fall&&b.coverUntil<=clock&&!b.trade&&!(breach&&(breach.bomb.carrier===b||breach.remaining<12));
+    // Randomized Valorant corner-peek mix: ~45% Wide Swing, ~35% Tight Peek, ~20% Jiggle -> Re-peek (high difficulty).
+    const roll=Math.random();
+    if(canJiggle&&roll<.20){
+      const cover=navigator.findCover(b.x,b.z,foe.x,foe.y,foe.z,wallDistance,2.4,b.y,true);
+      if(cover&&!visible(foe,cover)&&Math.hypot(cover.x-b.x,cover.z-b.z)<=2.35){
+        const rx=Math.cos(aimYaw),rz=-Math.sin(aimYaw);
+        const outPick=pickWideSwingDir(b,aimYaw,false,.55);
+        const outDir=outPick?outPick.dir:(((b.x-cover.x)*rx+(b.z-cover.z)*rz)>=0?1:-1);
+        b.peek={
+          cover,target:foe.id,entry:{x:b.x,z:b.z},until:clock+1.55,
+          jiggle:true,pauseDur:.20+Math.random()*.15,
+          flashUntil:clock+.05+Math.random()*.035,outDir,aimYaw
+        };
+        b.jiggleReady=clock+2.4;b.peekReady=clock+2.4;
+        b.fireTarget=null;b.fireShots=0;b.swingUntil=0;b.swingStopUntil=0;b.path=[];
+        return 'jiggle';
+      }
+    }
+    const wantWide=canJiggle?(roll<.65):(roll<.5625);
+    if(wantWide){
+      const pick=pickWideSwingDir(b,aimYaw,false,1.15);
+      if(pick){
+        const goal=clamp(1.4+Math.random()*.7,1.0,Math.max(1.0,pick.clearance-.22));
+        const spd=(w.id==='mp5'?4.95:(5.30+skill.strafe*.25))*(isRepeek?(.95+Math.random()*.08):1);
+        const estDur=goal/Math.max(2.4,spd*def.speed);
+        b.swingDir=pick.dir;b.strafeDir=pick.dir;b.swingKind='wide';
+        b.swingGoal=goal;b.swingTraveled=0;b.swingSpd=spd;
+        b.swingUntil=clock+estDur+.22;b.swingStopUntil=0;
+        b.strafeAt=b.swingUntil+.32+Math.random()*.38;
+        if(w.id!=='mp5'){
+          b.burstLeft=isHell?2:(Math.random()<.65?2:3);
+          b.fireAt=Math.max(b.fireAt,clock+estDur+(isPro?.055:isHell?.065:.075));
+        }
+        return 'wide';
+      }
+    }
+    // Tight Peek (短拉急停): crisp 0.6~0.9m lateral step -> instant counter-strafe -> 2-shot burst.
+    const tightPick=pickWideSwingDir(b,aimYaw,false,.72);
+    if(tightPick){
+      const goal=clamp(.6+Math.random()*.3,.55,Math.max(.55,tightPick.clearance-.16));
+      const spd=(4.85+skill.strafe*.30)*(isRepeek?(.90+Math.random()*.16):1);
+      const estDur=goal/Math.max(2.4,spd*def.speed);
+      b.swingDir=tightPick.dir;b.strafeDir=tightPick.dir;b.swingKind='tight';
+      b.swingGoal=goal;b.swingTraveled=0;b.swingSpd=spd;
+      b.swingUntil=clock+estDur+.18;b.swingStopUntil=0;
+      b.strafeAt=b.swingUntil+.28+Math.random()*.35;
+      if(w.id==='ak47'||w.id==='m4a1')b.burstLeft=2;
+      if(w.id!=='mp5')b.fireAt=Math.max(b.fireAt,clock+estDur+(isPro?.05:isHell?.06:.07));
+      return 'tight';
+    }
+    return '';
   }
   function friendlyInLine(b,tx,tz,range,maxProj=4.0,maxPerp=.52){
     if(isSolo())return false;
@@ -1419,21 +1484,31 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   }
   function advancePeek(b,dt,hasSight,turnSpeed){
     const peek=b.peek;
+    const isJiggle=Boolean(peek.jiggle);
     if(clock>peek.until||b.hp<38||b.reloadUntil>clock||!active(b).ammo||
-       (hasSight&&(b.enemy.id!==peek.target||peek.returning||Math.hypot(b.enemy.x-b.x,b.enemy.z-b.z)<5))){
+       (hasSight&&(b.enemy.id!==peek.target||peek.returning||Math.hypot(b.enemy.x-b.x,b.enemy.z-b.z)<(isJiggle?4:5)))){
+      if(isJiggle&&peek.returning){b.repeekUntil=clock+1.1;}
       b.peek=null;b.think=0;return false;
     }
     if(hasSight)b.lastSeen={x:b.enemy.x,y:b.enemy.y,z:b.enemy.z,t:clock};
     if(b.lastSeen)b.yaw=turnToward(b.yaw,angleTo(b,b.lastSeen),turnSpeed*dt);
     b.crouch=false;b.fireTarget=null;b.fireShots=0;
+    if(isJiggle&&!peek.returning&&clock<peek.flashUntil){
+      const rx=Math.cos(peek.aimYaw),rz=-Math.sin(peek.aimYaw);
+      const flashSpd=4.6*arsenal[active(b).id].speed*(b.tag>0?.55:1)*dt;
+      move(b,rx*peek.outDir*flashSpd,rz*peek.outDir*flashSpd);b.walking=true;
+      return true;
+    }
     const q=peek.returning?peek.entry:peek.cover,dx=q.x-b.x,dz=q.z-b.z,d=Math.hypot(dx,dz);
     if(d>.08){
-      const step=Math.min(d,4.2*arsenal[active(b).id].speed*(b.tag>0?.55:1)*dt);
+      const baseSpd=isJiggle?(peek.returning?5.25:5.15):4.2;
+      const step=Math.min(d,baseSpd*arsenal[active(b).id].speed*(b.tag>0?.55:1)*dt);
       move(b,dx/d*step,dz/d*step);b.walking=true;
-    }else if(peek.returning||hasSight){
+    }else if(peek.returning||(!isJiggle&&hasSight)){
+      if(isJiggle&&peek.returning){b.repeekUntil=clock+1.1;}
       b.peek=null;b.think=0;
     }else{
-      peek.resume??=clock+.22+(b.id%3)*.08;
+      peek.resume??=clock+(isJiggle?peek.pauseDur:(.22+(b.id%3)*.08));
       if(clock>=peek.resume)peek.returning=true;
     }
     return true;
@@ -1842,24 +1917,17 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         return;
       }
       if(b.fireTarget!==foe){
-        const preAimed=!wasWalking&&previousAimError<BOT_FIRE_ALIGNMENT;
+        const isRepeek=clock<(b.repeekUntil||0);
+        b.repeekUntil=0;
+        const preAimed=(!wasWalking||isRepeek)&&previousAimError<BOT_FIRE_ALIGNMENT;
         b.fireTarget=foe;
         b.fireShots=0;
         b.fireAt=clock+(.075+skill.response*.31)*(preAimed?.56:1);
-        b.swingUntil=0;
-        // Mix wide swings (大拉) with tight peeks when rounding corners on foot so bots do not always dead-stop on pixel #1.
-        if(wasWalking&&b.path.length&&!reloading&&!b.crouch&&w.id!=='awm'&&range>4.5&&range<25&&skill.strafe>=.30&&w.ammo>0){
-          const styleBoost=b.style==='aggressive'||b.role==='flanker'?.18:b.style==='roamer'?.10:b.style==='steady'?-.12:0;
-          const swingChance=clamp((isPro?.38:isHell?.34:skill.strafe>=.60?.30:.18)+styleBoost,0,.62);
-          if(Math.random()<swingChance){
-            const dirSign=pickWideSwingDir(b,aimYaw,false);
-            if(dirSign){
-              const dur=(isPro?.20:isHell?.21:.22)+Math.random()*.13;
-              b.swingDir=dirSign;b.strafeDir=dirSign;b.swingUntil=clock+dur;
-              b.strafeAt=b.swingUntil+.35+Math.random()*.45;
-              if(w.id!=='mp5')b.fireAt=Math.max(b.fireAt,b.swingUntil+(isPro?.075:isHell?.085:.095));
-            }
-          }
+        b.swingUntil=0;b.swingStopUntil=0;b.swingGoal=0;b.swingTraveled=0;b.swingKind='';
+        // Mix Valorant corner peeks: Wide Swing (45%), Tight Peek (35%), Jiggle -> Re-peek (20% on high skill).
+        if((wasWalking||isRepeek)&&!reloading&&!b.crouch&&w.id!=='awm'&&range>4.0&&range<28&&skill.strafe>=.28&&w.ammo>0){
+          const peekStarted=startCornerPeek(b,foe,aimYaw,w,range,isPro,isHell,isRepeek);
+          if(peekStarted==='jiggle')return;
         }
       }
       // A fast detection should still leave time to settle after a large turn.
@@ -1885,15 +1953,15 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         if(dist<.18)b.path.shift();
         else{const spd=dt*(b.tag>0?.55:1)*(b.crouch?.55:1)*4.35*def.speed;move(b,dx/dist*Math.min(spd,dist),dz/dist*Math.min(spd,dist));b.walking=true;moveSpd=spd/Math.max(1e-4,dt);}
       }else{
-        // Counter-strafe to steady aim before AWM shots and (on high skill / post-swing) rifle/Deagle bursts,
-        // using player-like acceleration/braking inertia so wide swings visibly brake to a stop before firing.
-        const postSwingStop=!wideSwinging&&b.swingUntil>0&&clock<b.swingUntil+.16&&w.id!=='mp5';
+        // Counter-strafe to steady aim before AWM shots and (on high skill / post-peek) rifle/Deagle bursts,
+        // using player-like acceleration/braking inertia so corner peeks visibly snap to a dead stop before firing.
+        const postSwingStop=!wideSwinging&&((b.swingStopUntil||0)>clock||(b.swingUntil>0&&clock<b.swingUntil+.16))&&w.id!=='mp5';
         const steadySniper=sniper&&!reloading&&aligned&&(settling||b.shot<=.22)&&w.ammo>0;
         const steadyRifle=!wideSwinging&&!sniper&&w.id!=='mp5'&&!reloading&&aligned&&foe.shield<=0&&w.ammo>0&&(postSwingStop||(skill.strafe>=.60&&b.shot<=(isPro?.11:isHell?.10:.085)));
         const steadyAim=steadySniper||steadyRifle;
         if(!wideSwinging&&clock>=b.strafeAt){b.strafeDir*=-1;b.strafeAt=clock+(isPro?.36:isHell?.45:.55)+Math.random()*(isPro?.52:isHell?.68:.95);}
         const activeDir=wideSwinging?(b.swingDir||b.strafeDir):b.strafeDir;
-        const swingBase=w.id==='mp5'?(3.95+skill.strafe*.70):(4.45+skill.strafe*.95);
+        const swingBase=b.swingSpd||(w.id==='mp5'?(3.95+skill.strafe*.70):(5.20+skill.strafe*.30));
         const strafeSpd=steadyAim?0:(wideSwinging?swingBase:(1.55+skill.strafe*2.35))*def.speed*(b.crouch?.45:1)*(b.tag>0?.55:1);
         let mx=Math.cos(b.yaw)*activeDir*strafeSpd,mz=-Math.sin(b.yaw)*activeDir*strafeSpd;
         const fwdX=-Math.sin(b.yaw),fwdZ=-Math.cos(b.yaw);
@@ -1903,27 +1971,37 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           // Fan out laterally when a teammate is right ahead so 8v8 lanes spread into firing lines instead of stacking.
           if(friendlyInLine(b,foe.x,foe.z,range,4.0,.52)){mx+=Math.cos(b.yaw)*activeDir*2.2;mz+=-Math.sin(b.yaw)*activeDir*2.2;}
         }
-        // Strictly cap combat lateral speed below player max ground speed so bots never overspeed-peek.
-        const maxCombatSpd=(wideSwinging?(w.id==='mp5'?4.80:5.20):4.35)*def.speed*(b.crouch?.45:1)*(b.tag>0?.55:1);
+        // Strictly cap combat lateral speed below player max ground speed (5.75*def.speed) so bots never overspeed-peek.
+        const maxCombatSpd=(wideSwinging?(w.id==='mp5'?5.00:5.55):4.35)*def.speed*(b.crouch?.45:1)*(b.tag>0?.55:1);
         const goalMag=Math.hypot(mx,mz);
         if(goalMag>maxCombatSpd){mx=mx/goalMag*maxCombatSpd;mz=mz/goalMag*maxCombatSpd;}
         // Smooth horizontal acceleration & counter-strafe braking matching player physics.
         const curVx=b.vx||0,curVz=b.vz||0;
         const dvx=mx-curVx,dvz=mz-curVz,dv=Math.hypot(dvx,dvz);
         const countering=goalMag>.1&&(curVx*mx+curVz*mz)<-.5;
-        const accel=steadyAim||countering?84:goalMag>.1?44:48;
+        const accel=steadyAim||countering?92:wideSwinging?54:goalMag>.1?44:48;
         const ratio=dv?Math.min(1,accel*dt/dv):0;
         let stepVx=curVx+dvx*ratio,stepVz=curVz+dvz*ratio;
         const oldX=b.x,oldZ=b.z;
+        const finishSwing=()=>{
+          const settle=isPro?.055:isHell?.065:.075;
+          b.swingUntil=0;b.swingGoal=0;b.swingTraveled=0;b.swingSpd=0;
+          b.swingStopUntil=clock+.17;
+          b.fireAt=Math.min(b.fireAt,clock+settle);
+          b.shot=Math.min(b.shot,settle);
+        };
         if(wideSwinging&&b.y>.2){
           const probeX=b.x+stepVx*Math.max(dt,.06),probeZ=b.z+stepVz*Math.max(dt,.06);
-          if(Math.abs(treadHeight(probeX,probeZ,treadGrid,b.y+STEP)-b.y)>.35){b.swingUntil=0;b.fireAt=Math.min(b.fireAt,clock+.075);b.shot=Math.min(b.shot,.075);stepVx=0;stepVz=0;}
+          if(Math.abs(treadHeight(probeX,probeZ,treadGrid,b.y+STEP)-b.y)>.35){finishSwing();stepVx=0;stepVz=0;}
         }
         move(b,stepVx*dt,stepVz*dt);
         const moved=Math.hypot(b.x-oldX,b.z-oldZ);
         moveSpd=dt>1e-5?moved/dt:0;
         b.walking=moveSpd>.35;
-        if(wideSwinging&&moved<dt*1.0){b.swingUntil=0;b.fireAt=Math.min(b.fireAt,clock+.075);b.shot=Math.min(b.shot,.075);}
+        if(wideSwinging){
+          b.swingTraveled=(b.swingTraveled||0)+moved;
+          if((b.swingGoal>0&&b.swingTraveled>=b.swingGoal)||moved<dt*1.0)finishSwing();
+        }
         else if(!wideSwinging&&!steadyAim&&moved<dt*.15&&strafeSpd>.2){b.strafeDir*=-1;b.strafeAt=clock+.5;}
       }
       if(!reloading&&b.slot===0&&sniper&&range<9.5&&b.shot>.65&&foe.shield<=0&&b.inventory[1]?.ammo>0){
@@ -1989,14 +2067,18 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
             // Between rifle bursts, occasionally wide-step laterally to break the opponent's crosshair placement.
             if(foe.alive&&w.ammo>0&&range>6&&range<32&&duckBack(b,foe))return;
             if(w.id!=='mp5'&&skill.strafe>=.60&&!b.crouch&&range>4.5&&range<24){
-              const reSwingChance=(b.style==='aggressive'||b.style==='roamer')?.46:.34;
+              const reSwingChance=(b.style==='aggressive'||b.style==='roamer')?.52:.40;
               if(Math.random()<reSwingChance){
-                const dirSign=pickWideSwingDir(b,aimYaw,true);
-                if(dirSign){
-                  const dur=(isPro?.15:isHell?.17:.19)+Math.random()*.10;
-                  b.swingDir=dirSign;b.strafeDir=dirSign;b.swingUntil=clock+dur;
-                  b.strafeAt=b.swingUntil+.35+Math.random()*.45;
-                  b.shot=Math.max(b.shot,dur+(isPro?.075:isHell?.085:.095));
+                const pick=pickWideSwingDir(b,aimYaw,true,.85);
+                if(pick){
+                  const goal=clamp(.75+Math.random()*.55,.65,Math.max(.65,pick.clearance-.18));
+                  const spd=5.15+skill.strafe*.25;
+                  const estDur=goal/Math.max(2.4,spd*def.speed);
+                  b.swingDir=pick.dir;b.strafeDir=pick.dir;b.swingKind='reposition';
+                  b.swingGoal=goal;b.swingTraveled=0;b.swingSpd=spd;
+                  b.swingUntil=clock+estDur+.18;b.swingStopUntil=0;
+                  b.strafeAt=b.swingUntil+.30+Math.random()*.35;
+                  b.shot=Math.max(b.shot,estDur+(isPro?.055:isHell?.065:.075));
                 }
               }
             }
