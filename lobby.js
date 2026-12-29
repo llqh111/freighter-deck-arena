@@ -1,5 +1,5 @@
 import {matchRules, isSoloMode} from './match-rules.js?v=27';
-import {AK_EXO_FINISH,AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH,M4_RECON_FINISH} from './rifle-finishes.js?v=3';
+import {AK_CHAMPIONS_2021_FINISH,AK_EXO_FINISH,AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH,M4_PRIMORDIUM_FINISH,M4_RECON_FINISH} from './rifle-finishes.js?v=5';
 
 export const names={ak47:'AK-47',m4a1:'M4A1',awm:'AWM',mp5:'MP5',deagle:'沙漠之鹰',knife:'军刀',nepal:'尼泊尔军刀',malay:'马来剑',butterfly:'蝴蝶刀',karambit:'爪刀',m9:'M9 · 舰卫',kunai:'紫金苦无',blackwave:'黑波之刃',he:'手雷'};
 export const teams=['保卫者','潜伏者'];
@@ -64,10 +64,10 @@ export const groups={
   kunaiFinish:['苦无涂装',[['prime','紫金 · 尊享'],['jade','青莲 · 翡翠'],['crimson','绯红 · 赤晶']]],
   karambitStyle:['爪刀动作',[['classic','原版 · 翻面'],['ring','新版 · 指环亮刃']]],
   karambitFinish:['爪刀涂装',[['default','原厂'],['fade','渐变之色'],['skin3','深海流蓝'],['skin4','霓虹粉紫'],['emerald','伽马多普勒']]],
-  akFinish:['AK-47 涂装',[[AK_EXO_FINISH,'EX.O · 全息破坏者'],['rgx','RGX 11z Pro · 赛博'],['gaia','盖亚的复仇'],[AK_PRISM_FINISH,'极昼 · 棱镜'],['default','经典原厂']]],
-  m4Finish:['M4A1 涂装',[[M4_RECON_FINISH,'侦察行动 · 幻影'],['nocturnum','夜曲 · 幽冥'],[M4_CHAMPIONS_FINISH,'2024 全球冠军赛'],[M4_GHOST_FINISH,'夜巡 · 鬼面'],['default','经典原厂']]],
+  akFinish:['AK-47 涂装',[[AK_CHAMPIONS_2021_FINISH,'2021 全球冠军赛'],[AK_EXO_FINISH,'EX.O · 全息破坏者'],['rgx','RGX 11z Pro · 赛博'],['gaia','盖亚的复仇'],[AK_PRISM_FINISH,'极昼 · 棱镜'],['default','经典原厂']]],
+  m4Finish:['M4A1 涂装',[[M4_PRIMORDIUM_FINISH,'原初 · 幻影'],[M4_RECON_FINISH,'侦察行动 · 幻影'],['nocturnum','夜曲 · 幽冥'],[M4_CHAMPIONS_FINISH,'2024 全球冠军赛'],[M4_GHOST_FINISH,'夜巡 · 鬼面'],['default','经典原厂']]],
   awmFinish:['AWM 涂装',[['imperium','帝国 · 翠玉金龙'],['ion','离子武器 · 蓝曜'],['reaver','掠夺印象 · 暗影'],['forsaken','弃王遗恨 · 鎏金'],['default','经典原厂']]],
-  mp5Finish:['MP5 涂装',[['overdrive','异星霸主 · 超限'],['bubblegum','泡泡糖死亡之愿'],['default','经典原厂']]],
+  mp5Finish:['MP5 涂装',[['sol','光之哨兵 · 幽灵'],['overdrive','异星霸主 · 超限'],['bubblegum','泡泡糖死亡之愿'],['default','经典原厂']]],
   deagleFinish:['沙鹰涂装',[['singularity','奇点 · 虚空'],['ion','离子武器 · 蓝曜'],['default','经典原厂']]]
 };
 export function modeSelectorMarkup(selectedMode, collapsible = false){

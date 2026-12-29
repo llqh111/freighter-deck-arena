@@ -3,8 +3,10 @@ import * as T from './three.module.js';
 export const M4_GHOST_FINISH = 'night-warden';
 export const M4_CHAMPIONS_FINISH = 'champions-2024';
 export const M4_RECON_FINISH = 'recon';
+export const M4_PRIMORDIUM_FINISH = 'primordium';
 export const AK_PRISM_FINISH = 'daybreak-prism';
 export const AK_EXO_FINISH = 'exo';
+export const AK_CHAMPIONS_2021_FINISH = 'champions-2021';
 
 function shape(ctx, points, fill, stroke, width = 1) {
   ctx.beginPath();
@@ -341,6 +343,112 @@ function paintRecon(ctx, canvas) {
   ctx.fillRect(996, 144, 52, 2.5);
 }
 
+function paintPrimordiumCrest(ctx, x, y, scale, bright = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.lineJoin = 'round';
+  // Sweeping horned volcanic skull silhouette forged in weathered bronze-iron
+  shape(ctx, [[-26,-24],[-14,-16],[0,-21],[14,-16],[26,-24],[21,-4],[24,10],[14,22],[6,14],[0,24],[-6,14],[-14,22],[-24,10],[-21,-4]],
+    '#241816', bright ? '#ff9d3b' : '#9c7752', 2.0);
+  // Tarnished bronze brow & cheekbone bone plates
+  shape(ctx, [[-22,-18],[-11,-11],[0,-14],[11,-11],[22,-18],[15,-3],[8,-6],[0,-2],[-8,-6],[-15,-3]],
+    '#6e543d', '#b8926a', 1.1);
+  // Downward-curving demonic fangs
+  shape(ctx, [[-17,6],[-10,4],[-12,18]], '#7d6148', '#c8a076', 0.9);
+  shape(ctx, [[17,6],[10,4],[12,18]], '#7d6148', '#c8a076', 0.9);
+  // Blazing molten orange-red eyes & central lava core fissure
+  const eyeFill = bright ? '#ffe47a' : '#ff5a1f';
+  const eyeGlow = bright ? '#fff5c2' : '#ffad38';
+  shape(ctx, [[-15,-4],[-5,-1],[-8,5],[-14,2]], eyeFill, eyeGlow, 1.0);
+  shape(ctx, [[15,-4],[5,-1],[8,5],[14,2]], eyeFill, eyeGlow, 1.0);
+  shape(ctx, [[0,-11],[3,-2],[0,10],[-3,-2]], bright ? '#ffcf4d' : '#ff471a');
+  ctx.restore();
+}
+
+function paintPrimordium(ctx, canvas) {
+  // Deep charred volcanic basalt / obsidian base
+  const base = ctx.createLinearGradient(0, 50, 0, 326);
+  base.addColorStop(0, '#261b18');
+  base.addColorStop(.36, '#171213');
+  base.addColorStop(.72, '#110d0f');
+  base.addColorStop(1, '#0a080a');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 1. Suppressor (x: 0..238): faceted dark obsidian + tarnished bronze collar + glowing magma vent slits
+  shape(ctx, [[0,74],[208,74],[234,90],[230,136],[0,142]], '#171416', '#5e4938', 1.8);
+  shape(ctx, [[0,80],[198,80],[204,94],[0,96]], '#262022');
+  // Tarnished bronze joint collar
+  shape(ctx, [[192,72],[236,78],[236,142],[192,144]], '#5e4736', '#a8835d', 1.8);
+  // Fiery molten orange-red magma vents along rear suppressor & underside
+  shape(ctx, [[118,104],[182,102],[178,114],[114,116]], '#ff4414', '#ffb838', 1.3);
+  shape(ctx, [[128,107],[174,106],[172,111],[126,112]], '#ffe07a');
+  shape(ctx, [[62,124],[186,122],[182,132],[68,134]], '#e83410', '#ff8c29', 1.2);
+
+  // 2. Handguard (x: 217..635): tarnished bronze upper bone shroud over segmented dark basalt lower ribs + lava seams
+  shape(ctx, [[217,76],[635,76],[614,154],[228,164],[210,132]], '#181416', '#4a392c', 1.8);
+  // Sweeping weathered bronze upper shroud
+  shape(ctx, [[226,76],[624,76],[606,104],[224,106]], '#6b523d', '#b38d66', 1.5);
+  shape(ctx, [[236,80],[614,80],[604,90],[234,90]], '#87694f');
+  // Glowing molten magma channel separating upper bronze shroud from dark basalt ribs
+  shape(ctx, [[238,105],[598,105]], null, '#ff4814', 4.2);
+  shape(ctx, [[242,105],[592,105]], null, '#ffd257', 1.8);
+  // Diagonally segmented dark basalt ribs with glowing lava fissures between them
+  for (let i = 0; i < 8; i++) {
+    const x = 250 + i * 44;
+    shape(ctx, [[x,110],[x+30,110],[x+20,148],[x-10,148]], '#1e191b', '#69513d', 1.3);
+    shape(ctx, [[x+32,112],[x+24,146]], null, '#ff5018', 2.4);
+    shape(ctx, [[x+32,115],[x+26,140]], null, '#ffcf4d', 1.0);
+  }
+
+  // 3. Upper & Lower Receiver (x: 595..930): charred iron-bronze frame + molten vents + horned demonic skull crest
+  shape(ctx, [[600,82],[870,82],[932,118],[894,162],[618,166],[592,140]],
+    '#20191a', '#997553', 2.0);
+  // Tarnished bronze upper rail & spine armor
+  shape(ctx, [[606,82],[868,82],[892,98],[604,98]], '#6b523d', '#b58e66', 1.4);
+  // Molten lava vents glowing along receiver lower edge & under-jaw crevices
+  shape(ctx, [[620,148],[876,144],[870,156],[626,158]], '#e63612', '#ff9d38', 1.3);
+  shape(ctx, [[636,151],[860,148]], null, '#ffe07a', 1.6);
+  shape(ctx, [[804,104],[876,104],[884,116],[812,116]], '#ff4414', '#ffb438', 1.2);
+  shape(ctx, [[814,108],[870,108]], null, '#ffe48a', 1.4);
+  // Sculpted horned Primordium demonic skull crest on mid-receiver
+  paintPrimordiumCrest(ctx, 738, 121, 1.05, true);
+
+  // 4. Magazine (x: 609..733, y: 166..322): armored obsidian ribs + bronze bevels + glowing magma rear spine
+  shape(ctx, [[634,166],[714,166],[732,202],[711,284],[685,314],[624,322],[608,278]],
+    '#181416', '#7d5f46', 2.2);
+  // Overlapping dark iron-bronze armored ribs
+  for (let i = 0; i < 4; i++) {
+    const y = 188 + i * 28;
+    shape(ctx, [[618-i*3,y],[698-i*4,y-8],[694-i*4,y+6],[614-i*3,y+14]], '#2b2220', '#967251', 1.3);
+  }
+  // Glowing molten magma fissure along rear magazine spine & toe
+  shape(ctx, [[700,174],[722,204],[702,280],[676,308]], null, '#ff4814', 4.5);
+  shape(ctx, [[700,178],[720,206],[700,278],[678,304]], null, '#ffd65c', 1.8);
+  shape(ctx, [[624,306],[682,298],[678,314],[626,320]], '#5e4736', '#ff8c29', 1.4);
+
+  // 5. Pistol Grip (x: 752..1200, y: 159..336): scaly dark basalt with bronze claw accents
+  shape(ctx, [[752,175],[958,159],[1132,165],[1200,192],[1200,336],[844,336]], '#171315');
+  for (let i = 0; i < 4; i++) {
+    const gx = 824 + i * 16;
+    const gy = 208 + i * 24;
+    shape(ctx, [[gx,gy],[gx+44,gy-6],[gx+38,gy+8],[gx-6,gy+14]], '#2d221f', '#8c694b', 1.2);
+  }
+
+  // 6. Skeletal Claw Buttstock (x: 912..1164, y: 96..158): curved bronze ribs + dark basalt + glowing cutout vents
+  shape(ctx, [[918,100],[1124,100],[1156,112],[1152,152],[1098,148],[936,152]],
+    '#1b1516', '#8a6849', 2.0);
+  // Sweeping upper & lower bronze claw ribs
+  shape(ctx, [[924,98],[1128,100],[1142,112],[920,112]], '#735740', '#ba936a', 1.4);
+  shape(ctx, [[942,140],[1128,138],[1142,152],[936,152]], '#5e4635', '#a37e58', 1.4);
+  // Glowing fiery magma cutout vents where stock joins receiver
+  shape(ctx, [[944,118],[1088,120],[1076,136],[954,134]], '#e83812', '#ffad38', 1.8);
+  shape(ctx, [[958,124],[1072,126]], null, '#ffe48a', 2.2);
+  // Jagged bronze-rimmed buttpad
+  shape(ctx, [[1138,102],[1164,104],[1162,158],[1136,156]], '#594333', '#b38d66', 1.6);
+}
+
 function paintExo(ctx, canvas) {
   // Deep obsidian & anodized slate-indigo cybernetic base (AK-47 planar coordinates)
   const base = ctx.createLinearGradient(0, 52, 0, 326);
@@ -434,11 +542,183 @@ function paintExo(ctx, canvas) {
   shape(ctx, [[982,152],[1108,164],[1148,170],[1108,178],[1018,162]], '#351845', '#f25ce8', 2.0);
 }
 
+function paintChampionsSpark(ctx, x, y, r, bright = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Subtle dark circular emblem recess
+  ctx.fillStyle = '#101116';
+  ctx.strokeStyle = bright ? '#ffe48a' : '#d8a43b';
+  ctx.lineWidth = Math.max(1.2, r * 0.11);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Iconic 8-pointed VCT Champions Spark star
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8 - Math.PI / 2;
+    const rad = i % 2 === 0 ? (i % 4 === 0 ? r * 0.96 : r * 0.68) : r * 0.24;
+    const px = Math.cos(a) * rad;
+    const py = Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = bright ? '#ffe278' : '#f2c14e';
+  ctx.fill();
+  ctx.strokeStyle = '#fff3bf';
+  ctx.lineWidth = Math.max(0.8, r * 0.06);
+  ctx.stroke();
+
+  // Small dark center diamond cutout
+  shape(ctx, [[0,-r*0.18],[r*0.18,0],[0,r*0.18],[-r*0.18,0]], '#16151c');
+  ctx.restore();
+}
+
+function paintChampions2021(ctx, canvas) {
+  // Deep matte obsidian-charcoal rifle base (preserves exact standard AK-47 silhouette)
+  const base = ctx.createLinearGradient(0, 50, 0, 326);
+  base.addColorStop(0, '#202128');
+  base.addColorStop(.34, '#14151b');
+  base.addColorStop(.72, '#0f1015');
+  base.addColorStop(1, '#090a0e');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Subtle metallic gold linear gradient reused for championship shards
+  const goldGrad = ctx.createLinearGradient(160, 70, 1120, 290);
+  goldGrad.addColorStop(0, '#c8922e');
+  goldGrad.addColorStop(.28, '#f4c856');
+  goldGrad.addColorStop(.52, '#ffe07c');
+  goldGrad.addColorStop(.78, '#d9a137');
+  goldGrad.addColorStop(1, '#f0be4d');
+
+  // 1. Barrel, Flash Hider & Front Sight (x: 110..410): black barrel, 2 gold muzzle rings, gold front sight + red tip
+  shape(ctx, [[110,104],[408,104],[408,134],[110,134]], '#16171d');
+  shape(ctx, [[210,80],[405,80],[405,104],[210,104]], '#1b1c23');
+  // Two crisp gold rings around the muzzle / flash-hider collar
+  shape(ctx, [[136,102],[145,102],[145,134],[136,134]], '#f2c14e', '#ffe48c', 0.9);
+  shape(ctx, [[156,102],[165,102],[165,134],[156,134]], '#dca539', '#ffe082', 0.9);
+  // Solid metallic gold angular front sight base & shroud
+  shape(ctx, [[172,62],[214,62],[226,108],[168,108]], goldGrad, '#ffe48a', 1.4);
+  shape(ctx, [[184,72],[204,72],[208,102],[180,102]], '#17181f');
+  // Crimson-red accent at top tip of front sight post
+  shape(ctx, [[180,46],[206,46],[204,63],[182,63]], '#e62238', '#ff5468', 1.1);
+  // Subtle diagonal gold streak along gas block
+  shape(ctx, [[256,84],[318,84],[302,102],[242,102]], '#d8a136', '#f7cf68', 1.0);
+
+  // 2. Handguard (x: 345..612): matte black upper with bold diagonal gold shards + metallic silver-grey lower
+  shape(ctx, [[345,74],[468,70],[546,86],[610,86],[586,112],[364,112]], '#14151b', '#3a3730', 1.4);
+  // Bold diagonal metallic gold chevron shards sweeping across upper handguard
+  shape(ctx, [[376,78],[414,76],[442,110],[404,110]], goldGrad, '#ffe48a', 1.1);
+  shape(ctx, [[444,74],[476,74],[508,110],[474,110]], '#d69d33', '#f5cb62', 1.0);
+  shape(ctx, [[512,84],[538,86],[566,110],[540,110]], goldGrad, '#ffe284', 1.0);
+  // Light metallic silver-grey lower handguard hardware section
+  shape(ctx, [[362,112],[596,112],[574,142],[394,144],[364,126]], '#adb4bf', '#d5dbe6', 1.6);
+  shape(ctx, [[372,114],[588,114],[580,124],[370,124]], '#c8ced8');
+  shape(ctx, [[384,132],[578,132],[572,142],[394,143]], '#7b828e');
+  // Crisp thin gold separation accent along handguard seam
+  shape(ctx, [[366,111],[592,111]], null, '#f0be4d', 1.8);
+
+  // 3. Upper & Lower Receiver (x: 540..894): matte black + shattered gold diagonals + VCT Spark + "CHAMPIONS"
+  shape(ctx, [[540,72],[854,68],[894,98],[850,138],[660,140],[592,150],[544,122]],
+    '#14151b', '#4d4129', 1.8);
+  // Sleek dark gunmetal dust cover bevel & crisp gold top hairline
+  shape(ctx, [[550,74],[848,70],[862,82],[556,84]], '#262832', '#525666', 1.1);
+  shape(ctx, [[554,75],[846,72]], null, '#f2c14e', 1.6);
+  // Shattered diagonal black-and-gold stripes behind & around receiver text
+  shape(ctx, [[552,114],[588,88],[612,88],[576,122]], '#cfa037');
+  shape(ctx, [[630,138],[678,86],[704,86],[656,138]], '#262328', '#c89532', 1.1);
+  shape(ctx, [[696,138],[746,84],[772,84],[722,138]], '#322b22', '#e0ac3f', 1.2);
+  shape(ctx, [[764,138],[814,84],[838,84],[788,138]], '#242126', '#d49d34', 1.1);
+  shape(ctx, [[828,136],[866,92],[884,100],[848,138]], goldGrad, '#ffe48a', 1.2);
+
+  // Gold VCT Champions Spark emblem near upper-front receiver
+  paintChampionsSpark(ctx, 608, 102, 13.5, true);
+
+  // Iconic stylized gold "CHAMPIONS" lettering along the receiver flank (reads forward in 1st person)
+  ctx.save();
+  ctx.font = 'italic 900 22px "Arial Black", "Impact", "Segoe UI", sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4.2;
+  ctx.strokeStyle = '#0c0d11';
+  ctx.strokeText('CHAMPIONS', 640, 115);
+  const textGrad = ctx.createLinearGradient(640, 102, 640, 128);
+  textGrad.addColorStop(0, '#fff1a8');
+  textGrad.addColorStop(.45, '#ffd44c');
+  textGrad.addColorStop(1, '#d99824');
+  ctx.fillStyle = textGrad;
+  ctx.fillText('CHAMPIONS', 640, 115);
+  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = '#fff4c4';
+  ctx.strokeText('CHAMPIONS', 640, 115);
+  ctx.restore();
+
+  // Sharp crimson-red tactical accents on receiver (rear sight trim + selector pin)
+  shape(ctx, [[562,72],[586,72],[584,79],[564,79]], '#e62238');
+  ctx.fillStyle = '#e62238';
+  ctx.beginPath();
+  ctx.arc(768, 135, 3.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ff6b7c';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+
+  // 4. Curved AK Banana Magazine (x: 544..724, y: 158..326): matte black + diagonal metallic gold shards + red toe tip
+  shape(ctx, [[632,164],[724,158],[700,232],[646,302],[570,326],[544,314],[578,256],[602,202]],
+    '#14151b', '#4d3e24', 2.0);
+  // Diagonal gold geometric stripes cascading down the magazine curve
+  shape(ctx, [[616,178],[714,168],[708,186],[608,196]], goldGrad, '#ffe48a', 1.1);
+  shape(ctx, [[600,214],[698,198],[690,218],[592,234]], '#d89f33', '#f7cf68', 1.1);
+  shape(ctx, [[584,252],[678,234],[668,254],[574,272]], goldGrad, '#ffe48a', 1.1);
+  shape(ctx, [[564,290],[652,272],[642,290],[554,306]], '#cf962e', '#f5cb62', 1.1);
+  // Tiny crimson-red accent at front-bottom tip of magazine baseplate
+  shape(ctx, [[546,308],[576,302],[580,316],[556,322]], '#e62238', '#ff5b6f', 1.1);
+
+  // 5. Pistol Grip (x: 748..888, y: 156..298): metallic silver-grey outer grip + dark charcoal inner frame
+  shape(ctx, [[752,158],[822,158],[862,238],[832,262],[778,196]], '#adb4bf', '#d5dbe6', 1.6);
+  shape(ctx, [[764,168],[812,168],[846,236],[826,250],[784,194]], '#c4cad4');
+  // Dark inner trigger guard & thin gold collar where grip joins receiver
+  shape(ctx, [[746,154],[782,154],[776,178],[746,178]], '#16171d');
+  shape(ctx, [[760,158],[820,158],[824,165],[762,165]], '#f2c14e');
+
+  // 6. Fixed Buttstock (x: 854..1164, y: 94..180): crimson neck slash + sweeping gold bands + red rivet + silver buttpad
+  shape(ctx, [[854,94],[966,100],[1012,112],[1142,112],[1164,122],[1156,174],[1112,180],
+    [1028,154],[922,148],[878,128]], '#14151b', '#4d4027', 1.8);
+  // Signature diagonal crimson-red slash at the front neck of the stock
+  shape(ctx, [[876,97],[896,98],[920,145],[898,142]], '#e62238', '#ff5c70', 1.2);
+  // Sweeping diagonal metallic gold bands across upper & middle stock
+  shape(ctx, [[916,100],[966,102],[1034,148],[984,146]], goldGrad, '#ffe48a', 1.2);
+  shape(ctx, [[990,108],[1052,112],[1118,154],[1066,154]], '#d9a034', '#f8d26e', 1.2);
+  shape(ctx, [[1064,113],[1100,113],[1132,140],[1108,140]], goldGrad, '#ffe48a', 1.1);
+  // Small angular gold triangular shards in matte black lower-rear corner
+  shape(ctx, [[1046,160],[1080,156],[1068,172]], '#f0be4d');
+  shape(ctx, [[1090,164],[1116,158],[1110,176]], '#d69c32');
+  // Circular crimson-red rivet dot near upper-rear corner of the stock
+  ctx.fillStyle = '#e62238';
+  ctx.beginPath();
+  ctx.arc(1108, 124, 4.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ff6b7c';
+  ctx.lineWidth = 1.0;
+  ctx.stroke();
+  // Light metallic silver-grey rear buttpad
+  shape(ctx, [[1132,113],[1162,120],[1155,174],[1128,176]], '#b0b7c2', '#dce1ea', 1.6);
+  shape(ctx, [[1138,116],[1154,120],[1149,170],[1134,172]], '#cad0da');
+}
+
 export function createRifleFinish(buckets, finish) {
   const isRecon = finish === M4_RECON_FINISH;
+  const isPrimordium = finish === M4_PRIMORDIUM_FINISH;
   const isExo = finish === AK_EXO_FINISH;
+  const isChamp21 = finish === AK_CHAMPIONS_2021_FINISH;
   const painter = finish === AK_PRISM_FINISH ? paintPrism
     : isExo ? paintExo
+    : isChamp21 ? paintChampions2021
+    : isPrimordium ? paintPrimordium
     : finish === M4_CHAMPIONS_FINISH ? paintChampions2024
     : isRecon ? paintRecon
     : paintGhost;
@@ -450,8 +730,8 @@ export function createRifleFinish(buckets, finish) {
     originals.set(mesh, original);
     if (variants.has(original)) continue;
     const painted = original.clone();
-    painted.roughness = isRecon ? .48 : isExo ? .28 : .36;
-    painted.metalness = isRecon ? .28 : isExo ? .44 : .32;
+    painted.roughness = isRecon ? .48 : isExo ? .28 : isChamp21 ? .30 : isPrimordium ? .34 : .36;
+    painted.metalness = isRecon ? .28 : isExo ? .44 : isChamp21 ? .46 : isPrimordium ? .42 : .32;
     painted.onBeforeCompile = shader => {
       shader.uniforms.wardAtlas = {value: atlas};
       shader.vertexShader = 'varying vec3 vWardPosition;\n' + shader.vertexShader.replace(
@@ -473,6 +753,18 @@ export function createRifleFinish(buckets, finish) {
           float hotPink = smoothstep(.82, .98, pigment.r) * smoothstep(.76, .98, pigment.b);
           totalEmissiveRadiance += pigment * (magenta * .58 + hotPink * .42) * (.55 + .45 * side);
         `
+          : isPrimordium
+          ? `#include <emissivemap_fragment>
+          float lava = smoothstep(.70, .98, pigment.r) * (1.0 - smoothstep(.24, .56, pigment.b));
+          float ember = smoothstep(.86, .99, pigment.r) * smoothstep(.42, .85, pigment.g) * (1.0 - smoothstep(.28, .58, pigment.b));
+          totalEmissiveRadiance += pigment * (lava * .52 + ember * .48) * (.55 + .45 * side);
+        `
+          : isChamp21
+          ? `#include <emissivemap_fragment>
+          float champGold = smoothstep(.78, .99, pigment.r) * smoothstep(.56, .90, pigment.g) * (1.0 - smoothstep(.46, .70, pigment.b));
+          float champRed = smoothstep(.76, .96, pigment.r) * (1.0 - smoothstep(.22, .44, pigment.g)) * (1.0 - smoothstep(.24, .48, pigment.b));
+          totalEmissiveRadiance += pigment * (champGold * .40 + champRed * .22) * (.55 + .45 * side);
+        `
           : `#include <emissivemap_fragment>
           float amber = smoothstep(.68, .98, pigment.r) * (1.0 - smoothstep(.13, .34, pigment.b));
           float teal = smoothstep(.65, .95, pigment.g) * (1.0 - smoothstep(.12, .38, pigment.r));
@@ -493,6 +785,8 @@ export function drawRifleBadge(canvas, finish, head, multi) {
   ctx.scale(2, 2);
   const prism = finish === AK_PRISM_FINISH;
   const exo = finish === AK_EXO_FINISH;
+  const champ21 = finish === AK_CHAMPIONS_2021_FINISH;
+  const primordium = finish === M4_PRIMORDIUM_FINISH;
   const champions = finish === M4_CHAMPIONS_FINISH;
   const recon = finish === M4_RECON_FINISH;
   if (prism) {
@@ -507,6 +801,17 @@ export function drawRifleBadge(canvas, finish, head, multi) {
     shape(ctx, [[48,9],[74,24],[66,43],[48,49],[30,43],[22,24]], '#2b183d', '#a855f7', 1.1);
     shape(ctx, [[48,15],[63,28],[48,42],[33,28]], '#e642df', '#ffd6fa', 1.2);
     shape(ctx, [[48,21],[55,28],[48,35],[41,28]], '#161124', neon, 1);
+  } else if (primordium) {
+    const flame = head ? '#ffe47a' : '#ff5e1f';
+    shape(ctx, [[48,3],[83,20],[75,49],[48,55],[21,49],[13,20]], '#1a1110', flame, 1.8);
+    shape(ctx, [[48,8],[76,22],[69,45],[48,50],[27,45],[20,22]], '#2c1814', '#9e7550', 1.1);
+    paintPrimordiumCrest(ctx, 48, 30, 0.88, head);
+  } else if (champ21) {
+    const gold = head ? '#fff1a8' : '#f2c252';
+    shape(ctx, [[48,3],[83,22],[73,50],[48,55],[23,50],[13,22]], '#121318', gold, 1.7);
+    shape(ctx, [[22,25],[27,21],[29,34],[24,37]], '#e62238');
+    shape(ctx, [[74,25],[69,21],[67,34],[72,37]], '#e62238');
+    paintChampionsSpark(ctx, 48, 29, 14.5, head);
   } else if (champions) {
     const gold = head ? '#fff0b3' : '#f2c252';
     shape(ctx, [[48,3],[82,24],[70,51],[26,51],[14,24]], '#181620', gold, 1.6);
@@ -527,6 +832,6 @@ export function drawRifleBadge(canvas, finish, head, multi) {
   const tally = Math.min(5, Math.max(1, multi || 1));
   for (let i = 0; i < tally; i++) {
     const x = 48 + (i - (tally - 1) / 2) * 9;
-    shape(ctx, [[x,55],[x+3,59],[x,63],[x-3,59]], prism ? '#86f5dd' : exo ? (head ? '#ffd6fa' : '#ff5be4') : recon ? (head ? '#85ff9f' : '#d5c486') : '#ffc184');
+    shape(ctx, [[x,55],[x+3,59],[x,63],[x-3,59]], prism ? '#86f5dd' : exo ? (head ? '#ffd6fa' : '#ff5be4') : primordium ? (head ? '#ffe47a' : '#ff5e1f') : champ21 ? (head ? '#fff1a8' : '#f2c252') : recon ? (head ? '#85ff9f' : '#d5c486') : '#ffc184');
   }
 }

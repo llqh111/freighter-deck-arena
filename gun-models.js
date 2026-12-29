@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {AK_EXO_FINISH, AK_PRISM_FINISH, createRifleFinish, M4_CHAMPIONS_FINISH, M4_GHOST_FINISH, M4_RECON_FINISH} from './rifle-finishes.js?v=3';
+import {AK_CHAMPIONS_2021_FINISH, AK_EXO_FINISH, AK_PRISM_FINISH, createRifleFinish, M4_CHAMPIONS_FINISH, M4_GHOST_FINISH, M4_PRIMORDIUM_FINISH, M4_RECON_FINISH} from './rifle-finishes.js?v=5';
 
 const GUN_URLS = {
   ak47: new URL('./assets/guns/ak47.glb', import.meta.url).href,
@@ -577,6 +577,68 @@ function buildNocturnumM4Core(bodyGroup, magGroup) {
     magGem.scale.set(0.004, 0.024, 0.012);
     magGem.rotation.set(0.20, 0, side * 0.12);
     magCore.add(magGem);
+  }
+
+  bodyGroup.add(bodyCore);
+  magGroup.add(magCore);
+  return {bodyCore, magCore};
+}
+
+// Glowing volcanic magma vents & molten fissures for Primordium M4A1
+function buildPrimordiumM4Core(bodyGroup, magGroup) {
+  const lavaMat = new T.MeshStandardMaterial({
+    color: 0xff4c18,
+    emissive: 0xe62e08,
+    emissiveIntensity: 1.05,
+    roughness: 0.16,
+    metalness: 0.18
+  });
+  const emberCoreMat = new T.MeshBasicMaterial({color: 0xffd257, toneMapped: false});
+  const bronzeMat = new T.MeshStandardMaterial({
+    color: 0x7d5e44,
+    roughness: 0.36,
+    metalness: 0.68
+  });
+
+  const bodyCore = new T.Group();
+  const magCore = new T.Group();
+  const boxGeo = new T.BoxGeometry(1, 1, 1);
+
+  for (const side of [-1, 1]) {
+    // Glowing molten magma channel along handguard/receiver flank
+    const vent = new T.Mesh(boxGeo, lavaMat);
+    vent.position.set(side * 0.0212, 0.044, -0.155);
+    vent.scale.set(0.0026, 0.0046, 0.255);
+    bodyCore.add(vent);
+
+    const ember = new T.Mesh(boxGeo, emberCoreMat);
+    ember.position.set(side * 0.0222, 0.044, -0.155);
+    ember.scale.set(0.0012, 0.0020, 0.220);
+    bodyCore.add(ember);
+
+    // Suppressor rear fiery magma slit framed by tarnished bronze crest
+    const supBronze = new T.Mesh(boxGeo, bronzeMat);
+    supBronze.position.set(side * 0.0175, 0.045, -0.495);
+    supBronze.scale.set(0.0032, 0.0075, 0.095);
+    bodyCore.add(supBronze);
+
+    const supLava = new T.Mesh(boxGeo, emberCoreMat);
+    supLava.position.set(side * 0.0188, 0.045, -0.495);
+    supLava.scale.set(0.0014, 0.0028, 0.078);
+    bodyCore.add(supLava);
+
+    // Molten orange-amber fissure down the magazine spine
+    const magLava = new T.Mesh(boxGeo, lavaMat);
+    magLava.position.set(side * 0.0128, -0.082, -0.102);
+    magLava.scale.set(0.0022, 0.044, 0.011);
+    magLava.rotation.x = 0.20;
+    magCore.add(magLava);
+
+    const magEmber = new T.Mesh(boxGeo, emberCoreMat);
+    magEmber.position.set(side * 0.0138, -0.082, -0.102);
+    magEmber.scale.set(0.0011, 0.036, 0.005);
+    magEmber.rotation.x = 0.20;
+    magCore.add(magEmber);
   }
 
   bodyGroup.add(bodyCore);
@@ -1292,6 +1354,153 @@ function buildBubblegumMp5Core(bodyGroup, magGroup) {
   return {bodyCore, magCore};
 }
 
+// Sentinels of Light (光之哨兵) ivory Sentinel stone, obsidian frame, antique gold filigree & icy relic veins
+function makeSolMp5Texture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+
+  // Split pearl-ivory Sentinel marble plating & matte obsidian inner frame
+  const bg = ctx.createLinearGradient(0, 0, size, size);
+  bg.addColorStop(0, '#f4f0e8');
+  bg.addColorStop(0.40, '#e6e0d4');
+  bg.addColorStop(0.46, '#23252f');
+  bg.addColorStop(0.84, '#171922');
+  bg.addColorStop(1, '#101218');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Crisp silver-white beveled armor seams
+  ctx.strokeStyle = 'rgba(240, 244, 250, 0.55)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 4; i++) {
+    const y = 26 + i * 60;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size * 0.44, y);
+    ctx.lineTo(size * 0.56, y + 12);
+    ctx.lineTo(size, y + 12);
+    ctx.stroke();
+  }
+
+  // Brushed antique gold geometric Sentinel filigree framing
+  ctx.strokeStyle = 'rgba(226, 182, 82, 0.92)';
+  ctx.lineWidth = 3.0;
+  for (let i = 0; i < 5; i++) {
+    const y = 18 + i * 50;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size * 0.36, y);
+    ctx.lineTo(size * 0.48, y + 10);
+    ctx.lineTo(size, y + 10);
+    ctx.stroke();
+  }
+
+  // Radiant pale icy-cyan relic-stone energy cracks & warm amber-gold inner accents
+  ctx.strokeStyle = 'rgba(156, 240, 255, 0.85)';
+  ctx.lineWidth = 2.0;
+  for (let i = 0; i < 3; i++) {
+    const y = 44 + i * 76;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size * 0.30, y - 8);
+    ctx.lineTo(size * 0.58, y + 8);
+    ctx.lineTo(size, y - 4);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255, 204, 84, 0.72)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(0, 128);
+  ctx.lineTo(size, 128);
+  ctx.stroke();
+
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.flipY = false;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// Floating fractured icy-white Sentinel relic shards, brushed gold side cage & amber core for Sentinels of Light MP5
+function buildSolMp5Core(bodyGroup, magGroup) {
+  const goldMat = new T.MeshStandardMaterial({
+    color: 0xe6b84c,
+    emissive: 0x7a5610,
+    emissiveIntensity: 0.35,
+    roughness: 0.22,
+    metalness: 0.78
+  });
+  goldMat.envMapIntensity = 1.55;
+
+  const relicStoneMat = new T.MeshStandardMaterial({
+    color: 0xecf8ff,
+    emissive: 0x7ee6ff,
+    emissiveIntensity: 0.78,
+    roughness: 0.14,
+    metalness: 0.18
+  });
+  relicStoneMat.envMapIntensity = 1.6;
+
+  const iceCoreMat = new T.MeshBasicMaterial({color: 0xd8f8ff, toneMapped: false});
+  const amberCoreMat = new T.MeshBasicMaterial({color: 0xffd266, toneMapped: false});
+
+  const bodyCore = new T.Group();
+  const magCore = new T.Group();
+  const boxGeo = new T.BoxGeometry(1, 1, 1);
+  const shardGeo = new T.OctahedronGeometry(1, 0);
+
+  for (const side of [-1, 1]) {
+    // Brushed antique-gold filigree framing rail & warm amber-gold inner energy slit along receiver/handguard
+    const goldRail = new T.Mesh(boxGeo, goldMat);
+    goldRail.position.set(side * 0.0205, 0.038, -0.095);
+    goldRail.scale.set(0.0026, 0.0056, 0.185);
+    bodyCore.add(goldRail);
+
+    const amberVein = new T.Mesh(boxGeo, amberCoreMat);
+    amberVein.position.set(side * 0.0216, 0.038, -0.095);
+    amberVein.scale.set(0.0013, 0.0022, 0.145);
+    bodyCore.add(amberVein);
+
+    // Fractured floating pale-icy-cyan Sentinel relic stone shards flanking the front barrel/suppressor
+    const frontShard1 = new T.Mesh(shardGeo, relicStoneMat);
+    frontShard1.position.set(side * 0.0175, 0.036, -0.225);
+    frontShard1.scale.set(0.0055, 0.0095, 0.034);
+    frontShard1.rotation.set(0.14, 0, side * 0.24);
+    bodyCore.add(frontShard1);
+
+    const frontShard2 = new T.Mesh(shardGeo, iceCoreMat);
+    frontShard2.position.set(side * 0.0162, 0.033, -0.278);
+    frontShard2.scale.set(0.0044, 0.0072, 0.026);
+    frontShard2.rotation.set(-0.18, 0, side * 0.18);
+    bodyCore.add(frontShard2);
+
+    const underIce = new T.Mesh(boxGeo, iceCoreMat);
+    underIce.position.set(side * 0.011, 0.022, -0.252);
+    underIce.scale.set(0.0018, 0.0024, 0.095);
+    bodyCore.add(underIce);
+
+    // Stepped antique-gold filigree strip + pale relic shard along the curved magazine
+    const magGold = new T.Mesh(boxGeo, goldMat);
+    magGold.position.set(side * 0.012, -0.072, -0.055);
+    magGold.scale.set(0.0022, 0.032, 0.016);
+    magGold.rotation.x = 0.18;
+    magCore.add(magGold);
+
+    const magCrystal = new T.Mesh(shardGeo, iceCoreMat);
+    magCrystal.position.set(side * 0.013, -0.092, -0.059);
+    magCrystal.scale.set(0.0032, 0.011, 0.006);
+    magCrystal.rotation.set(0.22, 0, side * 0.12);
+    magCore.add(magCrystal);
+  }
+
+  bodyGroup.add(bodyCore);
+  magGroup.add(magCore);
+  return {bodyCore, magCore};
+}
+
 function makeMountMatrix(spec) {
   const m = new T.Matrix4().makeTranslation(...spec.offset);
   m.multiply(new T.Matrix4().makeScale(spec.scale, spec.scale, spec.scale));
@@ -1572,15 +1781,16 @@ export function buildGlbGuns(parts, priority = []) {
   let mp5Finish = 'overdrive';
   let deagleFinish = 'singularity';
   let akDefaultMat = null, akGaiaMat = null, akRgxMat = null, akMeshes = [], akCrystals = null, akRgxCore = null, akExoCore = null;
-  let m4NocturnumMat = null, m4Meshes = [], m4NocturnumCore = null, m4ReconCore = null;
+  let m4NocturnumMat = null, m4Meshes = [], m4NocturnumCore = null, m4ReconCore = null, m4PrimordiumCore = null;
   let awmDefaultMat = null, awmForsakenMat = null, awmReaverMat = null, awmIonMat = null, awmImperiumMat = null, awmMeshes = [], awmCrystals = null, awmReaverCrystals = null, awmIonCore = null, awmImperiumCrystals = null;
-  let mp5DefaultMat = null, mp5OverdriveMat = null, mp5BubblegumMat = null, mp5Meshes = [], mp5OverdriveCore = null, mp5BubblegumCore = null;
+  let mp5DefaultMat = null, mp5OverdriveMat = null, mp5BubblegumMat = null, mp5SolMat = null, mp5Meshes = [], mp5OverdriveCore = null, mp5BubblegumCore = null, mp5SolCore = null;
   let deagleDefaultMat = null, deagleIonMat = null, deagleSingularityMat = null, deagleMeshes = [], deagleCore = null, deagleSingularityCore = null;
-  let applyPrism, applyExo, applyGhost, applyChampions, applyRecon;
+  let applyPrism, applyExo, applyChampions2021, applyGhost, applyChampions, applyRecon, applyPrimordium;
 
   function applyM4Finish() {
     const isNocturnum = m4Finish === 'nocturnum';
     const isRecon = m4Finish === M4_RECON_FINISH;
+    const isPrimordium = m4Finish === M4_PRIMORDIUM_FINISH;
     if (m4NocturnumCore) {
       m4NocturnumCore.bodyCore.visible = isNocturnum;
       m4NocturnumCore.magCore.visible = isNocturnum;
@@ -1588,8 +1798,16 @@ export function buildGlbGuns(parts, priority = []) {
     if (m4ReconCore) {
       m4ReconCore.bodyCore.visible = isRecon;
     }
+    if (m4PrimordiumCore) {
+      m4PrimordiumCore.bodyCore.visible = isPrimordium;
+      m4PrimordiumCore.magCore.visible = isPrimordium;
+    }
     if (isNocturnum && m4NocturnumMat) {
       for (const m of m4Meshes) m.material = m4NocturnumMat;
+      return;
+    }
+    if (isPrimordium) {
+      applyPrimordium?.(m4Finish);
       return;
     }
     if (isRecon) {
@@ -1625,6 +1843,10 @@ export function buildGlbGuns(parts, priority = []) {
     }
     if (isExo) {
       applyExo?.(akFinish);
+      return;
+    }
+    if (akFinish === AK_CHAMPIONS_2021_FINISH) {
+      applyChampions2021?.(akFinish);
       return;
     }
     const mat = isRgx ? akRgxMat : isGaia ? akGaiaMat : akDefaultMat;
@@ -1680,6 +1902,7 @@ export function buildGlbGuns(parts, priority = []) {
   function applyMp5Finish() {
     const isOverdrive = mp5Finish === 'overdrive';
     const isBubblegum = mp5Finish === 'bubblegum';
+    const isSol = mp5Finish === 'sol';
     if (mp5OverdriveCore) {
       mp5OverdriveCore.bodyCore.visible = isOverdrive;
       mp5OverdriveCore.magCore.visible = isOverdrive;
@@ -1688,7 +1911,11 @@ export function buildGlbGuns(parts, priority = []) {
       mp5BubblegumCore.bodyCore.visible = isBubblegum;
       mp5BubblegumCore.magCore.visible = isBubblegum;
     }
-    const mat = isOverdrive ? mp5OverdriveMat : isBubblegum ? mp5BubblegumMat : mp5DefaultMat;
+    if (mp5SolCore) {
+      mp5SolCore.bodyCore.visible = isSol;
+      mp5SolCore.magCore.visible = isSol;
+    }
+    const mat = isSol ? mp5SolMat : isOverdrive ? mp5OverdriveMat : isBubblegum ? mp5BubblegumMat : mp5DefaultMat;
     if (mat) {
       for (const m of mp5Meshes) m.material = mat;
     }
@@ -1743,6 +1970,7 @@ export function buildGlbGuns(parts, priority = []) {
     if (id === 'm4a1') {
       m4NocturnumCore = buildNocturnumM4Core(body, mag);
       m4ReconCore = buildReconM4Core(body);
+      m4PrimordiumCore = buildPrimordiumM4Core(body, mag);
     }
     if (id === 'awm') {
       awmCrystals = buildForsakenAwmCrystals(body, mag);
@@ -1757,6 +1985,7 @@ export function buildGlbGuns(parts, priority = []) {
     if (id === 'mp5') {
       mp5OverdriveCore = buildOverdriveMp5Core(body, mag);
       mp5BubblegumCore = buildBubblegumMp5Core(body, mag);
+      mp5SolCore = buildSolMp5Core(body, mag);
     }
 
     const placeholderGeo = new T.BoxGeometry(0.045, 0.068, id === 'deagle' ? 0.22 : 0.56);
@@ -1815,6 +2044,7 @@ export function buildGlbGuns(parts, priority = []) {
           akRgxMat.envMapIntensity = 1.20;
           applyPrism = createRifleFinish(buckets, AK_PRISM_FINISH);
           applyExo = createRifleFinish(buckets, AK_EXO_FINISH);
+          applyChampions2021 = createRifleFinish(buckets, AK_CHAMPIONS_2021_FINISH);
           applyAkFinish();
         }
         if (id === 'm4a1') {
@@ -1829,6 +2059,7 @@ export function buildGlbGuns(parts, priority = []) {
           applyGhost = createRifleFinish(buckets, M4_GHOST_FINISH);
           applyChampions = createRifleFinish(buckets, M4_CHAMPIONS_FINISH);
           applyRecon = createRifleFinish(buckets, M4_RECON_FINISH);
+          applyPrimordium = createRifleFinish(buckets, M4_PRIMORDIUM_FINISH);
           applyM4Finish();
         }
         if (id === 'awm') {
@@ -1900,6 +2131,13 @@ export function buildGlbGuns(parts, priority = []) {
             side: T.FrontSide
           });
           mp5BubblegumMat.envMapIntensity = 1.15;
+          mp5SolMat = new T.MeshStandardMaterial({
+            map: makeSolMp5Texture(),
+            roughness: 0.28,
+            metalness: 0.44,
+            side: T.FrontSide
+          });
+          mp5SolMat.envMapIntensity = 1.26;
           applyMp5Finish();
         }
       }).catch(err => {

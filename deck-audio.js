@@ -2,7 +2,7 @@ import {isMelee} from './arsenal.js?v=39';
 import {bayonetSounds,bayonetLayers,bayonetSample} from './bayonet-audio.js?v=4';
 import {kunaiSounds,kunaiLayers,kunaiSample} from './kunai-audio.js?v=1';
 import {classicCueNames,classicLayers,classicSound} from './classic-blade-audio.js?v=2';
-import {AK_EXO_FINISH, AK_PRISM_FINISH, M4_CHAMPIONS_FINISH, M4_GHOST_FINISH, M4_RECON_FINISH} from './rifle-finishes.js?v=3';
+import {AK_CHAMPIONS_2021_FINISH, AK_EXO_FINISH, AK_PRISM_FINISH, M4_CHAMPIONS_FINISH, M4_GHOST_FINISH, M4_PRIMORDIUM_FINISH, M4_RECON_FINISH} from './rifle-finishes.js?v=5';
 import {makeRifleFinishCue, rifleFinishFoley} from './rifle-finish-audio.js';
 
 // Short, separately interruptible cues cut from the supplied gameplay capture.
@@ -161,6 +161,13 @@ const ionAudioAssets = {
   ion_kill_4: new URL('./assets/guns/sfx/ion/ion_kill_4.mp3', import.meta.url).href,
   ion_kill_5: new URL('./assets/guns/sfx/ion/ion_kill_5.mp3', import.meta.url).href
 };
+const champions2021AudioAssets = {
+  champions2021_kill_1: new URL('./assets/guns/sfx/champions2021/champions2021_kill_1.ogg', import.meta.url).href,
+  champions2021_kill_2: new URL('./assets/guns/sfx/champions2021/champions2021_kill_2.ogg', import.meta.url).href,
+  champions2021_kill_3: new URL('./assets/guns/sfx/champions2021/champions2021_kill_3.ogg', import.meta.url).href,
+  champions2021_kill_4: new URL('./assets/guns/sfx/champions2021/champions2021_kill_4.ogg', import.meta.url).href,
+  champions2021_kill_5: new URL('./assets/guns/sfx/champions2021/champions2021_kill_5.ogg', import.meta.url).href
+};
 const champions2024AudioAssets = {
   champions2024_shot: new URL('./assets/guns/sfx/champions2024/champions2024_shot.wav', import.meta.url).href,
   champions2024_equip: new URL('./assets/guns/sfx/champions2024/champions2024_equip.wav', import.meta.url).href,
@@ -225,6 +232,32 @@ const bubblegumAudioAssets = {
   bubblegum_kill_3: new URL('./assets/guns/sfx/bubblegum/bubblegum_kill_3.mp3', import.meta.url).href,
   bubblegum_kill_4: new URL('./assets/guns/sfx/bubblegum/bubblegum_kill_4.mp3', import.meta.url).href,
   bubblegum_kill_5: new URL('./assets/guns/sfx/bubblegum/bubblegum_kill_5.mp3', import.meta.url).href
+};
+const solAudioAssets = {
+  sol_shot: new URL('./assets/guns/sfx/sol/sol_shot.wav', import.meta.url).href,
+  sol_equip: new URL('./assets/guns/sfx/sol/sol_equip.wav', import.meta.url).href,
+  sol_mag_out: new URL('./assets/guns/sfx/sol/sol_mag_out.wav', import.meta.url).href,
+  sol_mag_in: new URL('./assets/guns/sfx/sol/sol_mag_in.wav', import.meta.url).href,
+  sol_rack_pull: new URL('./assets/guns/sfx/sol/sol_rack_pull.wav', import.meta.url).href,
+  sol_rack_rel: new URL('./assets/guns/sfx/sol/sol_rack_rel.wav', import.meta.url).href,
+  sol_kill_1: new URL('./assets/guns/sfx/sol/sol_kill_1.mp3', import.meta.url).href,
+  sol_kill_2: new URL('./assets/guns/sfx/sol/sol_kill_2.mp3', import.meta.url).href,
+  sol_kill_3: new URL('./assets/guns/sfx/sol/sol_kill_3.mp3', import.meta.url).href,
+  sol_kill_4: new URL('./assets/guns/sfx/sol/sol_kill_4.mp3', import.meta.url).href,
+  sol_kill_5: new URL('./assets/guns/sfx/sol/sol_kill_5.mp3', import.meta.url).href
+};
+const primordiumAudioAssets = {
+  primordium_shot: new URL('./assets/guns/sfx/primordium/primordium_shot.wav', import.meta.url).href,
+  primordium_equip: new URL('./assets/guns/sfx/primordium/primordium_equip.wav', import.meta.url).href,
+  primordium_mag_out: new URL('./assets/guns/sfx/primordium/primordium_mag_out.wav', import.meta.url).href,
+  primordium_mag_in: new URL('./assets/guns/sfx/primordium/primordium_mag_in.wav', import.meta.url).href,
+  primordium_rack_pull: new URL('./assets/guns/sfx/primordium/primordium_rack_pull.wav', import.meta.url).href,
+  primordium_rack_rel: new URL('./assets/guns/sfx/primordium/primordium_rack_rel.wav', import.meta.url).href,
+  primordium_kill_1: new URL('./assets/guns/sfx/primordium/primordium_kill_1.mp3', import.meta.url).href,
+  primordium_kill_2: new URL('./assets/guns/sfx/primordium/primordium_kill_2.mp3', import.meta.url).href,
+  primordium_kill_3: new URL('./assets/guns/sfx/primordium/primordium_kill_3.mp3', import.meta.url).href,
+  primordium_kill_4: new URL('./assets/guns/sfx/primordium/primordium_kill_4.mp3', import.meta.url).href,
+  primordium_kill_5: new URL('./assets/guns/sfx/primordium/primordium_kill_5.mp3', import.meta.url).href
 };
 const rgxAudioAssets = {
   rgx_shot: new URL('./assets/guns/sfx/rgx/rgx_shot.wav', import.meta.url).href,
@@ -654,7 +687,7 @@ export function createDeckAudio() {
   }
 
   function activeRifleFinish(weapon) {
-    if (weapon === 'm4a1' && (m4Finish === M4_GHOST_FINISH || m4Finish === M4_CHAMPIONS_FINISH || m4Finish === M4_RECON_FINISH)) return m4Finish;
+    if (weapon === 'm4a1' && (m4Finish === M4_GHOST_FINISH || m4Finish === M4_CHAMPIONS_FINISH || m4Finish === M4_RECON_FINISH || m4Finish === M4_PRIMORDIUM_FINISH)) return m4Finish;
     if (weapon === 'ak47' && (akFinish === AK_PRISM_FINISH || akFinish === AK_EXO_FINISH)) return akFinish;
     return '';
   }
@@ -1351,7 +1384,7 @@ export function createDeckAudio() {
         master.connect(context.destination);
       }
       samples = {};
-      for (const [asset, url] of Object.entries({...recordedMeleeAssets, ...butterflyAssets, ...bayonetAssets, ...kunaiAssets, ...waveAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...rgxAudioAssets, ...nocturnumAudioAssets, ...reconAudioAssets, ...exoAudioAssets, ...imperiumAudioAssets, ...ionAwmAudioAssets, ...footstepAssets})) {
+      for (const [asset, url] of Object.entries({...recordedMeleeAssets, ...butterflyAssets, ...bayonetAssets, ...kunaiAssets, ...waveAssets, ...gunAudioAssets, ...gaiaAudioAssets, ...forsakenAudioAssets, ...ionAudioAssets, ...champions2021AudioAssets, ...champions2024AudioAssets, ...reaverAudioAssets, ...singularityAudioAssets, ...overdriveAudioAssets, ...bubblegumAudioAssets, ...solAudioAssets, ...primordiumAudioAssets, ...rgxAudioAssets, ...nocturnumAudioAssets, ...reconAudioAssets, ...exoAudioAssets, ...imperiumAudioAssets, ...ionAwmAudioAssets, ...footstepAssets})) {
         fetch(url)
           .then(response => response.ok ? response.arrayBuffer() : null)
           .then(data => data && context.decodeAudioData(data))
@@ -1522,6 +1555,7 @@ export function createDeckAudio() {
           : finish === AK_EXO_FINISH ? 'exo_'
           : finish === M4_GHOST_FINISH ? 'oni_'
           : finish === M4_CHAMPIONS_FINISH ? 'champions2024_'
+          : finish === M4_PRIMORDIUM_FINISH ? 'primordium_'
           : finish === M4_RECON_FINISH ? 'recon_' : '';
         const customKill = prefix && samples[prefix + 'kill_' + idx];
         if (customKill) {
@@ -1555,7 +1589,7 @@ export function createDeckAudio() {
           return;
         }
       }
-      if ((mp5Finish === 'overdrive' || mp5Finish === 'bubblegum') && opts.weapon === 'mp5') {
+      if ((mp5Finish === 'overdrive' || mp5Finish === 'bubblegum' || mp5Finish === 'sol') && opts.weapon === 'mp5') {
         const idx = Math.min(5, Math.max(1, multi));
         const customKill = samples[`${mp5Finish}_kill_${idx}`];
         if (customKill) {
@@ -1590,6 +1624,14 @@ export function createDeckAudio() {
       if (awmFinish === 'forsaken' && opts.weapon === 'awm') {
         const idx = Math.min(5, Math.max(1, multi));
         const customKill = samples['forsaken_kill_' + idx];
+        if (customKill) {
+          play(customKill, .98, 0);
+          return;
+        }
+      }
+      if (akFinish === AK_CHAMPIONS_2021_FINISH && opts.weapon === 'ak47') {
+        const idx = Math.min(5, Math.max(1, multi));
+        const customKill = samples['champions2021_kill_' + idx];
         if (customKill) {
           play(customKill, .98, 0);
           return;
@@ -1638,6 +1680,7 @@ export function createDeckAudio() {
       const prefix = finish === AK_PRISM_FINISH ? 'prime_'
         : finish === AK_EXO_FINISH ? 'exo_'
         : (finish === M4_GHOST_FINISH || finish === M4_RECON_FINISH) ? 'oni_'
+        : finish === M4_PRIMORDIUM_FINISH ? 'primordium_'
         : finish === M4_CHAMPIONS_FINISH ? 'champions2024_' : '';
       const mapped = {
         shot: 'shot',
@@ -1703,7 +1746,7 @@ export function createDeckAudio() {
         }
         return;
       }
-      if (local && (mp5Finish === 'overdrive' || mp5Finish === 'bubblegum') && weapon === 'mp5' && samples[`${mp5Finish}_shot`]) {
+      if (local && (mp5Finish === 'overdrive' || mp5Finish === 'bubblegum' || mp5Finish === 'sol') && weapon === 'mp5' && samples[`${mp5Finish}_shot`]) {
         play(samples[`${mp5Finish}_shot`], level * 1.04, spread, 0, .98 + Math.random() * .04);
         return;
       }
@@ -1773,7 +1816,7 @@ export function createDeckAudio() {
       play(samples.rgx_equip, level * .82, spread, 0, .98 + Math.random() * .04);
       return;
     }
-    if (kind === 'gunCloth' && (mp5Finish === 'overdrive' || mp5Finish === 'bubblegum') && weapon === 'mp5' && samples[`${mp5Finish}_equip`]) {
+    if (kind === 'gunCloth' && (mp5Finish === 'overdrive' || mp5Finish === 'bubblegum' || mp5Finish === 'sol') && weapon === 'mp5' && samples[`${mp5Finish}_equip`]) {
       play(samples[`${mp5Finish}_equip`], level * .82, spread, 0, .98 + Math.random() * .04);
       return;
     }
@@ -1787,7 +1830,7 @@ export function createDeckAudio() {
     }
     const foley = gunFoleyLayers[kind];
     if (foley) {
-      if ((mp5Finish === 'overdrive' || mp5Finish === 'bubblegum') && weapon === 'mp5') {
+      if ((mp5Finish === 'overdrive' || mp5Finish === 'bubblegum' || mp5Finish === 'sol') && weapon === 'mp5') {
         const mp5FoleyMap = {
           gunMagOut: `${mp5Finish}_mag_out`,
           gunMagIn: `${mp5Finish}_mag_in`,
