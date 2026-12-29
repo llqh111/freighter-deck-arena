@@ -3,10 +3,10 @@ import {buildGlbGuns} from './gun-models.js?v=23';
 import {createGunMotion} from './gun-motion.js?v=6';
 import {AK_EXO_FINISH,AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH} from './rifle-finishes.js?v=3';
 import {isMelee} from './arsenal.js?v=39';
-import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG} from './karambit-motion.js?v=34';
+import {createKarambitMotion,KARAMBIT_INSPECT_CONFIG} from './karambit-motion.js?v=35';
 import {createButterflyMotion} from './butterfly-motion.js?v=29';
 import {buildBayonet} from './bayonet-model.js?v=12';
-import {createBayonetMotion} from './bayonet-motion.js?v=17';
+import {createBayonetMotion} from './bayonet-motion.js?v=18';
 import {buildKunai} from './kunai-model.js?v=4';
 import {buildBlackwave} from './blackwave-model.js?v=2';
 import {createWaveMotion} from './blackwave-motion.js?v=2';
@@ -347,7 +347,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
   const karambitFingerQ=new T.Quaternion();
   const karambitBaseRigQ=new T.Quaternion(),karambitRigEul=new T.Euler(0,0,0,'YXZ');
   const karambitMountBaseQ=new T.Quaternion().setFromEuler(new T.Euler(.08,-.56,.18,'YXZ'));
-  const karambitLeftQ=new T.Quaternion().setFromEuler(new T.Euler(.16,-.24,.22));
+  const karambitLeftQ=new T.Quaternion().setFromEuler(new T.Euler(.10,-.54,.10));
   const karambitWristAnchor=arsenal.karambit.karambit.wristJoint.clone().applyQuaternion(karambitMountBaseQ);
   arsenal.karambit.karambit.forearm.quaternion.copy(karambitMountBaseQ);
   function equip(value) {
@@ -465,7 +465,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
       return;
     }
     const scale=classic?.86:1;
-    const handScale=classic||model.isKunai ? 1 : motion.videoStyle ? .76 : .78;
+    const handScale=classic||model.isKunai ? 1 : motion.videoStyle ? .86 : .78;
     const offset=motion.position;
     const sec=motion.secondary;
     entry.crouch=ease(entry.crouch,values.crouching?.021:0,dt,12);
@@ -521,7 +521,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
       sleeve.quaternion.setFromUnitVectors(wristUp,sleeveDirection.normalize());
       const fOpen=motion.fingerOpen;
       for(let i=0;i<model.fingers.length;i++){
-        model.fingers[i].rotation.z=fOpen>=0?-fOpen*(.86+i*.07):-fOpen*(.42+i*.09);
+        model.fingers[i].rotation.z=fOpen>=0?-fOpen*((motion.videoStyle?1.53:.86)+i*.07):-fOpen*(.42+i*.09);
       }
       const tOpen=motion.thumbOpen;
       model.thumb.rotation.set(
@@ -882,7 +882,7 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
       rig.quaternion.copy(karambitBaseRigQ.setFromEuler(karambitRigEul)).multiply(karambitMotion.handQuat);
       const left=current.karambit.leftRig;
       left.quaternion.copy(rig.quaternion).invert();
-      left.position.set(-Math.min(.25,.139*aspect),-.21-karambitMotion.leftPose*.17+swayY,-.585)
+      left.position.set(-Math.min(.184,.112*aspect),-.182-karambitMotion.leftPose*.17+swayY,-.585)
         .sub(rig.position).applyQuaternion(left.quaternion);
       left.quaternion.multiply(karambitLeftQ);
     }else{

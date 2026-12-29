@@ -166,28 +166,29 @@ const clips = {
 
 // M9 video profile, 30 fps. Wrist rotation carries the hand and blade together.
 // Only the draw turns the handle independently, across the open palm.
-const videoRest = [.065,.023,.086], videoGrip = [.32,1.46,1.46];
+const videoRest = [.003,.028,.124], videoGrip = [.38,1.56,.79];
+const videoCatchTime = .49;
 const videoIdle = kf(0,videoRest,videoGrip,[0,0,0]);
 function display(t, pos, rot, thumb=.08, support=1) {
   return kf(t,pos,rot,[0,0,0],{open:-.035,thumb,sup:support});
 }
 const videoClips = {
-  // a285… 0.13–0.77 s. Pommel first, inverted grip, clockwise half turn, catch.
+  // c4fd… frames 485–501. Start at the pommel reveal, then roll and close.
   equip:[
-    kf(0, [.07,-.38,.01], [1.32,-.20,2.87], [0,-PI,0], {sup:1}),
-    kf(.13,[.053,-.196,.02], [1.30,-.19,2.93], [0,-PI,0], {sup:1},'m9Pull',.93),
-    kf(.235,[.041,-.016,.01], [1.29,-.17,2.98], [0,-3.06,0], {sup:1,thumb:.27}),
-    kf(.30,[.049,.076,-.03], [1.34,-.12,3.02], [0,-2.58,0], {sup:1,open:.83,lift:.034}),
-    kf(.335,[.06,.098,-.043], [1.4,-.1,3.0], [0,-1.78,0], {sup:1,open:1,lift:.058}),
-    kf(.37,[.078,.107,-.055], [1.38,-.1,3.05], [0,-.74,0], {sup:1,open:1,lift:.059}),
-    kf(.411,[.081,.103,-.05], [1.40,-.14,2.93], [0,.01,0], {sup:1,open:1,lift:.056}),
-    kf(.476,[.068,.124,-.022], [1.24,-.47,2.70], [0,.36,0], {sup:.82,open:.82,lift:.029},'m9Clamp',.93),
-    kf(.526,[.053,.093,-.008], [1.11,-.79,2.56], [0,.07,0], {sup:.63,open:.22,lift:.005}),
-    kf(.55,[.048,.073,.01], [1.16,-.72,2.33], [0,0,0], {sup:.45,open:-.08,kick:.45}),
-    display(.60,[.048,.029,.017],[1.04,.62,1.96],.08,.28),
-    display(.676,[.086,.018,.037],[.44,1.12,1.54],.01,.06),
-    display(.724,[.075,.014,.077],[.29,1.47,1.43],0,0),
-    kf(.84,videoRest,videoGrip,[0,0,0])
+    kf(0, [.053,-.183,.01], [1.32,-.20,2.87], [0,-PI,0], {sup:1}),
+    kf(.046,[.041,-.116,.02], [1.30,-.19,2.93], [0,-PI,0], {sup:1},'m9Pull',.93),
+    kf(.148,[.023,-.002,.01], [1.29,-.17,2.98], [0,-3.06,0], {sup:1,thumb:.27}),
+    kf(.225,[.032,.068,-.024], [1.34,-.12,3.02], [0,-2.58,0], {sup:1,open:.83,lift:.034}),
+    kf(.269,[.041,.095,-.03], [1.4,-.1,3.0], [0,-1.78,0], {sup:1,open:1,lift:.058}),
+    kf(.306,[.06,.11,-.032], [1.38,-.1,3.05], [0,-.74,0], {sup:1,open:1,lift:.059}),
+    kf(.355,[.065,.114,-.03], [1.40,-.14,2.93], [0,.01,0], {sup:1,open:1,lift:.056},'m9Clamp',.93),
+    kf(.406,[.068,.126,-.022], [1.24,-.47,2.70], [0,.36,0], {sup:.82,open:.82,lift:.029}),
+    kf(.463,[.053,.093,-.008], [1.11,-.79,2.56], [0,.07,0], {sup:.63,open:.22,lift:.005}),
+    kf(videoCatchTime,[.048,.073,.01], [1.16,-.72,2.33], [0,0,0], {sup:.45,open:-.08,kick:.45}),
+    display(.536,[.036,.043,.017],[1.04,.62,1.96],.08,.28),
+    display(.594,[.028,.042,.065],[.48,1.21,1.25],.01,.06),
+    display(.654,[-.003,.019,.119],[.35,1.57,.74],0,0),
+    kf(.766,videoRest,videoGrip,[0,0,0])
   ],
   // 1.90–7.60 s. Front, edge, back, edge, front. No free spin between faces.
   inspect:[
@@ -236,6 +237,7 @@ const videoClips = {
   ],
   heavy:clips.heavy.map(frame=>{
     if(frame===IDLE)return videoIdle;
+    if(frame===clips.heavy.at(-1))return kf(frame[0],videoRest,videoGrip,[0,0,0]);
     if(frame.cue!=='m9HeavyAir')return frame;
     return Object.assign(frame.slice(),{cue:'m9SweepAir',volume:.97});
   })
@@ -435,7 +437,7 @@ export function createBayonetMotion(play = () => {}, profile = m9Profile) {
   function attack(kind, frameTime = 0) {
     if (!visible) visible = true;
     if (lastSwing > 0.85) reverse = false;
-    const catchT = video && clipName==='equip' ? .55 : catchTimes[clipName];
+    const catchT = video && clipName==='equip' ? videoCatchTime : catchTimes[clipName];
     const grip = Boolean(catchT && time < catchT);
     const nextName = kind === 'heavy' ? 'heavy' : reverse ? 'backhand' : 'light';
     begin(nextName, grip ? quickGripTime : kind === 'heavy' ? 0.052 : 0.045);

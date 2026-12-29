@@ -178,7 +178,7 @@ export const karambitContactTime = { light: .105, heavy: .162 };
 const idle = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 // Frames 336–346. The ring leads the palm, followed by a short wrist rebound.
 const drawCatchTime = 10 / 30;
-const reverseGrip = new T.Quaternion().setFromEuler(new T.Euler(2.92,.12,-2.48,'ZYX'));
+const reverseGrip = new T.Quaternion().setFromEuler(new T.Euler(3.70,-.14,-2.51,'ZYX'));
 const quickGripTime = .027;
 const key = (time, pose = idle, cue = '', volume = .75) => ({ time, pose, cue, volume });
 
@@ -422,8 +422,8 @@ export function createKarambitMotion(emit = () => {}, inspectInset = () => 0) {
   let extendSpin=false, orbiting=false, spinTurns=0;
   const classicWrap = KARAMBIT_KEYFRAMES.findIndex(k => k.time === KARAMBIT_INSPECT_CONFIG.loopWrapTime);
   // Target the upper knuckle at 85% width, 69% height in the original 16:9 crop.
-  const restX = () => ringStyle ? 0 : .223 - inspectInset();
-  const restY = () => ringStyle ? 0 : .043;
+  const restX = () => ringStyle ? 0 : .237 - inspectInset();
+  const restY = () => ringStyle ? 0 : .035;
   function restWrist(q) { return ringStyle ? q.identity() : q.copy(reverseGrip); }
   const frames = () => ringStyle ? ringInspect : KARAMBIT_KEYFRAMES;
   const loopDuration = () => frames().at(-1).time;

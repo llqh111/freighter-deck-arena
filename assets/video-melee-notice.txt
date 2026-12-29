@@ -1,11 +1,11 @@
 M9 and ring-style karambit audio excerpts from user-supplied recordings.
 Trimmed, filtered, level-adjusted with short fades. Karambit ambience attenuated.
 Source windows in seconds, separate from model and CC0 credits.
-video-m9-pull.wav  a28534e8f3fed6df03ac6c0784747ce4.mp4  0.133-0.475
-video-m9-clamp.wav  a28534e8f3fed6df03ac6c0784747ce4.mp4  0.475-0.611
-video-m9-swipe.wav  a28534e8f3fed6df03ac6c0784747ce4.mp4  17.223-17.393
-video-m9-return.wav  a28534e8f3fed6df03ac6c0784747ce4.mp4  17.599-17.778
-video-m9-sweep.wav  a28534e8f3fed6df03ac6c0784747ce4.mp4  18.033-18.188
+video-m9-pull.wav  c4fdb370c8472fee10f514986f4d7bd7.mp4  16.175-16.449
+video-m9-clamp.wav  c4fdb370c8472fee10f514986f4d7bd7.mp4  16.449-16.646
+video-m9-swipe.wav  c4fdb370c8472fee10f514986f4d7bd7.mp4  17.252-17.390
+video-m9-return.wav  c4fdb370c8472fee10f514986f4d7bd7.mp4  17.628-17.775
+video-m9-sweep.wav  c4fdb370c8472fee10f514986f4d7bd7.mp4  18.025-18.186
 video-ring-draw.wav  be87269fb6c26da3ebb590477ced9ae6.mp4  7.674-7.975
 video-ring-grip.wav  be87269fb6c26da3ebb590477ced9ae6.mp4  8.113-8.242
 video-ring-lift.wav  be87269fb6c26da3ebb590477ced9ae6.mp4  13.921-14.206
