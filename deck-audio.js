@@ -247,7 +247,7 @@ const solAudioAssets = {
   sol_kill_5: new URL('./assets/guns/sfx/sol/sol_kill_5.mp3', import.meta.url).href
 };
 const primordiumAudioAssets = {
-  primordium_shot: new URL('./assets/guns/sfx/primordium/primordium_shot.wav', import.meta.url).href,
+  primordium_shot: new URL('./assets/guns/sfx/primordium/primordium_shot.wav?v=2', import.meta.url).href,
   primordium_equip: new URL('./assets/guns/sfx/primordium/primordium_equip.wav', import.meta.url).href,
   primordium_mag_out: new URL('./assets/guns/sfx/primordium/primordium_mag_out.wav', import.meta.url).href,
   primordium_mag_in: new URL('./assets/guns/sfx/primordium/primordium_mag_in.wav', import.meta.url).href,
@@ -1692,7 +1692,7 @@ export function createDeckAudio() {
       }[kind];
       if (prefix && mapped && samples[prefix + mapped]) {
         const gain = kind === 'shot'
-          ? (prefix === 'prime_' || prefix === 'exo_' ? 1.06 : .94)
+          ? (prefix === 'prime_' || prefix === 'exo_' || prefix === 'primordium_' ? 1.06 : .94)
           : (kind === 'gunCloth' ? (prefix === 'oni_' ? .58 : .72) : .90);
         play(samples[prefix + mapped], level * gain, spread, 0, rate);
         return;
