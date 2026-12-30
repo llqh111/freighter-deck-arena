@@ -2,9 +2,9 @@ import {mountPreview} from './locker.js?v=1';
 import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=74';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=9';
-import {createMatch} from './match.js?v=89';
+import {createMatch} from './match.js?v=90';
 import {createViewModel} from './viewmodel.js?v=127';
-import {isMelee,melees} from './arsenal.js?v=44';
+import {isMelee,melees} from './arsenal.js?v=45';
 import {createDeckAudio} from './deck-audio.js?v=86';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=17';
 import {createDuelClient} from './duel-client.js?v=59';
@@ -1001,6 +1001,13 @@ function pickCfVoice(){
 window.speechSynthesis?.addEventListener?.('voiceschanged',()=>{cfVoice=null;pickCfVoice();});
 function cfBadgeSvg(data){
   const meleeHit=isMelee(data.weapon);
+  if(data.collateral>=2){
+    // High-velocity collateral piercing emblem (twin/triple targets pierced by a single golden bolt).
+    const count=Math.min(3,data.collateral);
+    const xs=count===3?[27,48,69]:[35,61];
+    const rings=xs.map(x=>`<circle cx="${x}" cy="31" r="12" fill="#182330" stroke="${data.head?'#ffe066':'#5ad2ff'}" stroke-width="2"/><circle cx="${x}" cy="31" r="5" fill="${data.head?'#ff5b54':'#ffd87c'}"/>`).join('');
+    return `<svg viewBox="0 0 96 66">${rings}<path d="M8 31h72" stroke="#ffd87c" stroke-width="3.2" stroke-linecap="round"/><polygon points="90,31 76,24 76,38" fill="#ffe066"/><path d="M22 49h52l-5 11H27z" fill="#281d0d" stroke="#f4b942" stroke-width="1.5"/><text x="48" y="57.5" text-anchor="middle" fill="#ffe066" font-size="8.5" font-weight="900" font-family="Arial Black,sans-serif">${count}× COLLAT</text></svg>`;
+  }
   if(data.multi>1){
     // Classic CF multi-kill red/gold star crest (2 to 6+ stars + flame wings for 4+).
     const n=Math.min(6,data.multi);
@@ -1053,7 +1060,18 @@ function announceHit(data){
   const cfVoiceEn=['','','Double Kill','Multi Kill','Ultra Kill','Unbreakable','Unbelievable','You wanna piece of me','Come get some'];
   let title='KILL', voiceLine='';
   const tags=[];
-  if(data.multi>1){
+  if(data.collateral>=2){
+    title=data.collateral>=3?'TRIPLE COLLATERAL':'COLLATERAL';
+    voiceLine='Collateral';
+    tags.push(data.collateral>=3?'一穿三':'一穿二');
+    if(data.multi>1){
+      const idx=Math.min(data.multi,cfMultiZh.length-1);
+      tags.push(data.multi>=cfMultiZh.length?data.multi+' 连杀':cfMultiZh[idx]);
+    }
+    if(data.first)tags.push('首杀');
+    if(data.head)tags.push('黄金爆头');
+    if(data.wall)tags.push('穿箱');
+  }else if(data.multi>1){
     const idx=Math.min(data.multi,cfMultiEn.length-1);
     title=cfMultiEn[idx];
     voiceLine=cfVoiceEn[idx];
@@ -1061,23 +1079,28 @@ function announceHit(data){
     if(data.first)tags.push('首杀');
     if(data.head)tags.push('黄金爆头');
     if(data.wall)tags.push('穿箱');
+    if(data.pierce)tags.push('穿透');
     if(meleeHit)tags.push(names[data.weapon]||'近战');
     else if(data.weapon==='he')tags.push('手雷');
   }else if(data.first){
     title='FIRST KILL';voiceLine='First Kill';
     tags.push('首杀');
     if(data.head)tags.push('黄金爆头');
+    if(data.pierce)tags.push('穿透');
     if(meleeHit)tags.push(names[data.weapon]||'近战');
     else if(data.weapon==='he')tags.push('手雷');
   }else if(data.head){
     title='HEADSHOT';voiceLine='Headshot';
-    tags.push(data.wall?'穿箱爆头':'黄金爆头');
+    tags.push(data.wall&&data.pierce?'穿箱穿透爆头':data.wall?'穿箱爆头':data.pierce?'穿透爆头':'黄金爆头');
   }else if(meleeHit){
     title='KNIFE KILL';voiceLine='Knife Kill';
     tags.push((names[data.weapon]||'军刀')+'击杀');
   }else if(data.weapon==='he'){
     title='GRENADE KILL';voiceLine='Grenade Kill';
     tags.push('手雷击杀');
+  }else if(data.pierce){
+    title='PIERCE KILL';voiceLine='Pierce Kill';
+    tags.push(data.wall?'穿箱穿透击杀':'穿透击杀');
   }else if(data.wall){
     title='WALL SHOT';voiceLine='Wall Shot';
     tags.push('穿箱击杀');
@@ -1101,9 +1124,10 @@ function announceHit(data){
   }
   put('killTitle',title);
   put('killDetail',tags.join(' · '));
+  banner.classList.toggle('collateral',data.collateral>=2);
   banner.classList.toggle('head',!!data.head);
-  banner.classList.toggle('multi',data.multi>1);
-  banner.classList.toggle('first',!!data.first&&data.multi<=1);
+  banner.classList.toggle('multi',data.multi>1&&!(data.collateral>=2));
+  banner.classList.toggle('first',!!data.first&&data.multi<=1&&!(data.collateral>=2));
   banner.classList.toggle('knife',meleeHit&&data.multi<=1&&!data.head);
   banner.hidden=false;
   calloutAnimation?.cancel();
@@ -1371,7 +1395,8 @@ function hudEvent(type,data){
     const line=document.createElement('div');const who=document.createElement('b');
     who.style.color=data.team===null?(data.isPlayerKiller?'var(--gold)':'var(--red)'):(data.team?'var(--red)':'var(--ice)');
     who.textContent=data.killer;
-    line.append(who,'　'+(names[data.weapon]||'')+(data.head?' · 爆头':'')+(data.wall?' · 穿箱':'')+'　'+data.victim);$('feed').prepend(line);while($('feed').children.length>3)$('feed').lastChild.remove();setTimeout(()=>line.remove(),4000);
+    const penTag=data.collateral>=3?' · 一穿三':data.collateral>=2?' · 一穿二':data.pierce?' · 穿透':'';
+    line.append(who,'　'+(names[data.weapon]||'')+(data.head?' · 爆头':'')+(data.wall?' · 穿箱':'')+penTag+'　'+data.victim);$('feed').prepend(line);while($('feed').children.length>3)$('feed').lastChild.remove();setTimeout(()=>line.remove(),4000);
   }else if(type==='end'){
     dismissFirstHint();
     setMode('ended');release();

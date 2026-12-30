@@ -1,6 +1,6 @@
 import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=10';
 import * as T from './three.module.js';
-import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,meleeSlotFor,sniperPrimary} from './arsenal.js?v=44';
+import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,penetration,meleeSlotFor,sniperPrimary} from './arsenal.js?v=45';
 import {karambitContactTime} from './karambit-motion.js?v=25';
 import {butterflyContactTime} from './butterfly-motion.js?v=25';
 import {bayonetContactTime} from './bayonet-timing.js?v=3';
@@ -944,6 +944,26 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     }
     return best;
   }
+  function actorHits(shooter,origin,direction,limit){
+    ray.set(origin,direction);const list=[];
+    for(const unit of units){
+      if(unit===shooter||!unit.alive||!isEnemy(shooter,unit))continue;
+      const headY=unit.crouch?1.06:1.63,bodyTop=unit.crouch?.96:1.49,limbTop=unit.crouch?.56:.78;
+      headSphere.center.set(unit.x,unit.y+headY,unit.z);
+      bodyBox.min.set(unit.x-.22,unit.y+.10,unit.z-.2);
+      bodyBox.max.set(unit.x+.22,unit.y+bodyTop,unit.z+.2);
+      let unitBest=null,unitLimit=limit;
+      for(const head of [true,false]){
+        const point=head?ray.intersectSphere(headSphere,tmp):ray.intersectBox(bodyBox,tmp);
+        if(!point)continue;
+        const distance=point.distanceTo(origin);if(distance>=unitLimit)continue;
+        unitLimit=distance;unitBest={type:'actor',unit,distance,head,limb:!head&&point.y<unit.y+limbTop};
+      }
+      if(unitBest)list.push(unitBest);
+    }
+    list.sort((u,v)=>u.distance-v.distance);
+    return list;
+  }
   function tally(log,opponent,health,armor,part){
     let entry=log.get(opponent);
     if(!entry){
@@ -977,9 +997,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       pendingStrike=null;state.killedBy=a===p?'自己的手雷':a.name;state.zoom=0;state.aiming=false;loadTimer=0;clearKeys();
     }
   }
-  function damage(a,b,amount,id,head=false,wall=false,limb=false){
-    if(!b.alive||b.shield>0||state.phase!=='playing'||(a!==b&&!isEnemy(a,b)))return;
-    if(headshotMode&&!head)return;
+  function damage(a,b,amount,id,head=false,wall=false,limb=false,opts=null){
+    if(!b.alive||b.shield>0||state.phase!=='playing'||(a!==b&&!isEnemy(a,b)))return null;
+    if(headshotMode&&!head)return null;
     const healthBefore=b.hp;
     const absorb=Math.min(b.armor,amount*(1-arsenal[id].armor));b.armor-=absorb;b.hp=Math.max(0,b.hp-amount+absorb);
     const healthLost=healthBefore-b.hp;
@@ -1072,48 +1092,97 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         }
       }
     }
+    const pierce=!!opts?.pierce;
+    const collateral=kill&&opts?.prevShotKills?opts.prevShotKills+1:0;
     if(b===p)takeHit(a,amount-absorb,id,kill,part,rivalKillInfo);
     else if(network&&b.takeHit)b.takeHit(a,amount-absorb,id,kill,part);
-    if(kill)emit('feed',{killer:a.name,victim:b.name,weapon:id,team:isSolo()?null:a.team,head,wall,first,isPlayerKiller:a===p});
+    if(kill)emit('feed',{killer:a.name,victim:b.name,weapon:id,team:isSolo()?null:a.team,head,wall,pierce,collateral,first,isPlayerKiller:a===p});
+    let hitEvent=null;
     if(a===p&&a!==b){
       if((knifeMode||gunGameMode)&&isMelee(id))hits++;
-      sfx(classicBladeContact[id]?'classicFlesh':id==='m9'?'m9Flesh':id==='kunai'?'kunaiFlesh':timedMeleeContacts[id]?'bladeFlesh':'hit',id,p,{head});
-      emit('hit',{kill,head,wall,first,weapon:id,victim:b.name,multi:kill?a.multi:0,revenge:revengeHit,rival:hitRivalRecord});
+      hitEvent={kill,head,wall,pierce,collateral,first,weapon:id,victim:b.name,multi:kill?a.multi:0,revenge:revengeHit,rival:hitRivalRecord};
+      if(!opts?.deferHit){
+        sfx(classicBladeContact[id]?'classicFlesh':id==='m9'?'m9Flesh':id==='kunai'?'kunaiFlesh':timedMeleeContacts[id]?'bladeFlesh':'hit',id,p,{head});
+        emit('hit',hitEvent);
+      }
     }
     if(network&&!breach&&state.score[a.team]>=state.target)finish('goal');
+    return {kill,head,wall,pierce,collateral,hitEvent};
   }
   function shot(a,direction,id){
     a.shield=0;
     const def=arsenal[id];srcVec.set(a.x,a.y+eyeHeight(a),a.z);
-    const hit=actorHit(a,srcVec,direction,100),limit=hit?.distance??100;
-    let factor=1,wood=false;
-    const intersections=[];
+    const pen=penetration[id]||{maxTargets:1,bodyKeep:0,maxWalls:def.power>=1?1:0,wallKeep:def.power>=1?Math.min(.72,.30+.15*def.power):0};
+    const maxDist=100;
+    const events=actorHits(a,srcVec,direction,maxDist);
+    const ox=srcVec.x,oy=srcVec.y,oz=srcVec.z;
+    const dxR=direction.x,dyR=direction.y,dzR=direction.z;
+    const ex=ox+dxR*maxDist,ey=oy+dyR*maxDist,ez=oz+dzR*maxDist;
+    const rMinX=ox<ex?ox:ex,rMaxX=ox>ex?ox:ex;
+    const rMinY=oy<ey?oy:ey,rMaxY=oy>ey?oy:ey;
+    const rMinZ=oz<ez?oz:ez,rMaxZ=oz>ez?oz:ez;
     for(const s of colliders){
-      const dx=srcVec.x-s.x,dz=srcVec.z-s.z;
-      localRay.origin.set(dx*s.c-dz*s.n,srcVec.y,dx*s.n+dz*s.c);
-      localRay.direction.set(direction.x*s.c-direction.z*s.n,direction.y,direction.x*s.n+direction.z*s.c);
+      if(s.maxX<rMinX||s.minX>rMaxX||s.maxZ<rMinZ||s.minZ>rMaxZ||s.top<rMinY||s.bottom>rMaxY)continue;
+      const dx=ox-s.x,dz=oz-s.z;
+      localRay.origin.set(dx*s.c-dz*s.n,oy,dx*s.n+dz*s.c);
+      localRay.direction.set(dxR*s.c-dzR*s.n,dyR,dxR*s.n+dzR*s.c);
       const loc=localRay.intersectBox(s.box,tmp);if(!loc)continue;
-      const distance=loc.distanceTo(localRay.origin);if(distance>=limit)continue;
+      const distance=loc.distanceTo(localRay.origin);if(distance>=maxDist)continue;
       const nx=Math.abs(Math.abs(loc.x)-s.w/2)<.002?Math.sign(loc.x):0,nz=Math.abs(Math.abs(loc.z)-s.d/2)<.002?Math.sign(loc.z):0;
-      intersections.push({s,distance,n:new T.Vector3(nx*s.c+nz*s.n,nx||nz?0:(direction.y<0?1:-1),nz*s.c-nx*s.n)});
+      events.push({type:'wall',s,distance,n:new T.Vector3(nx*s.c+nz*s.n,nx||nz?0:(dyR<0?1:-1),nz*s.c-nx*s.n)});
     }
-    if(direction.y<-.0001&&-srcVec.y/direction.y<limit)intersections.push({s:{},distance:-srcVec.y/direction.y,n:new T.Vector3(0,1,0)});
-    intersections.sort((u,v)=>u.distance-v.distance);
-    let end=limit;
-    for(const ob of intersections){
-      hitPos.copy(srcVec).addScaledVector(direction,ob.distance);world.fx.impact(hitPos,ob.n,ob.s.material);sfx(ob.s.material==='wood'?'timber':'clang',id,hitPos,{volume:.13});
-      if(ob.s.material==='wood'&&ob.s.penetrable!==false&&def.power>=1&&!wood){wood=true;factor*=Math.min(.72,.30+.15*def.power);continue;}
-      end=ob.distance;factor=0;break;
-    }
-    if(hit&&factor&&hit.unit.shield<=0){
-      hitPos.copy(srcVec).addScaledVector(direction,hit.distance);
-      if(headshotMode&&!hit.head){
+    if(dyR<-.0001&&-oy/dyR<maxDist)events.push({type:'wall',s:{},distance:-oy/dyR,n:new T.Vector3(0,1,0)});
+    events.sort((u,v)=>u.distance-v.distance);
+    let factor=1,wallsPierced=0,bodiesPierced=0,shotKills=0,end=maxDist,countedHit=false;
+    const hitEvents=[],killVictims=[];
+    for(const ev of events){
+      if(ev.type==='wall'){
+        hitPos.copy(srcVec).addScaledVector(direction,ev.distance);
+        world.fx.impact(hitPos,ev.n,ev.s.material);
+        sfx(ev.s.material==='wood'?'timber':'clang',id,hitPos,{volume:.13});
+        if(ev.s.material==='wood'&&ev.s.penetrable!==false&&pen.wallKeep>0&&wallsPierced<pen.maxWalls){
+          wallsPierced++;factor*=pen.wallKeep;continue;
+        }
+        end=ev.distance;factor=0;break;
+      }
+      if(!factor||ev.unit.shield>0)continue;
+      hitPos.copy(srcVec).addScaledVector(direction,ev.distance);
+      if(headshotMode&&!ev.head){
         world.fx.impact(hitPos,direction.clone().negate(),'metal');
         if(a===p)sfx('clang',id,hitPos,{volume:.12});
-      }else{
-        if(hit.head)world.fx.headshot?.(hitPos);else world.fx.wound?.(hitPos);
-        damage(a,hit.unit,def.damage*(hit.head?def.head:hit.limb?.78:1)*factor*rangeScale(id,hit.distance),id,hit.head,wood,hit.limb);if(a===p)hits++;
+        end=ev.distance;break;
       }
+      if(ev.head)world.fx.headshot?.(hitPos);else world.fx.wound?.(hitPos);
+      const pierce=bodiesPierced>0;
+      const res=damage(a,ev.unit,def.damage*(ev.head?def.head:ev.limb?.78:1)*factor*rangeScale(id,ev.distance),id,ev.head,wallsPierced>0,ev.limb,{pierce,prevShotKills:shotKills,deferHit:true});
+      if(res){
+        if(res.kill){shotKills++;killVictims.push(ev.unit.name);}
+        if(a===p){
+          if(!countedHit){hits++;countedHit=true;}
+          if(res.hitEvent)hitEvents.push(res.hitEvent);
+        }
+      }
+      bodiesPierced++;
+      if(bodiesPierced>=pen.maxTargets||pen.bodyKeep<=0){end=ev.distance;break;}
+      factor*=pen.bodyKeep;
+    }
+    if(a===p&&hitEvents.length){
+      const anyHead=hitEvents.some(e=>e.head);
+      const kills=hitEvents.filter(e=>e.kill);
+      let bestHit=kills.length?kills[kills.length-1]:(hitEvents.find(e=>e.head)||hitEvents[0]);
+      if(shotKills>=2){
+        bestHit={
+          ...bestHit,
+          collateral:shotKills,
+          pierce:true,
+          victim:killVictims.join(' + '),
+          first:hitEvents.some(e=>e.first),
+          wall:hitEvents.some(e=>e.wall),
+          head:kills.some(e=>e.head)
+        };
+      }
+      sfx('hit',id,p,{head:anyHead});
+      emit('hit',bestHit);
     }
     startVec.copy(srcVec).addScaledVector(direction,.56);startVec.y-=.14;
     destVec.copy(srcVec).addScaledVector(direction,end);

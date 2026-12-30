@@ -1833,6 +1833,9 @@ dialog#panel[data-dialog="end"] .fullStatsDrawer summary{cursor:pointer;font-siz
 .killText{display:flex;flex-direction:column;align-items:center;gap:2px}
 #killTitle{font:900 italic 19px/1.1 var(--font-display);letter-spacing:.12em;color:var(--gold-bright)}
 #killDetail{font-size:12.5px;color:var(--ink-2)}
+#callout.collateral{border-top-color:#ffd87c;background:linear-gradient(180deg,rgba(46,35,14,.92),rgba(12,18,26,.94));box-shadow:0 10px 30px rgba(0,0,0,.62),0 0 24px rgba(244,185,66,.42)}
+#callout.collateral #killTitle{color:#ffe484;text-shadow:0 0 14px rgba(244,185,66,.75)}
+#callout.collateral #killBadge{filter:drop-shadow(0 0 14px rgba(244,185,66,.8)) drop-shadow(0 4px 10px rgba(0,0,0,.8))}
 #callout.head{border-top-color:#ffd466;background:linear-gradient(180deg,#2a2112e6,#10151ce8);box-shadow:0 8px 26px #00000080,0 0 18px #ffd46648}
 #callout.head #killTitle{color:#ffe066;text-shadow:0 0 12px #ffc84499}
 #callout.head #killBadge{filter:drop-shadow(0 0 14px rgba(255,212,72,.85)) drop-shadow(0 4px 10px rgba(0,0,0,.8))}

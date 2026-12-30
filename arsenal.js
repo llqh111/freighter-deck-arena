@@ -37,6 +37,25 @@ export const falloff={
   mp5:{from:16,to:30,floor:.76},
   deagle:{from:18,to:32,floor:.85}
 };
+// 穿透伤害配置（参考 CS2 / 无畏契约）：
+// - maxTargets: 单发子弹最多可连续命中的敌人数（超出后弹头停止）
+// - bodyKeep:   每穿透一名敌人后的伤害保留系数（累乘，第 k 名目标额外乘以 bodyKeep^(k-1)）
+// - maxWalls:   最多可穿透的可穿透掩体（木箱/木板）层数
+// - wallKeep:   每穿透一层可穿透掩体后的伤害保留系数
+// 关键满甲阈值校验：
+//   AWM:    躯干 111.6 → 二号目标躯干 100.4（一穿二！）→ 三号目标躯干 90.4（残血不死）/ 爆头 198.8（一穿三！）
+//           打腿 87.0 → 78.3 不秒；穿 1 层木箱躯干 75.9 不秒、爆头 166.9 秒杀（穿箱双爆头 150.2 仍一穿二）
+//   AK-47:  爆头 128.0 → 二号目标爆头 102.4（双爆头一穿二！）；躯干 32.0 → 25.6
+//   Deagle: 爆头 164.2 → 二号目标爆头 118.2（32m 最远仍 100.5，双爆头一穿二！）；躯干 43.2 → 31.1
+//   M4A1:   爆头 91.8 → 66.1（满甲不秒，残血/压枪可穿人补杀）；躯干 27.0 → 19.4
+//   MP5:    不可穿箱（maxWalls: 0）；轻度穿人 0.50（躯干 20.4 → 10.2）
+export const penetration={
+  awm:{maxTargets:3,bodyKeep:.90,maxWalls:2,wallKeep:.68},
+  ak47:{maxTargets:2,bodyKeep:.80,maxWalls:1,wallKeep:.54},
+  deagle:{maxTargets:2,bodyKeep:.72,maxWalls:1,wallKeep:.50},
+  m4a1:{maxTargets:2,bodyKeep:.72,maxWalls:1,wallKeep:.48},
+  mp5:{maxTargets:2,bodyKeep:.50,maxWalls:0,wallKeep:0}
+};
 // 狙击对决：副武器与手雷照常随身，但主武器由真人和电脑统一锁成 AWM，双方完全对等。
 export const sniperPrimary='awm';
 export function loadout(primary,melee='nepal',mode='tdm',gunGameWeapon=null){

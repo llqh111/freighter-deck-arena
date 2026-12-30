@@ -1,7 +1,7 @@
 // 数值体检脚本：把 arsenal.js 的真值直接换算成「击杀枪数 / TTK / 距离衰减」。
 // 用法：node tools/ttk.mjs
 // 任何数值改动后跑一次，确认表格和设计意图一致，避免"改了一个数顺手废掉一把枪"。
-import {arsenal,falloff,primaries,melees} from '../arsenal.js';
+import {arsenal,falloff,penetration,primaries,melees} from '../arsenal.js';
 
 const HP = 100, ARMOR = 100;
 
@@ -63,6 +63,21 @@ for (const [id, f] of Object.entries(falloff)) {
   const inR = simulate(id, f.from).shots, outR = simulate(id, f.to + 4).shots;
   console.log(pad(id, 8) + `衰减区间 ${f.from}-${f.to}m  floor ${f.floor}  →  ${f.from}m: ${inR}枪  ${f.to + 4}m: ${outR}枪  ` +
     (inR === outR ? '【衰减无效，只是复杂度】' : '【有效】'));
+}
+
+console.log('\n== 枪械：穿透伤害（满甲一穿二 / 穿木箱）==');
+console.log(pad('武器', 8) + num('穿人上限', 8) + num('二号躯干', 10) + num('二号爆头', 10) + num('穿箱上限', 8) + num('1箱躯干', 10) + num('1箱爆头', 10));
+for (const id of [...primaries, 'deagle']) {
+  const w = arsenal[id], p = penetration[id];
+  const body2 = w.damage * w.armor * p.bodyKeep;
+  const head2 = w.damage * w.head * w.armor * p.bodyKeep;
+  const wallB = p.maxWalls ? w.damage * w.armor * p.wallKeep : 0;
+  const wallH = p.maxWalls ? w.damage * w.head * w.armor * p.wallKeep : 0;
+  const fmt = v => v > 0 ? v.toFixed(1) + (v >= HP ? '★' : '') : '—';
+  console.log(
+    pad(id, 8) + num(p.maxTargets + '人', 8) + num(fmt(body2), 10) + num(fmt(head2), 10) +
+    num(p.maxWalls + '层', 8) + num(fmt(wallB), 10) + num(fmt(wallH), 10)
+  );
 }
 
 console.log('');
