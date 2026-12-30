@@ -1,32 +1,32 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0a0e14"><title>运输船 · 甲板交锋 | DECKFIRE</title><meta name="description" content="登上运输船，在交错的货柜与舷侧通道间展开 最多 8 对 8 的第一人称团队竞技。"><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI2ZmYzA0YyIgZD0ibTQgOCAyMC02IDIwIDYtNCAyMy0xNiAxNUw4IDMxeiIvPjxwYXRoIGZpbGw9IiMxNzIzMjkiIGQ9Im0xMSAxNSAxMy00IDEzIDQtMiA1LTExLTMtMTEgM3ptMyA4IDEwLTMgMTAgMy0xIDQtOSA4LTktOHptNSAyIDUgNSA1LTUtNS0xeiIvPjwvc3ZnPg=="><style>/* ==========================================================================
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#16222e"><title>运输船 · 甲板交锋 | DECKFIRE</title><meta name="description" content="登上运输船，在交错的货柜与舷侧通道间展开 最多 8 对 8 的第一人称团队竞技。"><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI2ZmYzA0YyIgZD0ibTQgOCAyMC02IDIwIDYtNCAyMy0xNiAxNUw4IDMxeiIvPjxwYXRoIGZpbGw9IiMxNzIzMjkiIGQ9Im0xMSAxNSAxMy00IDEzIDQtMiA1LTExLTMtMTEgM3ptMyA4IDEwLTMgMTAgMy0xIDQtOSA4LTktOHptNSAyIDUgNSA1LTUtNS0xeiIvPjwvc3ZnPg=="><style>/* ==========================================================================
    DECKFIRE Tactical UI System — Obsidian Carbon × Tactical Amber-Gold
    Zero-network offline-safe typography, frosted glass depth, chamfered CTAs
    ========================================================================== */
 
 :root{
   color-scheme:dark;
-  --bg:#0a0e14;
-  --surface:rgba(14,19,26,.88);
-  --surface-solid:#10161f;
-  --surface-2:rgba(24,32,43,.78);
-  --surface-3:rgba(34,45,60,.82);
-  --glass:rgba(11,16,23,.76);
+  --bg:#16222e;
+  --surface:rgba(20,28,39,.84);
+  --surface-solid:#161f2b;
+  --surface-2:rgba(30,41,56,.78);
+  --surface-3:rgba(42,56,74,.84);
+  --glass:rgba(16,23,33,.68);
   --gold:#f4b942;
   --gold-bright:#ffd87c;
-  --gold-soft:rgba(244,185,66,.14);
-  --gold-border:rgba(244,185,66,.55);
+  --gold-soft:rgba(244,185,66,.16);
+  --gold-border:rgba(244,185,66,.58);
   --ice:#5ad2ff;
-  --ice-soft:rgba(90,210,255,.14);
+  --ice-soft:rgba(90,210,255,.15);
   --red:#ff5b54;
   --red-soft:rgba(255,91,84,.16);
   --green:#4ade9d;
-  --ink:#f3f5f8;
-  --ink-2:#a9b6c4;
-  --ink-3:#6e7f91;
-  --border:rgba(255,255,255,.10);
-  --border-strong:rgba(255,255,255,.20);
-  --panel:#10161f;
+  --ink:#f5f7fa;
+  --ink-2:#b8c5d4;
+  --ink-3:#8697aa;
+  --border:rgba(255,255,255,.13);
+  --border-strong:rgba(255,255,255,.24);
+  --panel:#161f2b;
   --radius:3px;
   --ease:cubic-bezier(.2,.8,.2,1);
   --font-display:"Bahnschrift","DIN Alternate","DIN Condensed","Arial Narrow","PingFang SC","Microsoft YaHei UI",sans-serif;
@@ -40,7 +40,7 @@ html,body{height:100%}
 body{
   margin:0;
   color:var(--ink);
-  background:var(--bg);
+  background:radial-gradient(ellipse at 65% 35%,#2b3f4f 0%,#1a2734 55%,#121b25 100%);
   overflow:hidden;
   height:100svh;
   -webkit-font-smoothing:antialiased;
@@ -72,8 +72,8 @@ button:disabled{cursor:wait;opacity:.56}
 .shade{
   pointer-events:none;
   background:
-    linear-gradient(95deg,rgba(7,10,15,.92) 0%,rgba(8,12,18,.76) 24%,rgba(10,14,20,.30) 48%,transparent 72%),
-    linear-gradient(180deg,rgba(7,10,15,.72) 0%,transparent 18%,transparent 80%,rgba(7,10,15,.82) 100%);
+    linear-gradient(96deg,rgba(12,18,26,.68) 0%,rgba(14,22,31,.44) 24%,rgba(15,23,33,.12) 46%,transparent 65%),
+    linear-gradient(180deg,rgba(12,18,26,.34) 0%,transparent 16%,transparent 84%,rgba(12,18,26,.46) 100%);
 }
 body:not([data-mode=menu]) :is(#mast,#foot,#menu,.shade,.map-preview){display:none}
 body[data-mode=menu] #viewport{filter:none}
@@ -100,8 +100,8 @@ body[data-mode=menu]{
 #mast{
   top:0;
   height:var(--top);
-  border-bottom:1px solid rgba(255,255,255,.06);
-  background:linear-gradient(180deg,rgba(8,11,16,.78) 0%,rgba(8,11,16,.24) 78%,transparent 100%);
+  border-bottom:1px solid rgba(255,255,255,.08);
+  background:linear-gradient(180deg,rgba(12,18,26,.34) 0%,transparent 100%);
 }
 
 .brand{display:flex;align-items:center;gap:12px}
@@ -262,8 +262,8 @@ body[data-mode=menu]{
   margin:0;
   padding:3px;
   min-width:0;
-  background:rgba(10,15,22,.68);
-  border:1px solid var(--border);
+  background:rgba(18,27,38,.58);
+  border:1px solid rgba(255,255,255,.15);
   border-radius:var(--radius);
   backdrop-filter:blur(12px);
 }
@@ -299,15 +299,15 @@ body[data-mode=menu]{
   margin:16px 0 0;
   padding:0 16px;
   text-align:left;
-  background:rgba(13,19,27,.78);
-  border:1px solid var(--border);
+  background:rgba(20,30,42,.66);
+  border:1px solid rgba(255,255,255,.16);
   border-left:3px solid var(--gold);
   border-radius:var(--radius);
   backdrop-filter:blur(14px);
-  box-shadow:0 8px 24px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.06);
+  box-shadow:0 8px 24px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.09);
 }
 #modePick:hover{
-  background:rgba(22,31,43,.88);
+  background:rgba(30,44,60,.82);
   border-color:var(--gold-border);
   border-left-color:var(--gold-bright);
 }
@@ -464,7 +464,7 @@ body[data-mode=menu]{
 
 #menu #deploy,#menu #battleSetup{height:56px;min-width:0;padding:0 10px}
 #menu #deploy{font-size:18px;letter-spacing:.1em}
-#menu #battleSetup{font-size:14.5px;background:rgba(13,19,27,.78)}
+#menu #battleSetup{font-size:14.5px;background:rgba(20,30,42,.66)}
 
 /* Quick Loadout Strip */
 #quickGear{
@@ -474,8 +474,8 @@ body[data-mode=menu]{
   width:100%;
   margin-top:12px;
   padding:10px 14px;
-  background:rgba(12,17,24,.64);
-  border:1px solid var(--border);
+  background:rgba(18,27,38,.56);
+  border:1px solid rgba(255,255,255,.14);
   border-radius:var(--radius);
   backdrop-filter:blur(12px);
   font-size:13px;
@@ -510,11 +510,11 @@ body[data-mode=menu]{
   width:214px;
   padding:11px 12px 10px;
   text-align:left;
-  background:rgba(11,16,23,.80);
-  border:1px solid var(--border);
+  background:rgba(18,27,38,.70);
+  border:1px solid rgba(255,255,255,.16);
   border-radius:var(--radius);
   backdrop-filter:blur(14px);
-  box-shadow:0 14px 36px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);
+  box-shadow:0 12px 32px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.08);
 }
 #openMap::before,#openMap::after{
   content:"";
@@ -597,8 +597,8 @@ body[data-mode=menu]{
   bottom:0;
   height:var(--base);
   gap:18px;
-  border-top:1px solid rgba(255,255,255,.07);
-  background:linear-gradient(0deg,rgba(7,10,15,.82) 0%,rgba(7,10,15,.32) 78%,transparent 100%);
+  border-top:1px solid rgba(255,255,255,.10);
+  background:linear-gradient(0deg,rgba(12,18,26,.42) 0%,transparent 100%);
   font-size:12.5px;
   color:var(--ink-2);
 }
@@ -681,13 +681,13 @@ dialog{
   max-height:90svh;
   overflow:auto;
   padding:22px 26px 24px;
-  background:linear-gradient(162deg,rgba(18,24,33,.97) 0%,rgba(11,15,21,.98) 100%);
+  background:linear-gradient(162deg,rgba(24,33,46,.95) 0%,rgba(16,22,31,.97) 100%);
   color:var(--ink);
-  border:1px solid rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.15);
   border-radius:4px;
-  box-shadow:0 32px 96px rgba(0,0,0,.78),0 0 0 1px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
+  box-shadow:0 28px 88px rgba(0,0,0,.64),0 0 0 1px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.10);
   scrollbar-width:thin;
-  scrollbar-color:rgba(255,255,255,.18) transparent;
+  scrollbar-color:rgba(255,255,255,.22) transparent;
 }
 dialog[open]{animation:panelIn .22s var(--ease)}
 dialog::before{
@@ -699,8 +699,8 @@ dialog::before{
   pointer-events:none;
 }
 dialog::backdrop{
-  background:rgba(4,7,11,.74);
-  backdrop-filter:blur(8px);
+  background:rgba(8,13,20,.56);
+  backdrop-filter:blur(7px);
 }
 
 .dialogHead{
@@ -999,9 +999,9 @@ button[data-pref=diff][data-value=pro][aria-pressed=true],button[data-cfg-diff=p
   border-radius:var(--radius);
   overflow:hidden;
   background:
-    radial-gradient(ellipse 68% 58% at 50% 47%,rgba(66,94,124,.36) 0%,rgba(13,19,27,.88) 72%,rgba(8,12,17,.96) 100%),
-    linear-gradient(rgba(255,255,255,.026) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(255,255,255,.026) 1px,transparent 1px);
+    radial-gradient(ellipse 72% 62% at 50% 47%,rgba(86,120,152,.44) 0%,rgba(20,30,42,.86) 72%,rgba(14,21,30,.94) 100%),
+    linear-gradient(rgba(255,255,255,.032) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.032) 1px,transparent 1px);
   background-size:100% 100%,26px 26px,26px 26px;
   box-shadow:inset 0 0 60px rgba(0,0,0,.48);
 }
@@ -1642,12 +1642,12 @@ dialog#panel[data-dialog="end"] .fullStatsDrawer summary{cursor:pointer;font-siz
 /* Bottom-Left Vitals & Bottom-Right Ammo */
 .vitals,.ammoBox{
   position:absolute;bottom:20px;
-  padding:10px 16px;min-width:154px;
-  background:rgba(10,14,20,.84);
-  border:1px solid rgba(255,255,255,.11);
+  padding:9px 15px;min-width:154px;
+  background:rgba(16,23,33,.78);
+  border:1px solid rgba(255,255,255,.15);
   border-radius:var(--radius);
   backdrop-filter:blur(12px);
-  box-shadow:0 10px 28px rgba(0,0,0,.42);
+  box-shadow:0 8px 24px rgba(0,0,0,.36);
 }
 .vitals{
   left:20px;
@@ -1656,7 +1656,7 @@ dialog#panel[data-dialog="end"] .fullStatsDrawer summary{cursor:pointer;font-siz
 .vitals>span{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--ink-2)}
 .vitals strong,.ammoBox strong{
   font-family:var(--font-display);
-  font-size:34px;font-weight:800;line-height:1;
+  font-size:32px;font-weight:800;line-height:1;
   font-variant-numeric:tabular-nums;
 }
 .vitals strong{margin-left:7px;color:#fff}
@@ -1664,7 +1664,7 @@ dialog#panel[data-dialog="end"] .fullStatsDrawer summary{cursor:pointer;font-siz
 .armorLabel b{font-family:var(--font-display);font-size:17px;margin-left:3px;font-variant-numeric:tabular-nums}
 .hpbar{
   height:4px;margin-top:6px;
-  background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden;
+  background:rgba(255,255,255,.16);border-radius:2px;overflow:hidden;
 }
 .hpbar i{
   display:block;height:100%;width:100%;
@@ -1681,32 +1681,34 @@ dialog#panel[data-dialog="end"] .fullStatsDrawer summary{cursor:pointer;font-siz
   border-right:3px solid var(--gold);
   text-align:right;
   min-width:168px;
+  line-height:1.15;
 }
 #weaponName{
   display:block;
   font-family:var(--font-display);
   font-size:15px;font-weight:800;letter-spacing:.08em;color:var(--gold-bright);
+  line-height:1.15;
 }
-.ammoBox>span{display:block;font-size:11px;letter-spacing:.08em;color:var(--ink-2);margin:1px 0 4px}
+.ammoBox>span{display:block;font-size:11px;letter-spacing:.08em;color:var(--ink-2);margin:2px 0 4px;line-height:1.15}
 .ammoBox small{font-family:var(--font-display);font-size:17px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .ammoBox.lowammo{border-right-color:var(--red)}
 .ammoBox.lowammo #ammo,.ammoBox.lowammo #gunstatus{color:var(--red)}
 
-/* High-Contrast Weapon Slot Rack (Always Readable Over Bright 3D Guns!) */
+/* High-Contrast Weapon Slot Rack (Always Clear Above Ammo Box & Readable Over Bright 3D Guns!) */
 #slotRack{
-  position:absolute;right:20px;bottom:108px;
+  position:absolute;right:20px;bottom:122px;
   display:flex;gap:5px;
 }
 #slotRack button{
   display:flex;align-items:center;gap:4px;
   padding:4px 8px;
-  background:rgba(9,13,19,.86);
-  border:1px solid rgba(255,255,255,.18);
+  background:rgba(16,23,33,.82);
+  border:1px solid rgba(255,255,255,.20);
   border-radius:var(--radius);
-  color:#c5d1dc;
+  color:#d3dde8;
   font-family:var(--font-display);font-size:13px;font-weight:700;
   backdrop-filter:blur(8px);
-  box-shadow:0 4px 12px rgba(0,0,0,.42);
+  box-shadow:0 4px 12px rgba(0,0,0,.36);
 }
 #slotRack svg{width:30px;height:17px}
 #slotRack .selected{
