@@ -273,5 +273,5 @@ export function buildBlackwave(parts){
     swing+=(Math.sin(phase*1.4)*.32+pose[1][10]*.82+x*14-swing)*(1-Math.exp(-dt*11));
     chain(rigs[0].eye,r.eye,fist,payout,swing);
   }
-  return {root,animate,resetTrail(){swing=0;for(const rig of rigs)rig.trail.resetTrail();}};
+  return {root,preview:rigs[0].blade,animate,resetTrail(){swing=0;for(const rig of rigs)rig.trail.resetTrail();}};
 }

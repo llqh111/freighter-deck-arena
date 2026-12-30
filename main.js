@@ -1,11 +1,12 @@
+import {mountPreview} from './locker.js?v=1';
 import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=74';
 import * as T from './three.module.js';
 import {maps,mapOrder} from './maps.js?v=9';
 import {createMatch} from './match.js?v=89';
-import {createViewModel} from './viewmodel.js?v=126';
+import {createViewModel} from './viewmodel.js?v=127';
 import {isMelee,melees} from './arsenal.js?v=44';
 import {createDeckAudio} from './deck-audio.js?v=86';
-import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio,parseValorantCode,exportValorantCode} from './crosshair.js?v=16';
+import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=17';
 import {createDuelClient} from './duel-client.js?v=59';
 import {createDuelRoom,invited} from './duel-room.js?v=28';
 import {matchRules,matchDuration,isSoloMode,isRivalMode} from './match-rules.js?v=27';
@@ -103,20 +104,15 @@ try {
 }catch{}
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(72,1,.06,550);
 const fly=new T.PerspectiveCamera(51,1,.15,550);
-const icons={
-  sound:'<path d="M11 5 6 9H3v6h3l5 4zM15 8a6 6 0 0 1 0 8m3-10a9 9 0 0 1 0 12"/>',
-  mute:'<path d="M11 5 6 9H3v6h3l5 4zM16 9l6 6m0-6-6 6"/>',
-  options:'<path d="M3 7h7m4 0h7M3 17h11m4 0h3"/><circle cx="12" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/>'};
-function icon(key){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[key]+'</svg>';}
-function setSound(){deckAudio.enable(sound && mode==='playing');match?.input('sound',sound);if(!sound)globalThis.speechSynthesis?.cancel();$('sound').innerHTML=icon(sound?'sound':'mute');$('sound').setAttribute('aria-label',sound?'关闭声音':'开启声音');$('sound').setAttribute('aria-pressed',String(sound));try{localStorage.setItem('df-sound',sound?'on':'off');}catch{}}
-$('options').innerHTML=icon('options');setSound();
-$('sound').onclick=()=>{sound=!sound;setSound();};
+function setSound(){deckAudio.enable(sound && mode==='playing');match?.input('sound',sound);if(!sound)globalThis.speechSynthesis?.cancel();try{localStorage.setItem('df-sound',sound?'on':'off');}catch{}}
+setSound();
 function setMode(next){fireFingers.clear();mobileCrouch=false;document.querySelector('[data-touch=crouch]').setAttribute('aria-pressed','false');if(next!=='playing'){lockToken++;lockPending=false;clearTimeout(locker);cancelAnimationFrame(lockRetryRaf);lockRetryRaf=0;fpsAdvisor.resetWindow();globalThis.speechSynthesis?.cancel();}if(next==='menu')$('notice').hidden=true;$('roster').hidden=true;mode=next;frameDirty=true;draggingMouse=false;touchLook=null;deckAudio.enable(sound && next==='playing');document.body.dataset.mode=mode;$('hud').hidden=mode==='menu';$('touch').hidden=!(coarse&&mode==='playing');}
 function clearDialogCleanup(){if(dialogCleanup){dialogCleanup();dialogCleanup=null;}}
 function showDialog(kind,sub,title,html){
   clearDialogCleanup();
   lockToken++;lockPending=false;clearTimeout(locker);cancelAnimationFrame(lockRetryRaf);lockRetryRaf=0;
   if(document.pointerLockElement===canvas)release();
+  panel.scrollTop=0;
   dialogKind=kind;panel.dataset.dialog=kind;$('panelSub').textContent=sub;$('panelTitle').textContent=title;$('panelContent').innerHTML=html;
   if(!panel.open)panel.showModal();
 }
@@ -337,47 +333,69 @@ function armory(inGame=false){
     :gunGame?'当前为武器进阶：系统按阶段自动换装（MP5 → M4A1 → AK-47 → AWM → 沙鹰 → 军刀），1–5 阶随身配备近战武器（支持切刀），下方可更换近战与涂装。'
     :breach?'当前为单点爆破：支持 3v3 / 5v5 切换，可自由携带任意主武器与近战刀，副武器为沙漠之鹰，每队每回合配发 1–2 颗战术烟雾弹（4 号槽）。准备期更换立即生效，开战后在下回合领取。'
     :'副武器和手雷随身配备。出生区内更换主武器或近战武器立即生效，离开出生区后在下次复活时领取。';
-  showDialog(inGame?'loadout':'armory','LOADOUT',knife?'选择近战武器（3v3 刀战）':sniper?'狙击对决 · 近战选择':headshot?'爆头模式 · 主武器与近战':pistol?'手枪战 · 近战与涂装':gunGame?'武器进阶 · 近战与涂装':breach?((inGame?match.state.breach?.size:prefs.breachSize)+'v'+(inGame?match.state.breach?.size:prefs.breachSize)+' 单点爆破 · 装备选择'):'选择主武器与近战',
-    (pistol?'<div class="sectionTitle">手枪战 · 已锁定主枪</div><div class="weapons"><div class="weaponCard locked" aria-disabled="true"><small>副武器 · 全场同枪</small>'+weaponIcon('deagle')+'<b>沙漠之鹰</b><span>7 发 · 可切近战刀</span></div></div>'
-      :gunGame?'<div class="sectionTitle">武器进阶 · 固定 6 阶</div><p class="panelNote">1 阶 MP5 → 2 阶 M4A1 → 3 阶 AK-47 → 4 阶 AWM → 5 阶 沙漠之鹰 → 6 阶 制式军刀（1–5 阶可切近战刀）</p>'
-      :(knife?'':sniper
-        ?'<div class="sectionTitle">主武器 PRIMARY · 已锁定</div><div class="weapons"><div class="weaponCard locked" aria-disabled="true"><small>狙击步枪 · 真人与电脑统一</small>'+weaponIcon('awm')+'<b>AWM</b><span>5 发 · 双倍率 · 全场同枪</span></div></div>'
-        :'<div class="sectionTitle">主武器 PRIMARY</div>'+choices(prefs.primary)))+
-      '<div class="sectionTitle">近战武器 MELEE（F / Y 检视 · R 把玩）</div>'+meleeChoices(prefs.melee)+
-    selectors(prefs,['butterflyStyle','karambitStyle','m9Style','akFinish','m4Finish','awmFinish','mp5Finish','deagleFinish','butterflyFinish','karambitFinish','m9Finish','kunaiFinish'])+
-    '<p class="panelNote">'+note+'</p>'+
-    (inGame?'<div class="actions dialogResumeActions"><button id="loadoutResume" type="button" class="primary">返回对局</button><button id="loadoutToPause" type="button" class="secondary">暂停菜单</button></div>':''));
-  bindPrefs();
+  const fixed=knife||sniper||pistol||gunGame;
+  const categories=[
+    ...(!fixed||sniper?[['primary','主武器',sniper?'awm':prefs.primary]]:[]),
+    ['melee','近战',prefs.melee],
+    ...(!knife?[['side','副武器','deagle']]:[])
+  ];
+  const custom={
+    ak47:['akFinish'],m4a1:['m4Finish'],awm:['awmFinish'],mp5:['mp5Finish'],deagle:['deagleFinish'],
+    butterfly:['butterflyStyle','butterflyFinish'],karambit:['karambitStyle','karambitFinish'],
+    m9:['m9Style','m9Finish'],kunai:['kunaiFinish']
+  };
+  showDialog(inGame?'loadout':'armory','LOADOUT   /   '+modeNames[currentMode],inGame?'快速换装':'仓库',`
+    <div class="switches">${categories.map(([key,label,id])=>`<button data-category="${key}">${label} <b>${names[id]}</b></button>`).join('')}</div>
+    <div class="locker">
+      <div id="inventory"></div>
+      <div class="showcase">
+        <small id="gearState"></small>
+        <canvas id="modelPreview" width="800" height="500" aria-label="装备模型，左右拖动旋转"></canvas>
+        <strong id="gearName"></strong><span id="gearDetail"></span>
+      </div>
+      <div id="finishes"></div>
+    </div>
+    <p class="panelNote">${note}</p>
+    ${inGame?'<div class="actions dialogResumeActions"><button id="loadoutResume" class="primary">返回对局</button><button id="loadoutToPause" class="secondary">暂停菜单</button></div>':''}`);
+  const preview=view&&mountPreview($('modelPreview'),renderer,view);
+  dialogCleanup=()=>preview?.dispose();
+  function display(id,locked){
+    const card=panel.querySelector('[aria-pressed=true].weaponCard');
+    $('gearState').textContent=(locked?'模式固定':'已装备')+'   /   拖动旋转';
+    $('gearName').textContent=names[id];
+    $('gearDetail').textContent=card?.querySelector('span')?.textContent||'';
+    $('finishes').innerHTML=custom[id]?selectors(prefs,custom[id]):'<p class="panelNote">制式外观</p>';
+    bindPrefs($('finishes'));
+    $('finishes').onclick=e=>{if(e.target.closest('[data-pref]'))preview?.show(id);};
+    preview?.show(id);
+  }
+  function select(tab){
+    const key=tab.dataset.category;
+    const locked=key==='side'||(key==='primary'&&sniper);
+    const id=locked?(key==='side'?'deagle':'awm'):prefs[key];
+    for(const b of panel.querySelectorAll('[data-category]'))b.setAttribute('aria-pressed',String(b===tab));
+    $('inventory').innerHTML=locked?`<div class="weaponCard locked" aria-pressed="true">${weaponIcon(id)}<b>${names[id]}</b></div>`
+      :key==='primary'?choices(id):meleeChoices(id);
+    display(id,locked);
+    for(const b of $('inventory').querySelectorAll('button'))b.onclick=()=>{
+      const next=b.dataset.weapon||b.dataset.melee;
+      prefs[key]=next;save();summary();
+      if(inGame){
+        const when=match.input(key,next);
+        resume();notify((when==='now'?'已装备 ':breach?'下回合装备 ':'复活后装备 ')+names[next]);
+        return;
+      }
+      tab.querySelector('b').textContent=names[next];
+      for(const p of $('inventory').querySelectorAll('button'))p.setAttribute('aria-pressed',String(p===b));
+      display(next,false);
+    };
+  }
+  for(const tab of panel.querySelectorAll('[data-category]'))tab.onclick=()=>select(tab);
+  select(panel.querySelector('[data-category='+(fixed?'melee':'primary')+']'));
   if(inGame){
-    const back=$('loadoutResume');if(back)back.onclick=resume;
-    const toPause=$('loadoutToPause');if(toPause)toPause.onclick=pauseUI;
+    $('loadoutResume').onclick=resume;
+    $('loadoutToPause').onclick=pauseUI;
   }
-  for(const b of panel.querySelectorAll('[data-weapon]'))b.onclick=()=>{
-    if(pistol||gunGame)return;
-    prefs.primary=b.dataset.weapon;save();summary();
-    for(const p of panel.querySelectorAll('[data-weapon]'))p.setAttribute('aria-pressed',String(p===b));
-    if(inGame){const when=match.input('primary',prefs.primary);resume();notify((when==='now'?'已装备 ':breach?'下回合装备 ':'复活后装备 ')+names[prefs.primary]);}
-  };
-  for(const b of panel.querySelectorAll('[data-melee]'))b.onclick=()=>{
-    prefs.melee=b.dataset.melee;save();summary();
-    for(const p of panel.querySelectorAll('[data-melee]'))p.setAttribute('aria-pressed',String(p===b));
-    if(inGame){const when=match.input('melee',prefs.melee);resume();notify((when==='now'?'已切出 ':breach?'下回合装备 ':'复活后装备 ')+names[prefs.melee]);}
-  };
-}
-function crosshairStudio(){
-  const inMatch=mode==='paused';
-  showDialog('crosshair','CROSSHAIR STUDIO','准星工坊',studioMarkup()+(inMatch?'<div class="actions dialogResumeActions"><button id="crosshairResume" type="button" class="primary">返回对局</button><button id="crosshairToPause" type="button" class="secondary">返回暂停菜单</button></div>':''));
-  panel.scrollTop=0;
-  const refresh=bindCrosshairStudio(panel,crosshairCfg,cfg=>{
-    crosshairCfg=saveCrosshair(cfg);
-    updateCrosshair();
-  });
-  if(inMatch){
-    const back=$('crosshairResume');if(back)back.onclick=resume;
-    const toPause=$('crosshairToPause');if(toPause)toPause.onclick=pauseUI;
-  }
-  window.addEventListener('resize',refresh);
-  dialogCleanup=()=>window.removeEventListener('resize',refresh);
 }
 function mountHiddenDiff(group){
   if(!group||group.querySelector('[data-value='+hiddenDiff[0]+']'))return;
@@ -394,7 +412,7 @@ function mountHiddenDiff(group){
   };
 }
 function setup(){
-  showDialog('setup','MATCH SETUP','对局配置',selectors(prefs,['map','mode','team','size','pistolSize','ffaPlayers','gunGamePlayers','breachSize','goal','headshotGoal','sniperGoal','knifeGoal','pistolGoal','ffaGoal','breachGoal','diff','botPrimary','tod','quality'])+'<div class="actions"><button id="setupDone" class="primary">完成</button></div>');
+  showDialog('setup','MATCH SETUP','对局配置',selectors(prefs,['team','size','pistolSize','ffaPlayers','gunGamePlayers','breachSize','goal','headshotGoal','sniperGoal','knifeGoal','pistolGoal','ffaGoal','breachGoal','diff','botPrimary'])+'<div class="actions"><button id="setupDone" class="primary">完成</button></div>');
   bindPrefs();
   const diffGroup=panel.querySelector('[data-pref=diff]')?.closest('fieldset');
   if(proUnlocked){
@@ -425,16 +443,27 @@ function controlRows(){
   if(coarse)return '<p class="panelNote">左侧摇杆移动，右侧拖动转向。暂停菜单可换装或查看战绩。</p>';
   return keybindRowsMarkup(binds)+'<p class="panelNote">点击右侧按钮后按下键盘按键或鼠标侧键（侧键 4 / 侧键 5）即可改键，按 Esc 取消。数字键 1–4 切换武器槽，滚轮快速切枪。</p>';
 }
-function settings(){
+function settings(active='mouse'){
   stopRebind();
   const curVal=valSensitivity??sensToValorant(sensitivity);
   const valSyncHtml='<div class="valSyncBox"><div class="valSyncHead"><label for="valSens"><strong>无畏契约灵敏度同步</strong><small>输入无畏契约游戏内灵敏度，1:1 等距转身</small></label><div class="valSyncControls"><input type="number" id="valSens" min="0.01" max="8" step="0.001" inputmode="decimal" placeholder="如 0.35" value="'+fmtValSens(curVal)+'"><button id="valFovSync" type="button" class="secondary valFovBtn" title="无畏契约 16:9 固定水平 FOV 103° 对应垂直 FOV 70.53°"'+(prefs.fov===71?' aria-pressed="true"':'')+'>同步视野 71°</button></div></div><p class="valSyncMeta" id="valSyncMeta"></p></div>';
-  let ranges='';for(const [id,name,min,max,step,value,out] of [['sens','视角灵敏度',.05,3,.01,T.MathUtils.clamp(sensitivity,.05,3),sensitivity.toFixed(3)],['fov','视野',65,100,1,prefs.fov,prefs.fov],['vol','音量',0,1,.05,prefs.vol,prefs.vol]])ranges+='<div class="row"><label for="'+id+'">'+name+'</label><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"><output>'+out+'</output></div>';
-  showDialog('settings','CONTROLS','设置与操作',valSyncHtml+ranges+selectors(prefs,['wheel','tod','quality'])+'<div class="row"><span>自定义准星</span><button id="openXhFromSet" class="secondary">打开准星工坊</button></div>'+controlRows()+'<div class="row"><span>游戏声音</span><button id="audioToggle" class="secondary">'+(sound?'开启':'关闭')+'</button></div><p class="panelNote">爪刀模型 <a href="https://sketchfab.com/3d-models/low-poly-karambit-bicagi-9f48d6ee01584347ad54df3526170bd9" target="_blank" rel="noopener">OldTÜRK34</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · 已适配握持与材质</p>'+(mode==='paused'?'<div class="actions dialogResumeActions"><button id="settingsResume" type="button" class="primary">返回对局</button><button id="settingsToPause" type="button" class="secondary">返回暂停菜单</button></div>':''));
+  const range=(id,name,min,max,step,value,out=value)=>
+    `<div class="row"><label for="${id}">${name}</label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}"><output>${out}</output></div>`;
+  const tabs=[
+    ['mouse','鼠标与视野',valSyncHtml+range('sens','视角灵敏度',.005,5,'any',sensitivity,sensitivity.toFixed(6))+range('fov','垂直视野',65,100,1,prefs.fov)+selectors(prefs,['wheel'])],
+    ['aim','准星',studioMarkup()],
+    ['graphics','画面',selectors(prefs,['quality','tod'])+`<p class="panelNote">爪刀模型 <a href="https://sketchfab.com/3d-models/low-poly-karambit-bicagi-9f48d6ee01584347ad54df3526170bd9" target="_blank" rel="noopener">OldTÜRK34</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · 已适配握持与材质</p>`],
+    ['audio','声音',`<div class="row"><span>游戏声音</span><button id="audioToggle" class="secondary">${sound?'开启':'关闭'}</button></div>`+range('vol','音量',0,1,.05,prefs.vol)],
+    ['keys','键位',controlRows()]
+  ];
+  showDialog('settings','PREFERENCES','设置',
+    '<div class="switches">'+tabs.map(([id,label])=>`<button data-tab="${id}">${label}</button>`).join('')+'</div>'+
+    tabs.map(([id,,body])=>`<section class="settingPage" id="page-${id}" hidden>${body}</section>`).join('')+
+    (mode==='paused'?'<div class="actions dialogResumeActions"><button id="settingsResume" type="button" class="primary">返回对局</button><button id="settingsToPause" type="button" class="secondary">返回暂停菜单</button></div>':''));
   const valInput=$('valSens'),valMeta=$('valSyncMeta'),sensRange=$('sens'),fovRange=$('fov'),valFovBtn=$('valFovSync');
   const updateValMeta=()=>{
     const equiv=valSensitivity??sensToValorant(sensitivity);
-    valMeta.innerHTML=(valSensitivity!==null?'已同步无畏契约 <b>':'当前相当于无畏契约 <b>')+equiv.toFixed(3)+'</b> · 游戏内系数 '+sensitivity.toFixed(3)+'（按 0.07°/count 换算）';
+    valMeta.innerHTML=(valSensitivity!==null?'已同步无畏契约 <b>':'当前相当于无畏契约 <b>')+equiv.toFixed(3)+'</b> · 游戏内系数 '+sensitivity.toFixed(6)+'（按 0.07°/count 换算）';
   };
   updateValMeta();
   valInput.oninput=()=>{
@@ -443,8 +472,8 @@ function settings(){
     const clampedVal=T.MathUtils.clamp(raw,.01,8);
     valSensitivity=clampedVal;
     sensitivity=valorantToSens(clampedVal);
-    sensRange.value=T.MathUtils.clamp(sensitivity,.05,3);
-    sensRange.nextElementSibling.value=sensitivity.toFixed(3);
+    sensRange.value=sensitivity;
+    sensRange.nextElementSibling.value=sensitivity.toFixed(6);
     updateValMeta();
     try{localStorage.setItem('df-val-sens',String(clampedVal));localStorage.setItem('df-sensitivity',String(sensitivity));}catch{}
   };
@@ -469,11 +498,11 @@ function settings(){
     valFovBtn.setAttribute('aria-pressed','true');
     notify('已同步无畏契约视野（垂直 FOV 71° ≈ 16:9 水平 103°）');
   };
-  for(const el of panel.querySelectorAll('input[type=range]'))el.oninput=()=>{
+  for(const el of panel.querySelectorAll('.settingPage > .row input[type=range]'))el.oninput=()=>{
     if(el.id==='sens'){
       sensitivity=+el.value;
       valSensitivity=null;
-      el.nextElementSibling.value=sensitivity.toFixed(3);
+      el.nextElementSibling.value=sensitivity.toFixed(6);
       valInput.value=fmtValSens(sensToValorant(sensitivity));
       updateValMeta();
       try{localStorage.setItem('df-sensitivity',String(sensitivity));localStorage.removeItem('df-val-sens');}catch{}
@@ -499,75 +528,37 @@ function settings(){
     for(const b of panel.querySelectorAll('.kbBtn'))b.textContent=bindLabel(binds[b.dataset.bindAction]);
     notify('已恢复默认按键');
   };
-  $('openXhFromSet').onclick=crosshairStudio;
+  let refresh;
+  const select=id=>{
+    stopRebind();
+    for(const b of panel.querySelectorAll('[data-tab]')){
+      const selected=b.dataset.tab===id;
+      b.setAttribute('aria-pressed',String(selected));
+      $('page-'+b.dataset.tab).hidden=!selected;
+    }
+    if(id==='aim'){
+      if(!refresh){
+        refresh=bindCrosshairStudio(panel,crosshairCfg,cfg=>{
+          crosshairCfg=saveCrosshair(cfg);updateCrosshair();
+        });
+        window.addEventListener('resize',refresh);
+        dialogCleanup=()=>window.removeEventListener('resize',refresh);
+      }
+      refresh();
+    }
+    panel.scrollTop=0;
+  };
+  for(const b of panel.querySelectorAll('[data-tab]'))b.onclick=()=>select(b.dataset.tab);
+  select(active);
   const setResume=$('settingsResume');
   if(setResume)setResume.onclick=resume;
   const setToPause=$('settingsToPause');
   if(setToPause)setToPause.onclick=pauseUI;
-  if(location.protocol!=='file:'){
+  if(!isOfflineBuild){
     const download=document.createElement('a');download.className='offline';download.href='./transport-ship.html';download.download='运输船-离线版.html';download.textContent='下载单文件离线版';
-    const sticky=$('panelContent').querySelector('.dialogResumeActions');
-    if(sticky)sticky.before(download);else $('panelContent').append(download);
+    $('page-graphics').append(download);
   }
   $('audioToggle').onclick=()=>{sound=!sound;setSound();$('audioToggle').textContent=sound?'开启':'关闭';};
-}
-function openValTrainer(inGame=false){
-  if(inGame){if(mode==='playing')match.pause();setMode('paused');release();}
-  const curVal=valSensitivity??sensToValorant(sensitivity);
-  const curXhCode=exportValorantCode(crosshairCfg);
-  const html=
-    '<div class="vtSec">'+
-      '<div class="vtSecHead"><strong>硬件手感一站式同步</strong><small>灵敏度 · 视野 71° · 无畏准星码</small></div>'+
-      '<div class="vtRow"><label for="vtSens">无畏灵敏度</label><input type="number" id="vtSens" min="0.01" max="8" step="0.001" inputmode="decimal" placeholder="如 0.35" value="'+fmtValSens(curVal)+'"><button id="vtFov" type="button" class="secondary vtMiniBtn"'+(prefs.fov===71?' aria-pressed="true"':'')+'>'+(prefs.fov===71?'视野已对齐 71°':'同步视野 71°')+'</button></div>'+
-      '<p class="vtHint" id="vtSensHint"></p>'+
-      '<div class="vtRow"><label for="vtXhCode">无畏准星码</label><input type="text" id="vtXhCode" placeholder="粘贴无畏契约准星代码 0;s;1;P;..." spellcheck="false" value="'+curXhCode.replace(/"/g,'&quot;')+'"><button id="vtXhApply" type="button" class="secondary vtMiniBtn">导入</button><button id="vtXhStudio" type="button" class="secondary vtMiniBtn">微调</button></div>'+
-      '<p class="vtHint" id="vtXhHint">直接粘贴无畏契约导出的准星代码，点「导入」即可 1:1 生效。</p>'+
-    '</div>'+
-    (inGame?'<div class="actions dialogResumeActions"><button id="vtResume" type="button" class="primary">返回对局</button><button id="vtToPause" type="button" class="secondary">返回暂停菜单</button></div>':'<div class="actions"><button id="vtDone" type="button" class="primary">完成</button></div>');
-  showDialog('valTrain','VALORANT SYNC','无畏手感同步',html);
-  const sensInput=$('vtSens'),sensHint=$('vtSensHint'),fovBtn=$('vtFov'),xhInput=$('vtXhCode'),xhHint=$('vtXhHint');
-  const syncSensHint=()=>{
-    const eq=valSensitivity??sensToValorant(sensitivity);
-    sensHint.innerHTML='已对齐无畏灵敏度 <b>'+eq.toFixed(3)+'</b>（游戏内系数 '+sensitivity.toFixed(3)+' · 按 0.07°/count 1:1 换算 cm/360）· 当前视野 <b>'+prefs.fov+'°</b>';
-  };
-  syncSensHint();
-  sensInput.oninput=()=>{
-    const raw=parseFloat(sensInput.value);
-    if(!Number.isFinite(raw)||raw<=0)return;
-    const clamped=T.MathUtils.clamp(raw,.01,8);
-    valSensitivity=clamped;sensitivity=valorantToSens(clamped);
-    try{localStorage.setItem('df-val-sens',String(clamped));localStorage.setItem('df-sensitivity',String(sensitivity));}catch{}
-    syncSensHint();
-  };
-  sensInput.onchange=()=>{
-    const raw=parseFloat(sensInput.value);
-    sensInput.value=fmtValSens((!Number.isFinite(raw)||raw<=0)?(valSensitivity??sensToValorant(sensitivity)):T.MathUtils.clamp(raw,.01,8));
-  };
-  sensInput.onkeydown=e=>{
-    if(e.key==='Enter'){e.preventDefault();sensInput.blur();notify('已同步无畏契约灵敏度 '+fmtValSens(valSensitivity??sensToValorant(sensitivity)));}
-  };
-  fovBtn.onclick=()=>{
-    prefs.fov=71;applyPref('fov');
-    fovBtn.setAttribute('aria-pressed','true');fovBtn.textContent='视野已对齐 71°';
-    syncSensHint();
-    notify('已同步无畏契约视野（垂直 71° ≈ 16:9 水平 103°）');
-  };
-  const applyXh=()=>{
-    const parsed=parseValorantCode(xhInput.value.trim());
-    if(!parsed){xhHint.textContent='准星代码格式无效，请确认是从无畏契约复制的完整代码（以 0; 开头）。';return;}
-    crosshairCfg=saveCrosshair(parsed);updateCrosshair();
-    xhHint.textContent='已成功导入无畏契约准星并立即生效。';
-    notify('已导入无畏契约准星');
-  };
-  $('vtXhApply').onclick=applyXh;
-  xhInput.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyXh();}};
-  $('vtXhStudio').onclick=crosshairStudio;
-  if(inGame){
-    $('vtResume').onclick=resume;
-    $('vtToPause').onclick=pauseUI;
-  }else if($('vtDone')){
-    $('vtDone').onclick=closePanel;
-  }
 }
 function openCareerDialog(activeTab='overview'){
   const p=careerStore.getProfile();
@@ -642,11 +633,11 @@ $('modePick').onclick=()=>{
   bindPrefs();
   panel.querySelector('[data-pref=mode][aria-pressed=true]')?.focus();
 };
-$('battleSetup').onclick=setup;$('friendLobby').onclick=()=>duelRoom.open();$('armory').onclick=()=>armory(false);$('openCrosshair').onclick=crosshairStudio;
-if($('openValTrain'))$('openValTrain').onclick=()=>openValTrainer(false);
+$('battleSetup').onclick=setup;$('friendLobby').onclick=()=>duelRoom.open();$('quickGear').onclick=$('armory').onclick=()=>armory(false);
+$('playTab').onclick=()=>{$('menu').scrollTop=0;$('deploy').focus();};
 if($('openCareer'))$('openCareer').onclick=()=>openCareerDialog('overview');
 summary();
-$('controls').onclick=$('options').onclick=settings;
+$('controls').onclick=()=>settings('keys');$('options').onclick=()=>settings();
 const mapCache=new WeakMap();
 function staticMapLayer(target,horizontal){
   const w=target.width,h=target.height,cached=mapCache.get(target),solo=isSoloMode(prefs.mode);
@@ -942,14 +933,14 @@ function pauseUI(){
   if(mode!=='playing'&&mode!=='paused')return;
   match.pause();setMode('paused');release();
   const m=match.state.mode;
-  const swapLabel=(m==='knife'||m==='sniper'||m==='pistol'||m==='gunGame')?'更换近战武器':'更换主武器/近战';
+  const swapLabel=(m==='knife'||m==='sniper'||m==='pistol'||m==='gunGame')?'更换近战武器':'快速换装';
   const botSwap=m==='duel'&&!onlineMatch;
   const swapButton='<button id="inLoadout" class="secondary">'+swapLabel+'</button>';
   const fpsBanner=renderFpsAdviceBanner();
-  showDialog('pause','MATCH MENU',onlineMatch?'好友对局进行中':'对局已暂停',fpsBanner+'<div class="actions"><button id="resume" class="primary">继续对局</button>'+swapButton+(botSwap?'<button id="inBotWeapon" class="secondary">电脑武器</button>':'')+'<button id="inValTrain" class="secondary">无畏同步</button><button id="inCrosshair" class="secondary">自定义准星</button><button id="inBoard" class="secondary">查看战绩</button><button id="inSettings" class="secondary">设置与操作</button><button id="leave" class="secondary">返回甲板首页</button></div>');
+  showDialog('pause','MATCH MENU',onlineMatch?'好友对局进行中':'对局已暂停',fpsBanner+'<div class="actions"><button id="resume" class="primary">继续对局</button>'+swapButton+(botSwap?'<button id="inBotWeapon" class="secondary">电脑武器</button>':'')+'<button id="inBoard" class="secondary">查看战绩</button><button id="inSettings" class="secondary">设置</button><button id="leave" class="secondary">返回甲板首页</button></div>');
   bindFpsAdviceBanner();
   if(swapButton)$('inLoadout').onclick=()=>armory(true);
-  if(botSwap)$('inBotWeapon').onclick=botWeapon;$('inValTrain').onclick=()=>openValTrainer(true);$('inCrosshair').onclick=crosshairStudio;$('inBoard').onclick=()=>{showDialog('board','SCOREBOARD',match.state.solo?'个人排行':'团队战绩',board(match.state)+'<div class="actions dialogResumeActions"><button id="boardResume" type="button" class="primary">返回对局</button><button id="boardToPause" type="button" class="secondary">返回暂停菜单</button></div>');$('boardResume').onclick=resume;$('boardToPause').onclick=pauseUI;};$('resume').onclick=resume;$('inSettings').onclick=settings;$('leave').onclick=toMenu;
+  if(botSwap)$('inBotWeapon').onclick=botWeapon;$('inBoard').onclick=()=>{showDialog('board','SCOREBOARD',match.state.solo?'个人排行':'团队战绩',board(match.state)+'<div class="actions dialogResumeActions"><button id="boardResume" type="button" class="primary">返回对局</button><button id="boardToPause" type="button" class="secondary">返回暂停菜单</button></div>');$('boardResume').onclick=resume;$('boardToPause').onclick=pauseUI;};$('resume').onclick=resume;$('inSettings').onclick=()=>settings();$('leave').onclick=toMenu;
 }
 function dismiss(fromCancel=false){
   if(dialogKind==='duelRoom'){duelRoom.leave();closePanel();return;}
@@ -1613,7 +1604,7 @@ for(const kind of ['keydown','keyup'])addEventListener(kind,e=>{
   }
   if(e.code===binds.loadout&&down&&!e.repeat&&dialogKind==='loadout'){e.preventDefault();resume();return;}
   if(e.key==='Escape'&&down&&mode==='playing'){e.preventDefault();pauseUI();return;}
-  if(down&&e.key==='?'&&mode==='menu'&&!panel.open)settings();
+  if(down&&e.key==='?'&&mode==='menu'&&!panel.open)settings('keys');
   if(mode!=='playing'||!match)return;
   if(down&&!e.repeat){
     // If initial pointer lock hit a transient browser cooldown (e.g. right after Esc), seamlessly capture on the first movement/action key.

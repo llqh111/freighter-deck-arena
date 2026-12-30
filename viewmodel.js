@@ -1,4 +1,4 @@
-import {buildArmory} from './armory-models.js?v=58';
+import {buildArmory} from './armory-models.js?v=59';
 import {buildGlbGuns} from './gun-models.js?v=26';
 import {createGunMotion} from './gun-motion.js?v=6';
 import {AK_CHAMPIONS_2021_FINISH,AK_EXO_FINISH,AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH,M4_PRIMORDIUM_FINISH} from './rifle-finishes.js?v=5';
@@ -8,7 +8,7 @@ import {createButterflyMotion} from './butterfly-motion.js?v=29';
 import {buildBayonet} from './bayonet-model.js?v=12';
 import {createBayonetMotion} from './bayonet-motion.js?v=18';
 import {buildKunai} from './kunai-model.js?v=4';
-import {buildBlackwave} from './blackwave-model.js?v=2';
+import {buildBlackwave} from './blackwave-model.js?v=3';
 import {createWaveMotion} from './blackwave-motion.js?v=2';
 import {kunaiMotionProfile} from './kunai-motion.js?v=3';
 import {buildClassicBlades} from './classic-blades.js?v=2';
@@ -912,6 +912,13 @@ export function createViewModel(playMotionSound = () => {}, initialLoad = [], st
   }
   update(0);
   return {scene,camera,get ready(){return Promise.all([arsenal.karambit.karambit.ready,arsenal.m9.model.ready,glbGuns.ready]);},
+    async previewPart(id){
+      await this.readyFor([id]);
+      const item=arsenal[id];
+      if(item.karambit)await item.karambit.finishReady;
+      return item.spinPivot||item.karambit?.spinPivot||item.rigParts?.knifeCarrier||
+        item.model?.knifeCarrier||item.model?.spinPivot||item.model?.preview;
+    },
     readyFor(ids=[]){
       const req=[glbGuns.readyFor(ids.filter(w=>['ak47','m4a1','awm','mp5','deagle'].includes(w)))];
       if(ids.includes('karambit'))req.push(arsenal.karambit.karambit.ready);

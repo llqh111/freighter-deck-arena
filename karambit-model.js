@@ -150,6 +150,7 @@ async function loadKnife(){
     const key=Object.hasOwn(variantDefs,id)?id:'default';
     activeKey=key;
     loadVariant(key);
+    return loading[key];
   }};
 }
 
@@ -424,17 +425,17 @@ export function buildKarambit(weapon,parts){
   };
 
   addBladeTrail(weapon,spinPivot);
-  let finish='default',applyFinish;
+  let finish='default',applyFinish,finishReady;
   function setFinish(id){
     if(id!==finish)weapon.resetTrail();
     finish=Object.hasOwn(variantDefs,id)?id:'default';
     weapon.setTrailFinish?.(finish);
-    applyFinish?.(finish);
+    finishReady=applyFinish?.(finish);
   }
   const ready=loadKnife().then(({mesh,setFinish:apply})=>{
     applyFinish=apply;
-    applyFinish(finish);
+    finishReady=applyFinish(finish);
     spinPivot.add(mesh);
   });
-  weapon.karambit={mount,spinPivot,ringPivot:spinPivot,fingers,fingerTips,thumb,forearm,leftRig,wristJoint,debugGizmo,updateDebugGizmo,ready,setFinish};
+  weapon.karambit={mount,spinPivot,ringPivot:spinPivot,fingers,fingerTips,thumb,forearm,leftRig,wristJoint,debugGizmo,updateDebugGizmo,ready,setFinish,get finishReady(){return finishReady;}};
 }

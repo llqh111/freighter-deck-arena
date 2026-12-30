@@ -265,14 +265,14 @@ export function studioMarkup() {
         <button type="button" data-bg="light" aria-pressed="false">明亮天空</button>
         <button type="button" data-bg="wood" aria-pressed="false">木箱</button>
       </div>
-      <div class="xhLabel">快速预设</div>
-      <div class="xhPresets">${presets}</div>
-      <div class="xhLabel"><label for="xhCode">准星代码</label><small id="xhFormat"></small></div>
+      <div class="xhLabel"><label for="xhCode">导入工坊或无畏契约代码</label><small id="xhFormat"></small></div>
       <div class="xhCodeRow">
         <input type="text" id="xhCode" placeholder="粘贴工坊或无畏契约代码" spellcheck="false" maxlength="2048">
         <button type="button" id="xhImport">导入</button><button type="button" id="xhCopy">复制</button>
       </div>
       <div role="status" id="xhStatus"></div>
+      <div class="xhLabel">快速预设</div>
+      <div class="xhPresets">${presets}</div>
     </div>
     <div class="xhRight">
       <div class="xhLabel">准星颜色<small id="xhHex"></small></div>
