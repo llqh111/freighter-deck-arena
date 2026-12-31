@@ -556,8 +556,9 @@ export function buildAlleyWorld(scene) {
     for (let i = 1; i <= stairSteps; i++) {
       const xCenter = sign * (stairStart - (i - 0.5) * stairRun);
       const top = +(i * stairRise).toFixed(3);
-      block(xCenter, 0, stairRun + 0.02, BRIDGE_D, 0, top, i % 2 ? bridgeCol : stuccoPale, {walkSurface: true, material: 'stone', style: 'ramp'}, {skin: 'bridge'});
-      put(xCenter + sign * (stairRun * 0.48), top - 0.015, 0, 0.06, 0.03, BRIDGE_D - 0.08, stoneTrim, null, {skin: 'bridge'});
+      put(xCenter, top * 0.5, 0, stairRun, top, BRIDGE_D, i % 2 ? bridgeCol : stuccoPale, null, {skin: 'bridge'});
+      solid(xCenter, 0, stairRun + 0.02, BRIDGE_D, 0, top, {walkSurface: true, material: 'stone', style: 'ramp'});
+      put(xCenter + sign * (stairRun * 0.5 + 0.008), top - 0.021, 0, 0.04, 0.03, BRIDGE_D - 0.08, stoneTrim, null, {skin: 'bridge'});
     }
     // 紧贴房屋墙根的坡道侧边石台肩（z = ±2.70），防卡墙缝
     for (const sz of [-1, 1]) {
@@ -675,12 +676,12 @@ export function buildAlleyWorld(scene) {
     const wz = sign * 14.2;
     const accentCol = sign > 0 ? '#2b5e7c' : '#8e3f2f';
 
-    // 中央 U 型主遮蔽墙 x ∈ [-8.2, +8.2]（阻断 2道 中门与横桥直视出生点）
+    // 中央 U 型主遮蔽墙 x ∈ [-8.2, +8.2]（阻断 2道 中门与横桥直视出生点；侧翼与主墙对缝零重叠）
     block(0, wz, 16.4, 0.78, 0, 4.80, stuccoWarm, {material: 'stone', style: 'wall'}, {skin: 'warm'});
     put(0, 4.92, wz, 16.65, 0.24, 0.96, stoneTrim, null, {skin: 'bridge'});
     for (const side of [-1, 1]) {
-      block(side * 7.85, sign * 15.30, 0.70, 2.20, 0, 4.55, stuccoWarm, {material: 'stone', style: 'wall'}, {skin: 'plain'});
-      put(side * 7.85, 4.68, sign * 15.30, 0.84, 0.22, 2.36, stoneTrim, null, {skin: 'bridge'});
+      block(side * 7.85, sign * 15.495, 0.70, 1.81, 0, 4.55, stuccoWarm, {material: 'stone', style: 'wall'}, {skin: 'plain'});
+      put(side * 7.85, 4.68, sign * 15.535, 0.84, 0.22, 1.89, stoneTrim, null, {skin: 'bridge'});
     }
     put(0, 3.55, wz - sign * 0.43, 5.4, 0.34, 0.08, accentCol, null, {noMap: true});
     put(0, 3.55, wz + sign * 0.43, 5.4, 0.34, 0.08, accentCol, null, {noMap: true});
@@ -712,8 +713,8 @@ export function buildAlleyWorld(scene) {
     }
   }
   for (const sx of [-1, 1]) {
-    block(sx * 17.4, 0, 0.80, 40.8, 0, 5.4, stuccoWarm, {material: 'stone', style: 'wall'}, {skin: 'warm'});
-    put(sx * 17.4, 5.56, 0, 1.02, 0.32, 41.0, stoneTrim, null, {skin: 'bridge'});
+    block(sx * 17.4, 0, 0.80, 39.2, 0, 5.4, stuccoWarm, {material: 'stone', style: 'wall'}, {skin: 'warm'});
+    put(sx * 17.4, 5.56, 0, 1.02, 0.32, 38.98, stoneTrim, null, {skin: 'bridge'});
     for (let z = -16; z <= 16; z += 5.5) {
       put(sx * 17.18, 2.65, z, 0.32, 5.3, 0.62, stoneTrim, null, {skin: 'bridge'});
     }

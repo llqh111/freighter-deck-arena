@@ -1,7 +1,7 @@
 import {mountPreview} from './locker.js?v=1';
 import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=78';
 import * as T from './three.module.js';
-import {maps,mapIdsForMode,normalizeMapId} from './maps.js?v=12';
+import {maps,mapIdsForMode,normalizeMapId} from './maps.js?v=13';
 import {createMatch} from './match.js?v=92';
 import {createViewModel} from './viewmodel.js?v=128';
 import {isMelee,melees} from './arsenal.js?v=45';

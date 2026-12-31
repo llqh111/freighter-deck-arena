@@ -1,12 +1,12 @@
 import {buildWorld} from './world.js?v=26';
-import {buildPyramidWorld} from './pyramid-world.js?v=5';
+import {buildPyramidWorld} from './pyramid-world.js?v=6';
 import {buildBreachWorld} from './breach-world.js';
-import {buildAlleyWorld} from './alley-world.js?v=3';
-import {buildThunderVillaWorld} from './thunder-villa-world.js?v=3';
-import {buildCoconutWorld} from './coconut-world.js?v=3';
-import {buildDesertTdWorld} from './desert-td-world.js?v=3';
-import {buildShootHouseWorld} from './shoot-house-world.js?v=2';
-import {buildNuketownWorld} from './nuketown-world.js?v=2';
+import {buildAlleyWorld} from './alley-world.js?v=4';
+import {buildThunderVillaWorld} from './thunder-villa-world.js?v=4';
+import {buildCoconutWorld} from './coconut-world.js?v=4';
+import {buildDesertTdWorld} from './desert-td-world.js?v=4';
+import {buildShootHouseWorld} from './shoot-house-world.js?v=3';
+import {buildNuketownWorld} from './nuketown-world.js?v=3';
 
 export const maps={
   ship:{

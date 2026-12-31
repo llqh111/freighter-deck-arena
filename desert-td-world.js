@@ -515,13 +515,14 @@ export function buildDesertTdWorld(scene) {
     for (let i = 1; i <= P.stairSteps; i++) {
       const top = +(i * P.stairRise).toFixed(3);
       const cz = startZ + dirZ * ((i - 0.5) * P.stairRun);
-      block(cx, cz, w, P.stairRun + 0.02, 0, top, i % 2 ? '#d6cbb6' : '#c7baa2', {
+      put(cx, top * 0.5, cz, w, top, P.stairRun, i % 2 ? '#d6cbb6' : '#c7baa2', null, {skin: 'stone'});
+      solid(cx, cz, w, P.stairRun + 0.02, 0, top, {
         walkSurface: true,
         material: 'stone',
         style: 'ramp',
-      }, {skin: 'stone'});
-      // 台阶前沿微石条（装饰细节，不超出踏面高度）
-      put(cx, top - 0.014, cz - dirZ * (P.stairRun * 0.45), w - 0.08, 0.028, 0.05, '#a89980', null, {skin: 'stone'});
+      });
+      // 台阶前沿微石条（略微前探并低于踏面 6mm，避免与踏面共面 Z-fighting）
+      put(cx, top - 0.020, cz - dirZ * (P.stairRun * 0.5 + 0.008), w - 0.08, 0.028, 0.036, '#a89980', null, {skin: 'stone'});
     }
   }
 
@@ -584,31 +585,32 @@ export function buildDesertTdWorld(scene) {
     put(-17.44, 3.1, z, 0.16, 6.2, 0.58, stoneTrim, null, {skin: 'stone'});
     solid(-17.44, z, 0.16, 0.58, 0, 6.2, {material: 'stone', style: 'wall'});
   }
-  // 南北端头出生后墙（z = ±26.0 外侧）+ 屋顶铁护栏
+  // 南北端头出生后墙（z = ±26.0 外侧）+ 屋顶铁护栏（与西外墙 [-18.3,-17.5] 精准对缝零重叠）
   for (const s of [-1, 1]) {
-    boxRange(-18.3, 18.3, s * 26.0, s * 26.8, 0, 6.2, wallSand, {material: 'stone', style: 'wall'}, {skin: 'sand'});
-    put(0, 6.38, s * 26.4, 37.0, 0.34, 1.05, stoneTrim, null, {skin: 'stone'});
+    boxRange(-17.5, 18.3, s * 26.0, s * 26.8, 0, 6.2, wallSand, {material: 'stone', style: 'wall'}, {skin: 'sand'});
+    put(0.5625, 6.38, s * 26.4, 35.875, 0.34, 1.05, stoneTrim, null, {skin: 'stone'});
   }
-  // 东侧中段外墙（密道外墙：z ∈ [-10.6, +10.6], x = +17.0..+17.9）
-  boxRange(17.0, 17.9, -10.6, 10.6, 0, 6.2, wallFrieze, {material: 'stone', style: 'wall'}, {skin: 'frieze'});
-  put(17.45, 6.38, 0, 1.08, 0.34, 21.4, stoneTrim, null, {skin: 'stone'});
+  // 东侧中段外墙（密道外墙：z ∈ [-10.2, +10.2], x = +17.0..+17.9，与南北角楼块对缝零重叠）
+  boxRange(17.0, 17.9, -10.2, 10.2, 0, 6.2, wallFrieze, {material: 'stone', style: 'wall'}, {skin: 'frieze'});
+  put(17.45, 6.38, 0, 1.08, 0.34, 20.4, stoneTrim, null, {skin: 'stone'});
 
   // 东北 / 东南外围弧形收缩封边块 + 标志性斜置红瓦角楼（呼应 overview-2011.jpg & images.jpg）
   for (const s of [-1, 1]) {
     boxRange(13.8, 17.9, s * 10.2, s * 16.0, 0, 5.8, wallSand, {material: 'stone', style: 'building'}, {skin: 'sand'});
     // 阶梯坡面红陶瓦角楼顶（位于 5.8m 以上，纯轮廓屋顶）
-    put(15.85, 6.08, s * 13.1, 4.4, 0.52, 6.1, roofTerracotta, null, {skin: 'terra'});
+    put(15.85, 6.08, s * 13.1, 4.4, 0.52, 5.8, roofTerracotta, null, {skin: 'terra'});
     put(15.85, 6.52, s * 13.1, 2.8, 0.44, 5.2, roofTerracotta, null, {skin: 'terra'});
     put(15.85, 6.86, s * 13.1, 1.2, 0.30, 4.4, '#b86246', null, {skin: 'terra'});
 
     // 东北/东南收窄外墙体 + 灰泥女儿墙
     boxRange(10.8, 17.9, s * 16.0, s * 19.6, 0, 5.8, wallLime, {material: 'stone', style: 'building'}, {skin: 'lime'});
-    put(14.35, 6.00, s * 17.8, 7.2, 0.36, 3.8, stoneTrim, null, {skin: 'stone'});
+    put(14.35, 6.00, s * 17.8, 7.2, 0.36, 3.6, stoneTrim, null, {skin: 'stone'});
     boxRange(4.2, 17.9, s * 19.6, s * 26.0, 0, 5.8, wallSand, {material: 'stone', style: 'building'}, {skin: 'sand'});
-    put(11.05, 6.00, s * 22.8, 13.8, 0.36, 6.6, stoneTrim, null, {skin: 'stone'});
+    put(11.05, 6.00, s * 22.8, 13.8, 0.36, 6.4, stoneTrim, null, {skin: 'stone'});
 
-    // 外斜装饰墙面（视觉斜切，与封边块合一）
-    rotBlock(12.2, s * 16.8, 4.6, 0.8, 0, 5.8, s * 0.62, wallLime, {material: 'stone', style: 'wall'}, {skin: 'lime'});
+    // 外斜装饰墙面（视觉斜切，与封边块合一，顶面微降 18mm 杜绝共面闪烁）
+    put(12.2, 2.89, s * 16.8, 4.6, 5.78, 0.8, wallLime, new T.Quaternion().setFromAxisAngle(axisY, s * 0.62), {skin: 'lime'});
+    solid(12.2, s * 16.8, 4.6, 0.8, 0, 5.8, {yaw: s * 0.62, material: 'stone', style: 'wall'});
     // 高空沙漠帆布遮阳棚（玄关东侧装饰，高 y=4.65m 不影响通行与射界）
     put(9.6, 4.65, s * 15.6, 2.4, 0.08, 3.8, awningMat, new T.Quaternion().setFromAxisAngle(axisZ, -0.14));
   }
@@ -623,9 +625,9 @@ export function buildDesertTdWorld(scene) {
     put(-6.9, 5.56, s * 20.0, 14.44, 0.30, 3.44, stoneTrim, null, {skin: 'stone'});
     // 屋顶深灰阁楼顶带（呼应 overview-2011.jpg 家里 L 形深灰顶）
     put(-6.9, 5.80, s * 20.0, 13.4, 0.24, 2.6, roofSlate, null, {skin: 'slate'});
-    // 阵营识别色带
-    put(-6.9, 3.85, s * (P.spawnShieldNearZ - 0.04), 5.6, 0.30, 0.08, teamAccent, null, {noMap: true});
-    put(-6.9, 3.85, s * (P.spawnShieldFarZ + 0.04), 5.6, 0.30, 0.08, teamAccent, null, {noMap: true});
+    // 阵营识别色带（位于百叶高窗上方、屋顶棚下方 y = 4.44m，零重叠）
+    put(-6.9, 4.44, s * (P.spawnShieldNearZ - 0.04), 5.6, 0.24, 0.08, teamAccent, null, {noMap: true});
+    put(-6.9, 4.44, s * (P.spawnShieldFarZ + 0.04), 5.6, 0.24, 0.08, teamAccent, null, {noMap: true});
     // 家里前楼外立面装饰木百叶高窗（位于 3.7m 高处，不穿透实墙）
     for (const wx of [-11.8, -9.2, -4.6, -2.0]) {
       put(wx, 3.75, s * (P.spawnShieldNearZ - 0.04), 0.92, 1.08, 0.08, darkTimber, null, {skin: 'timber'});
@@ -639,12 +641,11 @@ export function buildDesertTdWorld(scene) {
       put(rx, 4.52, s * 23.8, 0.22, 0.16, 4.3, darkTimber, null, {skin: 'timber'});
     }
 
-    // 主道口西侧短挡墙（|z| ∈ [15.2, 16.0], x ∈ [-17.5, -13.6]）+ 石帽
+    // 主道口西侧短挡墙（|z| ∈ [15.2, 16.0], x ∈ [-17.5, -13.6]）+ 入口上空拱门过梁 + 一体石帽
     boxRange(-17.5, -13.6, s * 15.2, s * 16.0, 0, 4.8, wallSand, {material: 'stone', style: 'wall'}, {skin: 'sand'});
-    put(-15.55, 4.94, s * 15.6, 4.05, 0.26, 0.96, stoneTrim, null, {skin: 'stone'});
     // 主道入口上空拱门过梁（y = 3.55..4.80，纯上方过梁，地面 3.9m 宽完全畅通）
     boxRange(-13.6, -9.4, s * 15.2, s * 16.0, 3.55, 4.80, wallLime, {material: 'stone', style: 'wall'}, {skin: 'lime'});
-    put(-11.5, 4.94, s * 15.6, 4.30, 0.26, 0.96, stoneTrim, null, {skin: 'stone'});
+    put(-13.45, 4.94, s * 15.6, 8.20, 0.26, 0.96, stoneTrim, null, {skin: 'stone'});
 
     // 玄关中央标志性矮掩体木箱（对应 overview-2011.jpg「玄关」标签位置）
     crate(2.6, s * 15.4, 1.35, 1.35, 0, 1.24);
@@ -688,23 +689,32 @@ export function buildDesertTdWorld(scene) {
   // =========================================================================
   // 4. 中房 / 中央大厅（八角二层建筑 + 中央露天「天井」+ 6 条爬升楼梯）
   //    y = 2.52m，底盘 y = 0..2.30m 实体筑基，屋顶 y = 5.56..5.86m 中央开天井
+  //    采用非重叠三片十字拆分 + 斜角微沉 10mm，彻底消除中路底板/顶板共面闪烁
   // =========================================================================
   boxRange(-5.0, 2.2, -P.midHalfZ, P.midHalfZ, 0, upperBot, stoneTrim, {material: 'stone', style: 'building'}, {skin: 'stone'});
-  boxRange(P.midMinX, P.midMaxX, -7.2, 7.2, 0, upperBot, stoneTrim, {material: 'stone', style: 'building'}, {skin: 'stone'});
+  boxRange(P.midMinX, -5.0, -7.2, 7.2, 0, upperBot, stoneTrim, {material: 'stone', style: 'building'}, {skin: 'stone'});
+  boxRange(2.2, P.midMaxX, -7.2, 7.2, 0, upperBot, stoneTrim, {material: 'stone', style: 'building'}, {skin: 'stone'});
 
   // 中房可行走石质楼板（y = 2.30..2.52, material: 'stone', non-penetrable）
   boxRange(-5.0, 2.2, -P.midHalfZ, P.midHalfZ, upperBot, upperTop, deckStone, {walkSurface: true, material: 'stone', style: 'bridge'}, {skin: 'stone'});
-  boxRange(P.midMinX, P.midMaxX, -7.2, 7.2, upperBot, upperTop, deckStone, {walkSurface: true, material: 'stone', style: 'bridge'}, {skin: 'stone'});
+  boxRange(P.midMinX, -5.0, -7.2, 7.2, upperBot, upperTop, deckStone, {walkSurface: true, material: 'stone', style: 'bridge'}, {skin: 'stone'});
+  boxRange(2.2, P.midMaxX, -7.2, 7.2, upperBot, upperTop, deckStone, {walkSurface: true, material: 'stone', style: 'bridge'}, {skin: 'stone'});
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const cx = sx < 0 ? -5.0 : 2.2;
       const cz = sz < 0 ? -7.2 : 7.2;
-      rotBlock(cx + sx * 0.42, cz + sz * 0.42, 3.6, 2.4, 0, upperBot, sx * sz * (Math.PI / 4), stoneTrim, {material: 'stone', style: 'building'}, {skin: 'stone'});
-      rotBlock(cx + sx * 0.42, cz + sz * 0.42, 3.6, 2.4, upperBot, upperTop, sx * sz * (Math.PI / 4), deckStone, {
+      const yaw = sx * sz * (Math.PI / 4);
+      const q = new T.Quaternion().setFromAxisAngle(axisY, yaw);
+      put(cx + sx * 0.42, (upperBot - 0.012) * 0.5, cz + sz * 0.42, 3.6, upperBot - 0.012, 2.4, stoneTrim, q, {skin: 'stone'});
+      solid(cx + sx * 0.42, cz + sz * 0.42, 3.6, 2.4, 0, upperBot, {yaw, material: 'stone', style: 'building'});
+      const flBot = upperBot + 0.006, flTop = upperTop - 0.010;
+      put(cx + sx * 0.42, (flBot + flTop) * 0.5, cz + sz * 0.42, 3.6, flTop - flBot, 2.4, deckStone, q, {skin: 'stone'});
+      solid(cx + sx * 0.42, cz + sz * 0.42, 3.6, 2.4, upperBot, upperTop, {
+        yaw,
         walkSurface: true,
         material: 'stone',
         style: 'bridge',
-      }, {skin: 'stone'});
+      });
     }
   }
 
@@ -746,21 +756,25 @@ export function buildDesertTdWorld(scene) {
     ], wallFrieze, {skin: 'frieze'}, {material: 'stone', style: 'building'});
   }
 
-  // 四角八角斜外墙
+  // 四角八角斜外墙（视觉高度微收 8mm，杜绝与直墙/屋顶共面闪烁；碰撞体保持原高度）
   for (const sz of [-1, 1]) {
-    rotBlock(-6.1, sz * 8.9, 3.6, midWallT, upperTop, roofBot, -sz * (Math.PI / 4), wallSand, {material: 'stone', style: 'building'}, {skin: 'sand'});
-    rotBlock(3.3, sz * 8.9, 3.6, midWallT, upperTop + 2.65, roofBot, sz * (Math.PI / 4), wallSand, {material: 'stone', style: 'building'}, {skin: 'sand'});
+    const qW = new T.Quaternion().setFromAxisAngle(axisY, -sz * (Math.PI / 4));
+    put(-6.1, (upperTop + roofBot) * 0.5, sz * 8.9, 3.6, roofBot - upperTop - 0.016, midWallT, wallSand, qW, {skin: 'sand'});
+    solid(-6.1, sz * 8.9, 3.6, midWallT, upperTop, roofBot, {yaw: -sz * (Math.PI / 4), material: 'stone', style: 'building'});
+    const qE = new T.Quaternion().setFromAxisAngle(axisY, sz * (Math.PI / 4));
+    put(3.3, (upperTop + 2.65 + roofBot) * 0.5, sz * 8.9, 3.6, roofBot - (upperTop + 2.65) - 0.016, midWallT, wallSand, qE, {skin: 'sand'});
+    solid(3.3, sz * 8.9, 3.6, midWallT, upperTop + 2.65, roofBot, {yaw: sz * (Math.PI / 4), material: 'stone', style: 'building'});
   }
 
-  // 4d. 中央大厅 / 天井内墙（x ∈ [-4.6, +1.8], z ∈ [-4.6, +4.6]）：四向宽拱门（2.6m 宽）
-  wallAlongZ(-P.hallHalfZ, P.hallHalfZ, P.hallMinX, 0.36, upperTop, roofBot, [
+  // 4d. 中央大厅 / 天井内墙（x ∈ [-4.6, +1.8], z ∈ [-4.6, +4.6]）：四向宽拱门（2.6m 宽），转角精准对缝
+  wallAlongZ(-P.hallHalfZ - 0.18, P.hallHalfZ + 0.18, P.hallMinX, 0.36, upperTop, roofBot, [
     {a: -1.3, b: 1.3, sill: upperTop, head: upperTop + 2.60},
   ], wallLime, {skin: 'lime'}, {material: 'stone', style: 'building'});
-  wallAlongZ(-P.hallHalfZ, P.hallHalfZ, P.hallMaxX, 0.36, upperTop, roofBot, [
+  wallAlongZ(-P.hallHalfZ - 0.18, P.hallHalfZ + 0.18, P.hallMaxX, 0.36, upperTop, roofBot, [
     {a: -1.3, b: 1.3, sill: upperTop, head: upperTop + 2.60},
   ], wallLime, {skin: 'lime'}, {material: 'stone', style: 'building'});
   for (const s of [-1, 1]) {
-    wallAlongX(P.hallMinX, P.hallMaxX, s * P.hallHalfZ, 0.36, upperTop, roofBot, [
+    wallAlongX(P.hallMinX + 0.18, P.hallMaxX - 0.18, s * P.hallHalfZ, 0.36, upperTop, roofBot, [
       {a: -2.7, b: -0.1, sill: upperTop, head: upperTop + 2.60},
     ], wallLime, {skin: 'lime'}, {material: 'stone', style: 'building'});
   }
@@ -771,19 +785,23 @@ export function buildDesertTdWorld(scene) {
   crate(-4.0, -7.8, 1.10, 1.10, upperTop, 1.15);
   crate(-4.0, 7.8, 1.10, 1.10, upperTop, 1.15);
 
-  // 4e. 中房屋顶（y = 5.56..5.86m）—— 四片围合，正中留 4.4m×5.6m 露天八角「天井」！
+  // 4e. 中房屋顶（y = 5.56..5.86m）—— 非重叠分片围合，正中留 4.4m×5.6m 露天八角「天井」！
   boxRange(-5.2, 2.4, -P.midHalfZ, -2.8, roofBot, roofTop, deckStone, {material: 'stone', style: 'building'}, {skin: 'stone'});
   boxRange(-5.2, 2.4, 2.8, P.midHalfZ, roofBot, roofTop, deckStone, {material: 'stone', style: 'building'}, {skin: 'stone'});
-  boxRange(P.midMinX, -3.6, -7.2, 7.2, roofBot, roofTop, deckStone, {material: 'stone', style: 'building'}, {skin: 'stone'});
-  boxRange(0.8, P.midMaxX, -7.2, 7.2, roofBot, roofTop, deckStone, {material: 'stone', style: 'building'}, {skin: 'stone'});
-  // 八角屋顶四角斜檐装饰盖板 + 深灰屋顶八角环带（俯视严格呼应 overview-2011.jpg & images.jpg！）
+  boxRange(P.midMinX, -3.6, -2.8, 2.8, roofBot, roofTop, deckStone, {material: 'stone', style: 'building'}, {skin: 'stone'});
+  boxRange(P.midMinX, -5.2, -7.2, -2.8, roofBot, roofTop, deckStone, {material: 'stone', style: 'building'}, {skin: 'stone'});
+  boxRange(P.midMinX, -5.2, 2.8, 7.2, roofBot, roofTop, deckStone, {material: 'stone', style: 'building'}, {skin: 'stone'});
+  boxRange(0.8, P.midMaxX, -2.8, 2.8, roofBot, roofTop, deckStone, {material: 'stone', style: 'building'}, {skin: 'stone'});
+  boxRange(2.4, P.midMaxX, -7.2, -2.8, roofBot, roofTop, deckStone, {material: 'stone', style: 'building'}, {skin: 'stone'});
+  boxRange(2.4, P.midMaxX, 2.8, 7.2, roofBot, roofTop, deckStone, {material: 'stone', style: 'building'}, {skin: 'stone'});
+  // 八角屋顶四角斜檐装饰盖板 + 深灰屋顶八角环带（微错 12mm 高度，彻底杜绝与平顶共面闪烁）
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const cx = sx < 0 ? -5.0 : 2.2;
       const cz = sz < 0 ? -7.2 : 7.2;
-      put(cx + sx * 0.42, (roofBot + roofTop) * 0.5, cz + sz * 0.42, 3.6, roofTop - roofBot, 2.4, deckStone, new T.Quaternion().setFromAxisAngle(axisY, sx * sz * (Math.PI / 4)), {skin: 'stone'});
-      // 深灰屋顶八角环斜段（y = roofTop + 0.06）
-      put(cx + sx * 0.15, roofTop + 0.07, cz + sz * 0.15, 3.2, 0.14, 1.35, roofSlate, new T.Quaternion().setFromAxisAngle(axisY, sx * sz * (Math.PI / 4)), {skin: 'slate'});
+      put(cx + sx * 0.42, (roofBot + roofTop) * 0.5 - 0.012, cz + sz * 0.42, 3.6, roofTop - roofBot - 0.008, 2.4, deckStone, new T.Quaternion().setFromAxisAngle(axisY, sx * sz * (Math.PI / 4)), {skin: 'stone'});
+      // 深灰屋顶八角环斜段（上下均避开直段顶底，消除交叉共面）
+      put(cx + sx * 0.15, roofTop + 0.068, cz + sz * 0.15, 3.2, 0.11, 1.35, roofSlate, new T.Quaternion().setFromAxisAngle(axisY, sx * sz * (Math.PI / 4)), {skin: 'slate'});
     }
   }
   // 深灰屋顶环带直段 + 中央「天井」八角石质穹顶圈口（仅在屋顶上方，不影响中央大厅采光口）
@@ -791,17 +809,17 @@ export function buildDesertTdWorld(scene) {
   put(-1.4, roofTop + 0.07, 9.6, 6.2, 0.14, 1.4, roofSlate, null, {skin: 'slate'});
   put(-6.2, roofTop + 0.07, 0, 1.4, 0.14, 12.8, roofSlate, null, {skin: 'slate'});
   put(3.4, roofTop + 0.07, 0, 1.4, 0.14, 12.8, roofSlate, null, {skin: 'slate'});
-  // 天井四周石压檐（围出清晰的八角露天口，正中 [-3.6..+0.8, -2.8..+2.8] 保持完全敞空透光）
+  // 天井四周石压檐（东西段精准截齐至 ±2.79，避免与南北段四角共面重叠）
   put(-1.4, roofTop + 0.20, -2.96, 4.7, 0.36, 0.34, stoneTrim, null, {skin: 'stone'});
   put(-1.4, roofTop + 0.20, 2.96, 4.7, 0.36, 0.34, stoneTrim, null, {skin: 'stone'});
-  put(-3.76, roofTop + 0.20, 0, 0.34, 0.36, 5.9, stoneTrim, null, {skin: 'stone'});
-  put(0.96, roofTop + 0.20, 0, 0.34, 0.36, 5.9, stoneTrim, null, {skin: 'stone'});
-  // 天井四角倒角压檐（营造 images.jpg 中央椭圆/八角天井既视感）
+  put(-3.76, roofTop + 0.20, 0, 0.34, 0.36, 5.58, stoneTrim, null, {skin: 'stone'});
+  put(0.96, roofTop + 0.20, 0, 0.34, 0.36, 5.58, stoneTrim, null, {skin: 'stone'});
+  // 天井四角倒角压檐（上下各微收 14mm，杜绝与直边压檐顶底共面 Z-fighting）
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const kx = sx < 0 ? -3.35 : 0.55;
       const kz = sz < 0 ? -2.45 : 2.45;
-      put(kx, roofTop + 0.20, kz, 1.25, 0.36, 0.34, stoneTrim, new T.Quaternion().setFromAxisAngle(axisY, sx * sz * (Math.PI / 4)), {skin: 'stone'});
+      put(kx, roofTop + 0.20, kz, 1.25, 0.33, 0.34, stoneTrim, new T.Quaternion().setFromAxisAngle(axisY, sx * sz * (Math.PI / 4)), {skin: 'stone'});
     }
   }
 
@@ -851,7 +869,7 @@ export function buildDesertTdWorld(scene) {
     style: 'bridge',
   }, {skin: 'stone'});
 
-  wallAlongZ(-P.secretHalfZ, P.secretHalfZ, P.secretInnerX + 0.19, 0.38, upperTop, roofBot, [
+  wallAlongZ(-P.secretHalfZ + 0.38, P.secretHalfZ - 0.38, P.secretInnerX + 0.19, 0.38, upperTop, roofBot, [
     {a: -8.8, b: -6.8, sill: upperTop + 0.96, head: upperTop + 2.36},
     {a: -5.8, b: -3.4, sill: upperTop, head: upperTop + 2.65},
     {a: -1.6, b: 1.6, sill: upperTop, head: upperTop + 2.65},
@@ -1063,9 +1081,9 @@ export function buildDesertTdWorld(scene) {
   for (const [bx, bz, bw, bh, bd, col, hasRedRoof] of skyline) {
     put(bx, bh * 0.5 - 0.1, bz, bw, bh, bd, col, null, {skin: 'sand'});
     put(bx, bh + 0.16, bz, bw + 0.45, 0.34, bd + 0.45, stoneTrim, null, {skin: 'stone'});
-    // 双层建筑深色窗洞剪影与横向石腰线，消除单调大白块
+    // 双层建筑深色窗洞剪影与横向石腰线，消除单调大白块（交叉窗带微差 0.03m 杜绝共面）
     put(bx, bh * 0.76, bz, bw + 0.12, 1.35, bd * 0.58, darkWinMat);
-    put(bx, bh * 0.76, bz, bw * 0.58, 1.35, bd + 0.12, darkWinMat);
+    put(bx, bh * 0.76, bz, bw * 0.58, 1.32, bd + 0.12, darkWinMat);
     put(bx, bh * 0.56, bz, bw + 0.24, 0.22, bd + 0.24, stoneTrim, null, {skin: 'stone'});
     // 传统沙漠出挑木椽（vigas）
     for (let o = -bw * 0.36; o <= bw * 0.36; o += 2.6) {
@@ -1191,8 +1209,8 @@ export function buildDesertTdWorld(scene) {
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, {left: -38, right: 38, top: 38, bottom: -38, near: 10, far: 155});
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.bias = -0.00025;
-  sun.shadow.normalBias = 0.035;
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.045;
   scene.add(sun);
 
   const hemi = new T.HemisphereLight(0xe2f0ff, 0xc9ac80, 1.28);

@@ -615,32 +615,34 @@ export function buildShootHouseWorld(scene) {
   }
 
   // 运输船同级集装箱（六面门/侧波纹贴图 + 顶部压型肋条 + 钢质角件）
-  function container(x, z, length, alongZ, color, skin, y0 = 0) {
+  function container(x, z, length, alongZ, color, skin, y0 = 0, visTrimEast = 0) {
     const w = alongZ ? P.containerW : length;
     const d = alongZ ? length : P.containerW;
     solid(x, z, w, d, y0, y0 + P.containerH, {material: 'metal', style: 'container', penetrable: false});
     if (headless) return;
+    const vw = Math.max(0.4, w - visTrimEast);
+    const vx = x - visTrimEast * 0.5;
     const pal = containerPalettes[skin] || containerPalettes.gray;
     const topMat = mat(pal.top, {skin: 'gray', metal: 0.28, rough: 0.62});
-    const faceMats = w > d
+    const faceMats = vw > d
       ? [pal.door, pal.door, topMat, topMat, pal.side, pal.side]
       : [pal.side, pal.side, topMat, topMat, pal.door, pal.door];
     const m = new T.Mesh(cube, faceMats);
-    m.position.set(x, y0 + P.containerH * 0.5, z);
-    m.scale.set(w, P.containerH, d);
+    m.position.set(vx, y0 + P.containerH * 0.5, z);
+    m.scale.set(vw, P.containerH, d);
     m.castShadow = true;
     m.receiveShadow = true;
     scene.add(m);
-    const ribs = Math.round(Math.max(w, d) * 2.5);
+    const ribs = Math.round(Math.max(vw, d) * 2.5);
     for (let i = 1; i < ribs; i++) {
       const f = i / ribs - 0.5;
       put(
-        x + (w > d ? f * w : 0),
+        vx + (vw > d ? f * vw : 0),
         y0 + P.containerH + 0.014,
-        z + (w > d ? 0 : f * d),
-        w > d ? 0.075 : w - 0.12,
+        z + (vw > d ? 0 : f * d),
+        vw > d ? 0.075 : vw - 0.12,
         0.026,
-        w > d ? d - 0.12 : 0.075,
+        vw > d ? d - 0.12 : 0.075,
         pal.top,
         null,
         {noMap: true, metal: 0.34, rough: 0.56},
@@ -701,20 +703,20 @@ export function buildShootHouseWorld(scene) {
   const plyExtra = {material: 'wood', style: 'wall'};
   const plyOpt = {skin: 'ply'};
 
-  // ----- 外围墙与出生袋形区 -----
+  // ----- 外围墙与出生袋形区（东西墙与南北墙四角对缝零重叠）-----
   const {minX, maxX, minZ, maxZ} = bounds;
   const t = P.wallT, H = P.wallH;
   boxRange(minX, maxX, maxZ - t, maxZ, 0, H, cinderDark, wallExtra, wallOpt);
   boxRange(minX, maxX, minZ, minZ + t, 0, H, cinderDark, wallExtra, wallOpt);
-  boxRange(minX, minX + t, minZ, maxZ, 0, H, cinderDark, wallExtra, wallOpt);
-  boxRange(maxX - t, maxX, minZ, maxZ, 0, H, cinderDark, wallExtra, wallOpt);
+  boxRange(minX, minX + t, minZ + t, maxZ - t, 0, H, cinderDark, wallExtra, wallOpt);
+  boxRange(maxX - t, maxX, minZ + t, maxZ - t, 0, H, cinderDark, wallExtra, wallOpt);
 
   // 围墙混凝土压顶 + 外侧钢丝网立柱与横向铁丝（高空装饰，不参与地面碰撞）
   const copingCol = '#aba498';
   put(0, H + 0.07, maxZ - t * 0.5, maxX - minX + 0.2, 0.14, t + 0.14, copingCol, null, {noMap: true, rough: 0.9});
   put(0, H + 0.07, minZ + t * 0.5, maxX - minX + 0.2, 0.14, t + 0.14, copingCol, null, {noMap: true, rough: 0.9});
-  put(minX + t * 0.5, H + 0.07, 0, t + 0.14, 0.14, maxZ - minZ + 0.2, copingCol, null, {noMap: true, rough: 0.9});
-  put(maxX - t * 0.5, H + 0.07, 0, t + 0.14, 0.14, maxZ - minZ + 0.2, copingCol, null, {noMap: true, rough: 0.9});
+  put(minX + t * 0.5, H + 0.07, 0, t + 0.14, 0.14, maxZ - minZ - 2 * t - 0.14, copingCol, null, {noMap: true, rough: 0.9});
+  put(maxX - t * 0.5, H + 0.07, 0, t + 0.14, 0.14, maxZ - minZ - 2 * t - 0.14, copingCol, null, {noMap: true, rough: 0.9});
   for (let z = -20; z <= 20; z += 4) {
     for (const wx of [minX + t * 0.5, maxX - t * 0.5]) {
       put(wx, H + 0.62, z, 0.07, 1.05, 0.07, '#4c5256', null, {noMap: true, metal: 0.45, rough: 0.55});
@@ -842,16 +844,16 @@ export function buildShootHouseWorld(scene) {
   put(officeCx, P.officeCeilTop + 0.12, oz1, officeW + 0.24, 0.24, 0.16, '#50565a', null, {noMap: true, metal: 0.35, rough: 0.55});
   put(ox0, P.officeCeilTop + 0.12, officeCz, 0.16, 0.24, officeD + 0.24, '#50565a', null, {noMap: true, metal: 0.35, rough: 0.55});
   put(ox1, P.officeCeilTop + 0.12, officeCz, 0.16, 0.24, officeD + 0.24, '#50565a', null, {noMap: true, metal: 0.35, rough: 0.55});
-  // 2F 窗台压板与过梁（贴墙，不挡窗洞）
+  // 2F 窗台压板与过梁（微错 10mm 避开墙体窗台/窗楣共面 Z-fighting）
   for (const [wx0, wx1, wz] of [[-1.7, 0.3, oz0], [2.4, 4.3, oz0], [-1.6, 0.4, oz1], [2.5, 4.4, oz1]]) {
     const ww = wx1 - wx0, wcx = (wx0 + wx1) * 0.5;
-    put(wcx, up0 + 0.98, wz, ww + 0.14, 0.08, ow + 0.12, trimSteel, null, {noMap: true, metal: 0.38, rough: 0.52});
-    put(wcx, up0 + 2.26, wz, ww + 0.14, 0.08, ow + 0.12, trimSteel, null, {noMap: true, metal: 0.38, rough: 0.52});
+    put(wcx, up0 + 1.00, wz, ww + 0.14, 0.06, ow + 0.12, trimSteel, null, {noMap: true, metal: 0.38, rough: 0.52});
+    put(wcx, up0 + 2.24, wz, ww + 0.14, 0.06, ow + 0.12, trimSteel, null, {noMap: true, metal: 0.38, rough: 0.52});
   }
   for (const [wz0, wz1, wx] of [[10.2, 11.9, ox0], [6.4, 8.1, ox1]]) {
     const wd = wz1 - wz0, wcz = (wz0 + wz1) * 0.5;
-    put(wx, up0 + 0.98, wcz, ow + 0.12, 0.08, wd + 0.14, trimSteel, null, {noMap: true, metal: 0.38, rough: 0.52});
-    put(wx, up0 + 2.26, wcz, ow + 0.12, 0.08, wd + 0.14, trimSteel, null, {noMap: true, metal: 0.38, rough: 0.52});
+    put(wx, up0 + 1.00, wcz, ow + 0.12, 0.06, wd + 0.14, trimSteel, null, {noMap: true, metal: 0.38, rough: 0.52});
+    put(wx, up0 + 2.24, wcz, ow + 0.12, 0.06, wd + 0.14, trimSteel, null, {noMap: true, metal: 0.38, rough: 0.52});
   }
   // 屋顶空调外机、排风管与通讯天线
   put(3.2, P.officeCeilTop + 0.45, 7.6, 1.55, 0.85, 1.15, '#7a8084', null, {skin: 'gray', metal: 0.35, rough: 0.55});
@@ -880,7 +882,7 @@ export function buildShootHouseWorld(scene) {
   // ----- 北线：Forklift / Containers / Back Alley -----
   container(9.70, 6.05, P.container20, true, '#4d7f96', 'blue');
   container(9.70, -4.05, P.container40, true, '#8a3f36', 'red');
-  container(7.05, -8.55, P.container20, false, '#8b9094', 'gray');
+  container(7.05, -8.55, P.container20, false, '#8b9094', 'gray', 0, 1.62);
   container(10.55, 15.15, 3.4, false, '#8a3f36', 'red');
   crate(6.3, 13.6, 1.3, 1.3, 1.15);
   crate(6.3, 12.2, 1.3, 1.3, 1.15);
@@ -937,10 +939,10 @@ export function buildShootHouseWorld(scene) {
     // 下底盘与锈蚀车壳
     put(x, 0.62, z, 1.84, 0.86, len, '#7a5946', rot, {skin: 'rust', metal: 0.30, rough: 0.72});
     put(x, 0.34, z, 1.90, 0.16, len + 0.08, '#303438', rot, {noMap: true, metal: 0.42, rough: 0.6});
-    // 驾驶舱顶盖与暗色破碎窗带
-    put(x, 1.18, z, 1.70, 0.42, len * 0.42, '#4a433d', rot, {skin: 'rust', metal: 0.25, rough: 0.62});
+    // 驾驶舱顶盖与暗色破碎窗带（顶盖分层，杜绝 y=1.39 共面闪烁）
+    put(x, 1.16, z, 1.70, 0.38, len * 0.42, '#4a433d', rot, {skin: 'rust', metal: 0.25, rough: 0.62});
     put(x, 1.16, z, 1.72, 0.28, len * 0.38, '#22282d', rot, {noMap: true, metal: 0.35, rough: 0.32});
-    put(x, 1.36, z, 1.66, 0.06, len * 0.40, '#6a5244', rot, {skin: 'rust', metal: 0.28, rough: 0.68});
+    put(x, 1.37, z, 1.66, 0.04, len * 0.40, '#6a5244', rot, {skin: 'rust', metal: 0.28, rough: 0.68});
     // 前进气格栅与车轮
     const [gx, gz] = along(0, len * 0.50);
     put(gx, 0.62, gz, 1.36, 0.26, 0.06, '#232628', rot, {noMap: true, metal: 0.4});

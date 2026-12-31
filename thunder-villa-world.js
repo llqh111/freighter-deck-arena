@@ -463,9 +463,9 @@ export function buildThunderVillaWorld(scene) {
     const zMax = sign < 0 ? P.houseNearZ : P.houseFarZ;
     const wallT = 0.40;
 
-    // 外侧墙（紧贴地图西/东边界，全高封实）
+    // 外侧墙（紧贴地图西/东边界，至二层顶板下缘 secondCeilingBot 止，避免与屋顶实体顶盖共面重叠）
     const outerWallX = sign < 0 ? xMin + wallT * 0.5 : xMax - wallT * 0.5;
-    boxRange(outerWallX - wallT * 0.5, outerWallX + wallT * 0.5, zMin, zMax, 0, secondCeilingTop, stoneCol, {material: 'stone', style: 'building'}, {skin: 'stone'});
+    boxRange(outerWallX - wallT * 0.5, outerWallX + wallT * 0.5, zMin, zMax, 0, secondCeilingBot, stoneCol, {material: 'stone', style: 'building'}, {skin: 'stone'});
 
     // 面向中央长跨的内侧墙（x = ±7.0）
     const innerWallX = sign < 0 ? xMax - wallT * 0.5 : xMin + wallT * 0.5;
@@ -483,9 +483,8 @@ export function buildThunderVillaWorld(scene) {
       ],
       stoneCol, {skin: 'stone'}, {material: 'stone', style: 'building'}
     );
-    // 墙体与楼板交接条带
+    // 墙体与楼板交接条带（顶层由二层屋顶实体顶盖统一封实，避免共面 Z-fighting）
     boxRange(innerWallX - wallT * 0.5, innerWallX + wallT * 0.5, zMin, zMax, upperBot, upperTop, stoneTrim, {material: 'stone', style: 'building'}, {skin: 'trim'});
-    boxRange(innerWallX - wallT * 0.5, innerWallX + wallT * 0.5, zMin, zMax, secondCeilingBot, secondCeilingTop, stoneTrim, {material: 'stone', style: 'building'}, {skin: 'trim'});
 
     // 面向己方院场的宽立面（西楼在 +6.2，东楼在 -6.2）
     const nearWallZ = sign < 0 ? zMax - wallT * 0.5 : zMin + wallT * 0.5;
@@ -515,7 +514,6 @@ export function buildThunderVillaWorld(scene) {
       stoneCol, {skin: 'stone'}, {material: 'stone', style: 'building'}
     );
     boxRange(xMin + wallT, xMax - wallT, nearWallZ - wallT * 0.5, nearWallZ + wallT * 0.5, upperBot, upperTop, stoneTrim, {material: 'stone', style: 'building'}, {skin: 'trim'});
-    boxRange(xMin + wallT, xMax - wallT, nearWallZ - wallT * 0.5, nearWallZ + wallT * 0.5, secondCeilingBot, secondCeilingTop, stoneTrim, {material: 'stone', style: 'building'}, {skin: 'trim'});
 
     // 面向对方院场的立面（西楼在 -5.2，东楼在 +5.2）
     const farWallZ = sign < 0 ? zMin + wallT * 0.5 : zMax - wallT * 0.5;
@@ -539,7 +537,6 @@ export function buildThunderVillaWorld(scene) {
       stoneCol, {skin: 'stone'}, {material: 'stone', style: 'building'}
     );
     boxRange(xMin + wallT, xMax - wallT, farWallZ - wallT * 0.5, farWallZ + wallT * 0.5, upperBot, upperTop, stoneTrim, {material: 'stone', style: 'building'}, {skin: 'trim'});
-    boxRange(xMin + wallT, xMax - wallT, farWallZ - wallT * 0.5, farWallZ + wallT * 0.5, secondCeilingBot, secondCeilingTop, stoneTrim, {material: 'stone', style: 'building'}, {skin: 'trim'});
 
     // 二层木地板（按楼梯井精确开洞，确保上楼净空充足、绝不顶头穿模）
     // 西楼楼梯井：x ∈ [-18.4, -15.9], z ∈ [-2.16, +3.72]
@@ -652,10 +649,10 @@ export function buildThunderVillaWorld(scene) {
     }
     // 屋脊石盖
     put(hCx, secondCeilingTop + 2.34, hCz, 0.65, 0.28, hD + 0.5, stoneTrim, null, {skin: 'trim'});
-    // 三个阁楼老虎窗（视觉轮廓锚点）
+    // 三个阁楼老虎窗（视觉轮廓锚点，高度微调 0.04m 避免与屋顶层板共面）
     for (const dz of [-3.4, 0, 3.4]) {
       const dxDormer = -sign * 2.1;
-      put(hCx + dxDormer, secondCeilingTop + 1.35, hCz + dz, 1.5, 1.2, 1.3, stoneCol, null, {skin: 'stone'});
+      put(hCx + dxDormer, secondCeilingTop + 1.33, hCz + dz, 1.5, 1.16, 1.3, stoneCol, null, {skin: 'stone'});
       put(hCx + dxDormer, secondCeilingTop + 2.04, hCz + dz, 1.7, 0.28, 1.5, slateCol, null, {skin: 'slate'});
     }
     // 烟囱
@@ -895,10 +892,10 @@ export function buildThunderVillaWorld(scene) {
     boxRange(-19.8, 19.8, sign * 22.0, sign * 22.8, 0, 5.4, stoneCol, {material: 'stone', style: 'wall'}, {skin: 'stone'});
     put(0, 5.56, sign * 22.4, 40.0, 0.32, 1.04, stoneTrim, null, {skin: 'trim'});
   }
-  // 东西外围院墙（在主楼之外的院场段围合：|z| ∈ [6.2, 22.4]）
+  // 东西外围院墙（与南北外围高围墙 ±22.0 精准对缝零重叠）
   for (const sx of [-1, 1]) {
-    boxRange(sx * 19.2, sx * 19.8, -22.4, 22.4, 0, 5.2, stoneCol, {material: 'stone', style: 'wall'}, {skin: 'stone'});
-    put(sx * 19.5, 5.36, 0, 0.92, 0.32, 45.0, stoneTrim, null, {skin: 'trim'});
+    boxRange(sx * 19.2, sx * 19.8, -22.0, 22.0, 0, 5.2, stoneCol, {material: 'stone', style: 'wall'}, {skin: 'stone'});
+    put(sx * 19.5, 5.36, 0, 0.92, 0.32, 43.8, stoneTrim, null, {skin: 'trim'});
   }
 
   // =========================================================================

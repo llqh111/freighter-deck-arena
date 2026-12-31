@@ -434,8 +434,8 @@ export function buildPyramidWorld(scene) {
     const px = side * 7.55;
     for (const tier of miniTiers) {
       block(px, 0, tier.size, tier.size, tier.bot, tier.top, tier.col, {walkSurface: true, material: 'stone'}, {carved: tier.carved});
-      // 每级台阶边缘浅金镶边，强化跳点高度辨识
-      put(px, tier.top - 0.03, 0, tier.size + 0.04, 0.05, tier.size + 0.04, sandDark);
+      // 每级台阶边缘浅金镶边（低于台面 25mm，避免与踏面共面 Z-fighting）
+      put(px, tier.top - 0.045, 0, tier.size + 0.04, 0.04, tier.size + 0.04, sandDark);
     }
     // 顶层金色祭坛台面饰边（保持中心 1.56×1.56 完整可站立，不卡脚）
     put(px, 1.71, 0, 1.62, 0.06, 1.62, '#d4a64a', null, {noMap: true, metal: .55, rough: .42});
@@ -541,8 +541,8 @@ export function buildPyramidWorld(scene) {
       put(side * 1.85, 1.92, wallZ - sign * 0.48, 0.56, 3.84, 0.24, sandDark);
       put(side * 9.55, 1.92, wallZ - sign * 0.48, 0.52, 3.84, 0.22, sandDark);
     }
-    // 三门上方门楣横梁（底高 3.05m，顶部与墓室屋顶平齐）
-    put(0, 3.45, wallZ, 28.0, 0.80, 0.96, sandDark, null, {carved: true});
+    // 三门上方门楣横梁（底高 3.05m，顶面略低于 3.85m 墓室顶盖 20mm，宽度微收避免与端柱外侧共面）
+    put(0, 3.44, wallZ, 27.96, 0.78, 0.96, sandDark, null, {carved: true});
     // 中门埃及飞翼太阳盘装饰 + 阵营徽章
     put(0, 3.44, wallZ - sign * 0.50, 4.2, 0.44, 0.10, sign > 0 ? '#2b5e7c' : '#8e3f2f', null, {noMap: true});
     put(0, 3.44, wallZ - sign * 0.56, 1.2, 0.50, 0.12, '#d4a64a', null, {noMap: true, metal: .65, rough: .35});
@@ -571,11 +571,11 @@ export function buildPyramidWorld(scene) {
       scene.add(muralMesh);
     }
 
-    // 外围神殿围墙
+    // 外围神殿围墙（东西墙与南北墙四角对缝零重叠）
     block(0, sign * 23.4, 29.0, 0.8, 0, 5.4, sandLight, {material: 'stone'}, {carved: true});
     put(0, 5.58, sign * 23.4, 29.4, 0.36, 1.02, sandDark);
-    block(sign * 14.35, 0, 0.7, 47.6, 0, 5.0, sandLight, {material: 'stone'}, {carved: true});
-    put(sign * 14.35, 5.18, 0, 0.92, 0.36, 47.8, sandDark);
+    block(sign * 14.35, 0, 0.7, 46.0, 0, 5.0, sandLight, {material: 'stone'}, {carved: true});
+    put(sign * 14.35, 5.18, 0, 0.92, 0.36, 45.78, sandDark);
     for (let z = -20.0; z <= 20.0; z += 5.7) {
       put(sign * 14.58, 2.55, z, 0.65, 5.3, 1.15, sandDark);
     }

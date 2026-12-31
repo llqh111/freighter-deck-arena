@@ -646,14 +646,12 @@ export function buildCoconutWorld(scene) {
   // 1. 外围阶梯轮廓墙与角部实体填充（还原俯视图近正方形 + 南北出生凹槽 + 东北/西南内缩）
   // =========================================================================
   for (const sign of [-1, 1]) {
-    // 出生凹槽后墙 (z = ±22.2) 与两侧颊墙 (x = ±6.8)
-    symBox(sign, -P.alcoveHalfX - 0.4, P.alcoveHalfX + 0.4, -22.6, -22.2, 0, 5.6, stuccoWarm, {material: 'stone', style: 'wall'}, {skin: 'frieze'});
-    symBox(sign, -P.alcoveHalfX - 0.4, -P.alcoveHalfX, -22.2, -P.mainHalfZ, 0, 5.6, stuccoWarm, {material: 'stone', style: 'wall'}, {skin: 'stucco'});
-    symBox(sign, P.alcoveHalfX, P.alcoveHalfX + 0.4, -22.2, -P.mainHalfZ, 0, 5.6, stuccoWarm, {material: 'stone', style: 'wall'}, {skin: 'stucco'});
+    // 出生凹槽后墙 (z = ±22.2) 与角部实心填充（后墙精准截齐至 ±alcoveHalfX，避免与两侧角块共面 Z-fighting）
+    symBox(sign, -P.alcoveHalfX, P.alcoveHalfX, -22.6, -22.2, 0, 5.6, stuccoWarm, {material: 'stone', style: 'wall'}, {skin: 'frieze'});
     // 墙顶珊瑚石压顶
-    symPut(sign, 0, 5.74, -22.4, P.alcoveHalfX * 2 + 1.0, 0.28, 0.62, trimCol, null, {skin: 'trim'});
+    symPut(sign, 0, 5.74, -22.4, P.alcoveHalfX * 2 + 0.08, 0.28, 0.62, trimCol, null, {skin: 'trim'});
 
-    // 凹槽两侧不可达角部填充体（上方承托红瓦度假楼群视觉）
+    // 凹槽两侧不可达角部填充体（兼作凹槽颊墙 x = ±6.8，上方承托红瓦度假楼群视觉）
     symBox(sign, -P.mainHalfX - 0.4, -P.alcoveHalfX, -22.6, -P.mainHalfZ, 0, 6.2, stuccoPale, {material: 'stone', style: 'building'}, {skin: 'frieze'});
     symBox(sign, P.alcoveHalfX, P.mainHalfX + 0.4, -22.6, -P.mainHalfZ, 0, 6.2, stuccoPale, {material: 'stone', style: 'building'}, {skin: 'frieze'});
 
@@ -682,8 +680,8 @@ export function buildCoconutWorld(scene) {
 
     // 2a. SW 实心核心块（一层暗块，上方承托二层主厅）
     symBox(sign, M.x0, M.swBlockX1, M.swBlockZ0, M.z1, 0, upperBot, stuccoWarm, {material: 'stone', style: 'building'}, {skin: 'frieze'});
-    // 室内面向双窗室的胡桃木护墙贴面（呼应 room.png 左侧实体墙）
-    symPut(sign, M.swBlockX1 + 0.015, upperBot * 0.5, (M.swBlockZ0 + M.z1) * 0.5, 0.03, upperBot - 0.02, M.z1 - M.swBlockZ0 - 0.1, interiorCol, null, {skin: 'interior'});
+    // 室内面向双窗室的胡桃木护墙贴面（呼应 room.png 左侧实体墙，截齐至南墙内面避免与南墙端面重叠）
+    symPut(sign, M.swBlockX1 + 0.015, upperBot * 0.5, (M.swBlockZ0 + (M.z1 - t)) * 0.5, 0.03, upperBot - 0.02, (M.z1 - t) - M.swBlockZ0 - 0.04, interiorCol, null, {skin: 'interior'});
 
     // 2b. NE 实心核心块（一层低翼，roof y = 3.32m，对齐 images.jpg 红条纹遮阳棚低翼）
     symBox(sign, M.neBlockX0, M.x1, M.z0, M.neBlockZ1, 0, lowWingTop, stuccoWarm, {material: 'stone', style: 'building'}, {skin: 'stucco'});
@@ -797,25 +795,25 @@ export function buildCoconutWorld(scene) {
     symPut(sign, M.x1 + 0.05, upperTop + 0.92, -4.60, 0.10, 0.16, 3.20, darkWoodCol, null, {skin: 'woodDark'});
     symPut(sign, M.x1 + 0.05, upperTop + 2.40, -4.60, 0.10, 0.16, 3.20, darkWoodCol, null, {skin: 'woodDark'});
 
-    // 2F 主厅北墙（左侧带窗，右侧为宽 2.5m 露台入口门洞）
+    // 2F 主厅北墙（左侧带窗，右侧为宽 2.5m 露台入口门洞，精准截齐至露台东隔墙内缘）
     wallAlongX(
-      sign, M.x0 + t, M.neBlockX0, M.swBlockZ0 + t * 0.5, t, upperTop, roofBot,
+      sign, M.x0 + t, M.neBlockX0 - 0.16, M.swBlockZ0 + t * 0.5, t, upperTop, roofBot,
       [
         {a: -5.00, b: -3.20, sill: upperTop + 1.02, head: upperTop + 2.30},
         {a: 0.35, b: 2.85, sill: upperTop, head: upperTop + 2.52},
       ],
       stuccoPale, {skin: 'stucco'}
     );
-    // 2F 东翼北墙（高于 NE 低翼）
-    symBox(sign, M.neBlockX0, M.x1, M.neBlockZ1, M.neBlockZ1 + t, upperTop, roofBot, stuccoPale, {material: 'stone', style: 'building'}, {skin: 'stucco'});
+    // 2F 东翼北墙（高于 NE 低翼，精准截齐至东外墙内缘避免转角重叠）
+    symBox(sign, M.neBlockX0 + 0.20, M.x1 - t, M.neBlockZ1, M.neBlockZ1 + t, upperTop, roofBot, stuccoPale, {material: 'stone', style: 'building'}, {skin: 'stucco'});
 
     // 2j. 2F 室内掩体木箱 + 屋顶实体顶盖 + 暖沙平顶挑檐女儿墙（呼应 images.jpg 平顶轮廓）
     crate(sign, -2.2, -5.2, 1.12, 1.12, upperTop, 1.20);
     symBox(sign, M.x0, M.neBlockX0, M.swBlockZ0, M.z1, roofBot, roofTop, roofCapCol, {material: 'stone', style: 'building'}, {skin: 'trim'});
     symBox(sign, M.neBlockX0, M.x1, M.neBlockZ1, M.z1, roofBot, roofTop, roofCapCol, {material: 'stone', style: 'building'}, {skin: 'trim'});
-    // 屋顶微挑檐与浅矮女儿墙
+    // 屋顶微挑檐与浅矮女儿墙（两翼对缝拼接，消除共面闪烁）
     symPut(sign, (M.x0 + M.neBlockX0) * 0.5, roofTop + 0.14, (M.swBlockZ0 + M.z1) * 0.5, M.neBlockX0 - M.x0 + 0.34, 0.24, M.z1 - M.swBlockZ0 + 0.34, trimCol, null, {skin: 'trim'});
-    symPut(sign, (M.neBlockX0 + M.x1) * 0.5, roofTop + 0.14, (M.neBlockZ1 + M.z1) * 0.5, M.x1 - M.neBlockX0 + 0.34, 0.24, M.z1 - M.neBlockZ1 + 0.34, trimCol, null, {skin: 'trim'});
+    symPut(sign, (M.neBlockX0 + M.x1) * 0.5 + 0.17, roofTop + 0.14, (M.neBlockZ1 + M.z1) * 0.5, M.x1 - M.neBlockX0, 0.24, M.z1 - M.neBlockZ1 + 0.34, trimCol, null, {skin: 'trim'});
 
     // 2k. 外墙角标志性木箱（严格对应俯视图与 images.jpg）
     crate(sign, M.x1 + 0.66, M.z0 - 0.66, 1.30, 1.30, 0, 2.05);

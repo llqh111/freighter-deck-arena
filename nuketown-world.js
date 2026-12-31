@@ -650,13 +650,13 @@ export function buildNuketownWorld(scene) {
     stairsAlongZ(stairX, stairStart, stairDir, P.stairWidth, P.stairSteps, P.stairRise, P.stairRun, 0, '#c4a57a', woodOpts);
     const stairEnd = stairStart + stairDir * (P.stairSteps * P.stairRun);
 
-    // 2F 楼板，楼梯井开洞
+    // 2F 楼板，楼梯井开洞（限幅至室内墙净宽，杜绝黄屋西侧反序重叠伸出外墙）
     const well0 = Math.min(stairStart, stairEnd) - 0.10;
     const well1 = Math.max(stairStart, stairEnd) + 0.10;
-    const wellX0 = stairX - P.stairWidth * 0.5 - 0.36;
-    const wellX1 = stairX + P.stairWidth * 0.5 + 0.36;
-    boxRange(x0 + wallT, wellX0, z0 + wallT, z1 - wallT, upperBot, upperTop, '#cbb892', floorExtra, woodOpts);
-    boxRange(wellX1, x1 - wallT, z0 + wallT, z1 - wallT, upperBot, upperTop, '#cbb892', floorExtra, woodOpts);
+    const wellX0 = Math.max(x0 + wallT, stairX - P.stairWidth * 0.5 - 0.36);
+    const wellX1 = Math.min(x1 - wallT, stairX + P.stairWidth * 0.5 + 0.36);
+    if (wellX0 > x0 + wallT + 0.01) boxRange(x0 + wallT, wellX0, z0 + wallT, z1 - wallT, upperBot, upperTop, '#cbb892', floorExtra, woodOpts);
+    if (wellX1 < x1 - wallT - 0.01) boxRange(wellX1, x1 - wallT, z0 + wallT, z1 - wallT, upperBot, upperTop, '#cbb892', floorExtra, woodOpts);
     if (green) {
       boxRange(wellX0, wellX1, well1, z1 - wallT, upperBot, upperTop, '#cbb892', floorExtra, woodOpts);
       boxRange(wellX0, wellX1, z0 + wallT, well0, upperBot, upperTop, '#cbb892', floorExtra, woodOpts);
@@ -1156,9 +1156,9 @@ export function buildNuketownWorld(scene) {
     put(bx, bh + 0.10, bz, bw + 0.7, 0.22, bd + 0.7, '#f2ead8', null, {noMap: true, rough: 0.8});
     put(bx, bh + 0.72, bz, bw + 0.4, 1.05, bd + 0.4, '#54524e', null, {skin: 'roof'});
     put(bx, bh + 1.45, bz, bw * 0.72, 0.65, bd * 0.72, '#4a4844', null, {skin: 'roof'});
-    // 窗户与烟囱剪影
+    // 窗户与烟囱剪影（交叉窗带微差 0.03m 杜绝共面 Z-fighting）
     put(bx, bh * 0.68, bz, bw + 0.12, 1.15, bd * 0.65, '#2b363c', null, {noMap: true, rough: 0.4});
-    put(bx, bh * 0.68, bz, bw * 0.65, 1.15, bd + 0.12, '#2b363c', null, {noMap: true, rough: 0.4});
+    put(bx, bh * 0.68, bz, bw * 0.65, 1.12, bd + 0.12, '#2b363c', null, {noMap: true, rough: 0.4});
     put(bx + bw * 0.28, bh + 1.5, bz - bd * 0.25, 0.7, 2.2, 0.7, '#9c6248', null, {skin: 'brick'});
   }
 
