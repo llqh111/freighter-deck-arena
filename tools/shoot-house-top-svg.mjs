@@ -17,8 +17,8 @@ for (const s of solids) {
   if (yaw) {
     const cx = ox + (s.x - bounds.minX) * S;
     const cy = oy + (bounds.maxZ - s.z) * S;
-    // Engine +yaw turns +X toward +Z; SVG +Y is south, so the drawn angle flips.
-    const deg = (-yaw * 180 / Math.PI).toFixed(2);
+    // Three.js +Y rotation maps +X toward -Z; SVG +Y maps to -Z.
+    const deg = (yaw * 180 / Math.PI).toFixed(2);
     svg += `<rect x="${(-s.w * S / 2).toFixed(1)}" y="${(-s.d * S / 2).toFixed(1)}" width="${(s.w * S).toFixed(1)}" height="${(s.d * S).toFixed(1)}" fill="${fill}" stroke="#2a241c" stroke-width="0.6" opacity="0.9" transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${deg})"/>`;
   } else {
     const x = ox + (s.x - s.w / 2 - bounds.minX) * S;
