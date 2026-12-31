@@ -144,3 +144,7 @@ python -m http.server 8765
 ```
 
 浏览器打开 `http://127.0.0.1:8765/shoot-house-preview.html?view=overhead`。可选 `office` / `junkyard` / `containers` / `underpass` / `alpha`。
+
+
+## Integration independent AI and repair audit (2026-12-31)
+Root reran dedicated physical verification after repair: all 64 spawn LOS pairs blocked, mid lane retained; north/south stairs fully reached internal 2F and returned; hut entry/exit passed. Separate Grok experiments confirmed x thirds center concentration (3v3 90.3%, 4v4 89.0%, 6v6 94.8%, 8v8 90.5%) in the **pre-repair** map is driven by the shared combat chase loop, although both side routes and the office are physically/pathfinding reachable. Map metadata variants moved center share by only ~1 point. No change to shared AI or fake routes was made.
