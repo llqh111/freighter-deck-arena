@@ -12,7 +12,7 @@ import {buildBlackwave} from './blackwave-model.js?v=3';
 import {createWaveMotion} from './blackwave-motion.js?v=2';
 import {kunaiMotionProfile} from './kunai-motion.js?v=3';
 import {buildClassicBlades} from './classic-blades.js?v=2';
-import {classicMotionProfiles} from './classic-blade-motion.js?v=2';
+import {classicMotionProfiles} from './classic-blade-motion.js?v=3';
 import * as T from './three.module.js';
 
 function brushedSurface(fabric = false) {

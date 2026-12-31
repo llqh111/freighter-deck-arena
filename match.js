@@ -1,11 +1,11 @@
 import {newBurst,recoverBurst,firingCone,recordShot,spreadOffset} from './gunplay.js?v=10';
 import * as T from './three.module.js';
-import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,penetration,meleeSlotFor,sniperPrimary} from './arsenal.js?v=45';
+import {arsenal,primaries,melees,isMelee,loadout,skills,falloff,penetration,meleeSlotFor,sniperPrimary} from './arsenal.js?v=46';
 import {karambitContactTime} from './karambit-motion.js?v=25';
 import {butterflyContactTime} from './butterfly-motion.js?v=25';
 import {bayonetContactTime} from './bayonet-timing.js?v=3';
 import {kunaiContactTime} from './kunai-timing.js?v=1';
-import {classicBladeContact} from './classic-blade-timing.js?v=1';
+import {classicBladeContact} from './classic-blade-timing.js?v=2';
 import {matchRules,matchDuration,isSoloMode,isRivalMode,GUN_GAME_TIERS} from './match-rules.js?v=27';
 import {breachRules,createBreachRound} from './breach-round.js';
 import {createBreachSmoke} from './breach-smoke.js';
@@ -158,7 +158,10 @@ export function createSquad(scene,bots,knifeMode=false,soloMode=false){
         legs.forEach((leg,i)=>{leg.rotation.x=b.walking?Math.sin(t*10+b.id+i*Math.PI)*.51:0;});
         if(strikeArm){
           let arc=0;
-          if(b.strike)arc=clamp(1-(b.strike.at-t)/b.strike.windup,0,1)*.92;
+          if(b.strike){
+            const progress=clamp(1-(b.strike.at-t)/b.strike.windup,0,1);
+            arc=b.strike.heavy?Math.sin(progress*Math.PI*.72)*1.20:progress*.92;
+          }
           else if(b.swingT>0){
             const progress=1-b.swingT/.28;
             arc=progress<.28?T.MathUtils.lerp(.92,-1.30,progress/.28):-1.30*(1-progress)/.72;
@@ -649,7 +652,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     Object.assign(a,{
       x:spot.x,y:spot.y??0,z:spot.z,yaw:spot.yaw??(solo?Math.random()*Math.PI*2:(a.team?Math.PI:0)),
       spawnZone:spot.zone||null,hp:100,armor:100,alive:true,deathT:9,respawn:0,
-      shield:solo?1.5:(initial?.75:2.4),path:[],think:Math.random()*.25,shot:.28+Math.random()*.45,
+      feintReady:0,feintUntil:0,overextendedUntil:0,shield:solo?1.5:(initial?.75:2.4),path:[],think:Math.random()*.25,shot:.28+Math.random()*.45,
       walking:false,enemy:null,crouch:false,burst:newBurst(),vx:0,vz:0,tag:0,flinch:0,slot:0,
       inventory:loadout(unitPrimary,unitMelee,state.mode,ggWeapon),radarT:0,fall:0,streak:0,multi:0,
       lastKill:-99,lastHeard:null,lastSeen:null,report:null,trade:null,peek:null,peekReady:0,nadeReady:clock+12+Math.random()*16,role,lane,
@@ -1263,7 +1266,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const wallDist=wallDistance(camera.position,dir,reach,surfaceCues?bayonetSurface:null);
     let hit=actorHit(p,camera.position,dir,wallDist);
     const aimedHit=!!hit;
-    const sweepAngles=heavy?heavySweepAngles:(timedMeleeContacts[id]&&!classic?lightSweepAngles:null);
+    const sweepAngles=heavy?heavySweepAngles:(knifeMode||timedMeleeContacts[id]&&!classic?lightSweepAngles:null);
     if(!hit&&sweepAngles){
       // Preserve the aimed hit first. An off-center slash/thrust can only reach the nearest exposed target.
       for(const angle of sweepAngles){
@@ -1314,14 +1317,17 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     state.aiming=!loadTimer&&!d.melee&&(w.id==='awm'?!!state.zoom:p.slot<2&&!!keys.aim);
     const sideways=Number(!!keys.right)-Number(!!keys.left),forward=Number(!!keys.forward)-Number(!!keys.back),mag=Math.hypot(sideways,forward);
     const speed=(p.crouch?2.25:keys.walk?3.05:state.zoom?2.90:state.aiming?4.10:5.75)*d.speed;
+    // A missed thrust leaves a short opening. Footwork stays available while winding up.
+    const footwork=knifeMode&&!p.crouch&&!keys.walk;
+    const recovery=(knifeMode&&clock<p.overextendedUntil) ? .62 : 1;
     const oldX=p.x,oldZ=p.z;
-    const c=Math.cos(p.yaw),s=Math.sin(p.yaw),tagPenalty=d.speed>1?.28:.45,stride=speed*(1-tagPenalty*Math.min(1,p.tag/.15))/Math.max(1,mag);
+    const c=Math.cos(p.yaw),s=Math.sin(p.yaw),tagPenalty=d.speed>1?.28:.45,stride=speed*recovery*(1-tagPenalty*Math.min(1,p.tag/.15))/Math.max(1,mag);
     const interacting=!!(breach&&breach.phase==='live'&&keys.interact&&grounded&&breach.available(p));
     const goalX=interacting?0:(c*sideways-s*forward)*stride,goalZ=interacting?0:(-s*sideways-c*forward)*stride;
     if(grounded){
       const dx=goalX-p.vx,dz=goalZ-p.vz,dv=Math.hypot(dx,dz);
       const countering=mag>0&&(p.vx*goalX+p.vz*goalZ)<-.5;
-      const acceleration=interacting?90:countering?92:mag?44:48;
+      const acceleration=interacting?90:footwork?(countering?126:mag?68:72):countering?92:mag?44:48;
       const ratio=dv?Math.min(1,acceleration*dt/dv):0;
       p.vx+=dx*ratio;p.vz+=dz*ratio;
     }else if(mag){
@@ -1352,7 +1358,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(pendingStrike&&clock+1e-8>=pendingStrike.at){
       const {id,heavy}=pendingStrike;
       pendingStrike=null;
-      view.meleeContact(playerMelee(id,heavy));
+      const contact=playerMelee(id,heavy);
+      if(knifeMode&&heavy&&contact!=='flesh')p.overextendedUntil=clock+.21;
+      view.meleeContact(contact);
       if(state.phase!=='playing')return;
     }
     if(loadTimer>0){loadTimer=Math.max(0,loadTimer-dt);if(!loadTimer){const add=Math.min(w.max-w.ammo,w.reserve);w.ammo+=add;w.reserve-=add;hud();}}
@@ -1363,7 +1371,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     if(breach&&(breach.phase==='prep'||interacting)){fireTap=altTap=false;return;}
     const trigger=keys.fire||fireTap,secondary=keys.aim||altTap;
     if(!trigger&&!(d.melee&&secondary))return;
-    if(shotTimer>0||loadTimer){if(shotTimer>.3||loadTimer)fireTap=altTap=false;return;}
+    if(shotTimer>0||loadTimer){if(shotTimer>(knifeMode?.095:.3)||loadTimer)fireTap=altTap=false;return;}
     fireTap=altTap=false;
     if(d.melee){
       if(knifeMode||gunGameMode)attempts++;
@@ -1594,6 +1602,21 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     const z=b.team===0?Math.max(z1+1.5,dest.z):Math.min(z0-1.5,dest.z);
     return z===dest.z?dest:{...dest,z};
   }
+  // Count intended routes at spawn and actual positions once teammates deploy.
+  function pickAlleyLane(b){
+    const pressure=[0,0,0];
+    for(const mate of units){
+      if(mate===b||!mate.alive||mate.team!==b.team)continue;
+      const deployed=Math.abs(mate.z)<13.8;
+      if(deployed)pressure[mate.x<-10.4?0:mate.x>10.4?2:1]+=.75;
+      if(mate!==p)pressure[mate.lane+1]+=deployed?.25:1;
+    }
+    // The narrow west door sees less through traffic than the open east lane.
+    pressure[0]-=b.role==='flanker'?.85:.32;
+    pressure[2]+=.22;
+    const scores=pressure.map((n,i)=>n+Math.random()*.65+(b.lastLane===i-1 ? .36 : 0));
+    return scores.indexOf(Math.min(...scores))-1;
+  }
   function pickBotDest(b){
     if(b.trade?.active){
       const entry=b.trade.entry;
@@ -1721,15 +1744,19 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         }
       }
     }
-    const laneX=world.ai?.lanes?.[b.lane+1]??b.lane*7.0;
+    const splitAlley=world.id==='alley'&&!solo&&b.role!=='sniper';
     const arrived=b.holdPos&&Math.hypot(b.x-b.holdPos.x,b.z-b.holdPos.z)<2.2;
     if(!b.holdPos||clock>b.holdUntil||(arrived&&b.style!=='steady')){
-      if(b.style==='roamer'){
+      if(splitAlley){
+        const next=pickAlleyLane(b);
+        b.lastLane=b.lane;
+        b.lane=next;
+      }else if(b.style==='roamer'){
         const options=[-1,0,1].filter(l=>l!==b.lastLane);
         b.lastLane=b.lane;
         b.lane=options[Math.floor(Math.random()*options.length)];
       }
-      const roamerLaneX=world.ai?.lanes?.[b.lane+1]??b.lane*7.0;
+      const laneX=world.ai?.lanes?.[b.lane+1]??b.lane*7.0;
       const deepEnemy=(b.z-midZ)*dirZ>halfZ*.55;
       let advanceZ;
       if(b.style==='steady'&&b.holdPos){
@@ -1741,14 +1768,14 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           ? clamp(midZ+(Math.random()-.5)*halfZ*.5,loZ+3.5,hiZ-3.5)
           : clamp(b.z+dirZ*(b.role==='sniper'?(7.5+Math.random()*6):(9+Math.random()*8)),loZ+3.5,hiZ-3.5);
       }
-      if(deepEnemy&&b.style!=='roamer')b.lane=((b.lane+2)%3)-1;
+      if(!splitAlley&&deepEnemy&&b.style!=='roamer')b.lane=((b.lane+2)%3)-1;
       const anchors=world.ai?.upperAnchors;
       const upperSlots=(b.style==='roamer'||b.role==='flanker'||b.role==='sniper')?3:2;
       if(anchors?.length&&((b.id+Math.floor(clock/9))%5<upperSlots)){
         const pick=anchors[(b.id*2+Math.floor(clock/7))%anchors.length];
         b.holdPos=clampOutOfEnemySpawn(b,{x:pick.x+(Math.random()-.5)*1.2,z:pick.z+(Math.random()-.5)*1.2,y:pick.y});
       }else{
-        const targetX=clamp((b.style==='roamer'?roamerLaneX:laneX)+(Math.random()-.5)*(b.lane===0&&world.ai?.bridgeY?2.8:4.5),loX,hiX);
+        const targetX=clamp(laneX+(Math.random()-.5)*(b.lane===0&&world.ai?.bridgeY?2.8:4.5),loX,hiX);
         const wantBridge=world.ai?.bridgeY&&Math.abs(advanceZ)<4.2&&((b.id+Math.floor(clock/12))%3===0);
         const targetY=world.ai?.bridgeY?(wantBridge?world.ai.bridgeY:(Math.abs(advanceZ)<4.2&&Math.abs(targetX)<3.5?0:undefined)):undefined;
         b.holdPos=clampOutOfEnemySpawn(b,{x:wantBridge?(Math.random()-.5)*4.2:targetX,z:wantBridge?(Math.random()-.5)*1.6:advanceZ,y:targetY});
@@ -1759,7 +1786,7 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
   }
   function resolveBotStrike(b){
     if(!b.strike||clock<b.strike.at)return;
-    const {foe,heavy}=b.strike;
+    const {foe,heavy,yaw}=b.strike;
     b.strike=null;
     b.swingT=.28;
     b.shield=0;
@@ -1768,8 +1795,12 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
     sfx(heavy?'heavy':'light',id,b);
     const reach=heavy?def.heavyReach:def.reach;
     const distance=Math.hypot(foe.x-b.x,foe.z-b.z);
-    const facing=Math.abs(wrapAngle(b.yaw-angleTo(b,foe)));
-    if(!foe.alive||foe.shield>0||distance>reach||Math.abs(b.y-foe.y)>.75||facing>.55||!visible(b,foe))return;
+    const facing=Math.abs(wrapAngle((yaw??b.yaw)-angleTo(b,foe)));
+    const arc=knifeMode?(heavy?.28:.50):.55;
+    if(!foe.alive||foe.shield>0||distance>reach||Math.abs(b.y-foe.y)>.75||facing>arc||!visible(b,foe)){
+      if(knifeMode&&heavy)b.overextendedUntil=clock+.21;
+      return;
+    }
     const rear=Math.cos(foe.yaw-b.yaw)>.5;
     const head=Math.random()<skill.head*.8;
     const damageAmount=heavy?def.heavyDmg:def.lightDmg;
@@ -1952,18 +1983,27 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
       const range=Math.hypot(b.x-foe.x,b.z-foe.z);
       const aimYaw=angleTo(b,foe);
       const previousAimError=Math.abs(wrapAngle(b.yaw-aimYaw));
-      b.yaw=turnToward(b.yaw,aimYaw,turnSpeed*((knifeMode||meleeNow)?1.35:1)*dt);
+      // Commit a thrust at windup. A slash can track until the last 90 ms.
+      if(knifeMode&&b.strike&&b.strike.yaw==null&&b.strike.at-clock<=.09)b.strike.yaw=b.yaw;
+      b.yaw=b.strike?.yaw??turnToward(b.yaw,aimYaw,turnSpeed*((knifeMode||meleeNow)?1.35:1)*dt);
       const aligned=Math.abs(wrapAngle(b.yaw-aimYaw))<((knifeMode||meleeNow)?.48:BOT_FIRE_ALIGNMENT);
       const w=active(b),def=arsenal[w.id];
       if(knifeMode||meleeNow){
         b.crouch=false;
         if(clock>=b.strafeAt){b.strafeDir*=-1;b.strafeAt=clock+.42+Math.random()*.7;}
-        const speed=(4.85+skill.strafe*.65)*def.speed*(b.strike?.40:b.tag>0?.65:1);
+        const speed=(4.85+skill.strafe*.65)*def.speed*(b.strike?.40:clock<b.overextendedUntil?.62:b.tag>0?.65:1);
         const fwdX=-Math.sin(b.yaw),fwdZ=-Math.cos(b.yaw);
         const sideX=Math.cos(b.yaw)*b.strafeDir,sideZ=-Math.sin(b.yaw)*b.strafeDir;
-        const baitBack=!b.strike&&b.shot>.16&&range<def.reach*1.2;
+        // Sometimes offer an opening at the edge of reach, then step back in.
+        // Decide from distance and readiness alone, without reading player input.
+        if(knifeMode&&!b.strike&&b.shot<=0&&clock>=b.feintReady&&range>def.heavyReach&&range<def.heavyReach+.65){
+          b.feintReady=clock+2.4;
+          if(Math.random()<.12+skill.strafe*.32)b.feintUntil=clock+.16;
+        }
+        const feint=clock<b.feintUntil;
+        const baitBack=feint||(!b.strike&&b.shot>.16&&range<def.reach*1.2);
         const lungeIn=range>(def.heavyReach*.78)&&!baitBack;
-        const strafeW=(.45+skill.strafe*.85)*(range<4.5?1.15:.65);
+        const strafeW=(knifeMode&&b.strike?.heavy)?0:(.45+skill.strafe*.85)*(range<4.5?1.15:.65);
         let mx=sideX*speed*strafeW*.65,mz=sideZ*speed*strafeW*.65;
         if(lungeIn){mx+=fwdX*speed;mz+=fwdZ*speed;}
         else if(baitBack){mx-=fwdX*speed*.62;mz-=fwdZ*speed*.62;}
@@ -1974,12 +2014,13 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         const moved=Math.hypot(b.x-oldX,b.z-oldZ);
         b.walking=moved>dt*.2;
         if(moved<dt*.12){b.strafeDir*=-1;b.strafeAt=clock+.35;}
-        if(aligned&&!b.strike&&b.shot<=0&&foe.shield<=0&&Math.abs(b.y-foe.y)<=.75){
-          const wantHeavy=range<=def.heavyReach&&(foe.hp>def.lightDmg&&Math.random()<(.42+skill.head*.65));
+        if(aligned&&!feint&&!b.strike&&b.shot<=0&&foe.shield<=0&&Math.abs(b.y-foe.y)<=.75){
+          const lightKill=foe.hp<=def.lightDmg-(knifeMode?Math.min(foe.armor,def.lightDmg*(1-def.armor)):0);
+          const wantHeavy=range<=def.heavyReach&&!lightKill&&Math.random()<(.42+skill.head*.65);
           const atkReach=wantHeavy?def.heavyReach:def.reach;
           if(range<=atkReach){
             const windup=wantHeavy?.22+skill.response*.22:.11+skill.response*.17;
-            b.strike={foe,heavy:wantHeavy,windup,at:clock+windup};
+            b.strike={foe,heavy:wantHeavy,windup,at:clock+windup,yaw:knifeMode&&wantHeavy?b.yaw:null};
             b.shot=windup+(wantHeavy?def.heavyCd:def.lightCd)+skill.response*(.28+Math.random()*.42);
           }
         }

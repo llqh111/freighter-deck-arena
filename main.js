@@ -2,9 +2,9 @@ import {mountPreview} from './locker.js?v=1';
 import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=78';
 import * as T from './three.module.js';
 import {maps,mapIdsForMode,normalizeMapId} from './maps.js?v=13';
-import {createMatch} from './match.js?v=92';
-import {createViewModel} from './viewmodel.js?v=128';
-import {isMelee,melees} from './arsenal.js?v=45';
+import {createMatch} from './match.js?v=93';
+import {createViewModel} from './viewmodel.js?v=129';
+import {isMelee,melees} from './arsenal.js?v=46';
 import {createDeckAudio} from './deck-audio.js?v=87';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=17';
 import {createDuelClient} from './duel-client.js?v=59';
@@ -333,7 +333,7 @@ function armory(inGame=false){
   if(inGame){if(mode==='playing')match.pause();setMode('paused');release();}
   const currentMode=inGame?match?.state?.mode:prefs.mode;
   const knife=currentMode==='knife',sniper=currentMode==='sniper',headshot=currentMode==='headshot',breach=currentMode==='breach',pistol=currentMode==='pistol',gunGame=currentMode==='gunGame';
-  const note=knife?'当前为 3v3 刀战模式，全场仅使用近战武器。出生区内更换近战立即生效，离开出生区后在下次复活时领取。'
+  const note=knife?'3v3 刀战 · 左键轻击横扫，右键重击。看对手抬手，横移或后撤躲刀，再上步反击。重击落空会短暂减速。出生区内换刀立即生效，离开后下次复活领取。'
     :sniper?'当前为狙击对决：真人与电脑只能使用相同的枪械，主武器统一 AWM，副武器（沙漠之鹰）与手雷随身配备。近战武器可选，出生区内更换立即生效。'
     :headshot?'当前为爆头模式：仅命中头部才会造成伤害，禁用手雷，主武器、副武器（沙漠之鹰）与近战刀均可自由切换。出生区内更换主武器或近战武器立即生效，离开出生区后在下次复活时领取。'
     :pistol?'当前为手枪战：全场统一沙漠之鹰并配备近战武器（支持 2/3/Q/滚轮切刀），出生区内更换近战立即生效。'

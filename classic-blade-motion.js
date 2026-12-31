@@ -1,5 +1,5 @@
 import {fixedBladeKeyframe as key} from './bayonet-motion.js?v=6';
-import {classicBladeContact} from './classic-blade-timing.js?v=1';
+import {classicBladeContact} from './classic-blade-timing.js?v=2';
 
 const zero=[0,0,0];
 const profiles={
