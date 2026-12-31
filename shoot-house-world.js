@@ -290,8 +290,15 @@ export function buildShootHouseWorld(scene) {
         walkSurface: true, material: 'wood', style: 'ramp',
       }, {skin: 'wood'});
     }
-    const landX = xStart + dir * (n * run + 0.55);
-    block(landX, z, 1.15, P.stairWidth + 0.1, P.officeFloorBot, P.officeFloorTop, '#b08958', {
+    // Bridge the stairwell hole through to the interior floor. A short 1.15 m
+    // pad left a >1 m unsupported gap at the south opening.
+    const stairInner = xStart + dir * n * run;
+    const landOuter = stairInner - dir * 0.04;
+    const landInner = dir > 0 ? -0.38 : 3.08;
+    const landX0 = Math.min(landOuter, landInner);
+    const landX1 = Math.max(landOuter, landInner);
+    const landX = (landX0 + landX1) * 0.5;
+    block(landX, z, landX1 - landX0, P.stairWidth + 0.1, P.officeFloorBot, P.officeFloorTop, '#b08958', {
       walkSurface: true, material: 'wood', style: 'bridge', penetrable: false,
     }, {skin: 'wood'});
     return landX;
@@ -365,7 +372,7 @@ export function buildShootHouseWorld(scene) {
   floorChunk(holeS.x1, ox1 - ow, oz0 + ow, holeN.z0);
   floorChunk(holeS.x1, holeN.x0, holeN.z0, holeN.z1);
   floorChunk(holeN.x0, ox1 - ow, holeN.z1, oz1 - ow);
-  floorChunk(holeN.x0, ox1 - ow, holeN.z0, holeN.z1);
+  floorChunk(holeN.x1, ox1 - ow, holeN.z0, holeN.z1);
 
   // 二层外墙与窗洞
   const up0 = floorTop, up1 = P.officeCeilBot;
@@ -453,7 +460,8 @@ export function buildShootHouseWorld(scene) {
   wallX(shX0, shX1, shZ0, 0.22, 0, 2.55, [{a: -10.6, b: -9.1, sill: 1.05, head: 2.15}], ply, plyExtra, plyOpt);
   wallX(shX0, shX1, shZ1, 0.22, 0, 2.55, [], ply, plyExtra, plyOpt);
   boxRange(shX0, shX1, shZ0, shZ1, 2.55, 2.78, '#6d5438', {material: 'wood', style: 'roof'}, {skin: 'wood'});
-  boxRange(-6.7, -4.5, -14.4, -11.5, 0, 2.45, ply, plyExtra, plyOpt);
+  // East hut door needs >=0.64 m player diameter; previous west face left 0.49 m.
+  boxRange(-6.35, -4.15, -14.4, -11.5, 0, 2.45, ply, plyExtra, plyOpt);
   crate(-9.4, -9.3, 1.15, 1.15, 1.05);
   block(-5.4, -8.6, 1.7, 0.7, 0, 1.2, cinder, wallExtra, wallOpt);
 
@@ -485,9 +493,11 @@ export function buildShootHouseWorld(scene) {
   // ----- 出生点：每队 8 个，间距足够 8v8 -----
   const team0Spawns = [];
   const team1Spawns = [];
+  // Inner candidates sit behind the existing spawn screens so opposite bags
+  // cannot trade standing-eye shots down mid. Outer slots stay put.
   const spawnLayout = [
-    [-4.6, 19.15], [-1.55, 19.15], [1.55, 19.15], [4.6, 19.15],
-    [-4.6, 20.25], [-1.55, 20.25], [1.55, 20.25], [4.6, 20.25],
+    [-4.6, 19.15], [-3.15, 19.15], [3.15, 19.15], [4.6, 19.15],
+    [-4.6, 20.25], [-3.15, 20.25], [3.15, 20.25], [4.6, 20.25],
   ];
   for (const [x, z] of spawnLayout) {
     team0Spawns.push({x, z, y: 0, yaw: 0});
