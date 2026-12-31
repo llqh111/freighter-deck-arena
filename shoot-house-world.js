@@ -8,7 +8,7 @@ import {makeEffects} from './deck-effects.js?v=8';
 // 引擎轴向：+Z = 西 / Alpha Gate，-Z = 东 / Bravo Gate，+X = 北，-X = 南。
 // ============================================================================
 export const SHOOT_HOUSE_PARAMS = {
-  bounds: {minX: -12.8, maxX: 12.8, minZ: -21.2, maxZ: 21.2},
+  bounds: {minX: -12.8, maxX: 12.8, minZ: -25.7, maxZ: 25.7},
   wallH: 4.35,
   wallT: 0.42,
   officeFloorBot: 2.70,
@@ -717,7 +717,7 @@ export function buildShootHouseWorld(scene) {
   put(0, H + 0.07, minZ + t * 0.5, maxX - minX + 0.2, 0.14, t + 0.14, copingCol, null, {noMap: true, rough: 0.9});
   put(minX + t * 0.5, H + 0.07, 0, t + 0.14, 0.14, maxZ - minZ - 2 * t - 0.14, copingCol, null, {noMap: true, rough: 0.9});
   put(maxX - t * 0.5, H + 0.07, 0, t + 0.14, 0.14, maxZ - minZ - 2 * t - 0.14, copingCol, null, {noMap: true, rough: 0.9});
-  for (let z = -20; z <= 20; z += 4) {
+  for (let z = -24; z <= 24; z += 4) {
     for (const wx of [minX + t * 0.5, maxX - t * 0.5]) {
       put(wx, H + 0.62, z, 0.07, 1.05, 0.07, '#4c5256', null, {noMap: true, metal: 0.45, rough: 0.55});
     }
@@ -734,22 +734,23 @@ export function buildShootHouseWorld(scene) {
     put(0, wy, maxZ - t * 0.5, maxX - minX, 0.03, 0.03, '#585f63', null, {noMap: true, metal: 0.5});
   }
 
-  // Alpha / Bravo 出生遮蔽：三出口，避免开局对穿
-  wallZ(16.15, 17.55, -7.4, 0.38, 0, 2.7, [], cinder, wallExtra, wallOpt);
-  wallZ(16.15, 17.55, 7.4, 0.38, 0, 2.7, [], cinder, wallExtra, wallOpt);
-  wallX(-6.6, -2.3, 16.35, 0.38, 0, 2.55, [], ply, plyExtra, plyOpt);
-  wallX(2.3, 6.6, 16.35, 0.38, 0, 2.55, [], ply, plyExtra, plyOpt);
-  crate(0, 16.55, 1.8, 0.7, 1.15);
-  wallZ(-17.55, -16.15, -7.4, 0.38, 0, 2.7, [], cinder, wallExtra, wallOpt);
-  wallZ(-17.55, -16.15, 7.4, 0.38, 0, 2.7, [], cinder, wallExtra, wallOpt);
-  wallX(-6.6, -2.3, -16.35, 0.38, 0, 2.55, [], ply, plyExtra, plyOpt);
-  wallX(2.3, 6.6, -16.35, 0.38, 0, 2.55, [], ply, plyExtra, plyOpt);
-  crate(0, -16.55, 1.8, 0.7, 1.15);
-
-  // 出生隔墙顶盖木条与立柱压边（紧贴原墙，不扩碰撞）
-  for (const sz of [16.35, -16.35]) {
-    for (const cx of [-4.45, 4.45]) {
-      put(cx, 2.58, sz, 4.38, 0.08, 0.44, '#5a432c', null, {skin: 'wood', rough: 0.9});
+  // Gate pockets and a deliberate elevated sightline over both block walls.
+  for (const sign of [-1, 1]) {
+    for (const side of [-1, 1]) {
+      boxRange(side * 7.5, side * (maxX - t), sign * 21.4, sign * (maxZ - t), 0, H - .04, cinderDark, wallExtra, wallOpt);
+      // The eastern dog-leg replaces this return at Bravo. Keep the alley mouth clear.
+      if (sign > 0 || side < 0) {
+        block(side * 6.05, sign * 16.45, 4.5, .42, 0, 2.9, ply, plyExtra, plyOpt);
+        put(side * 6.05, 2.94, sign * 16.45, 4.58, .08, .46, '#5a432c', null, {skin:'wood', rough:.9});
+      }
+      block(side * 8.1, sign * 17.53, .4, 1.74, 0, 2.9, cinder, wallExtra, wallOpt);
+      block(side * 9.45, sign * 20.2, .42, 4.6, 0, H - .08, cinder, {...wallExtra, yaw: sign * side * .98}, wallOpt);
+    }
+    block(0, sign * 17.85, 3.1, .46, 0, 1.91, cinder, wallExtra, wallOpt);
+    block(0, sign * 17.85, 3.14, .5, 1.91, 1.99, '#6d685c', wallExtra, wallOpt);
+    for (let i = 0; i < 4; i++) {
+      block(0, sign * (20.02 - .42 * i - (i === 3 ? .37 : 0)), 2.65, i === 3 ? 1.16 : .42, 0, .18 * (i + 1),
+        '#97734a', {walkSurface:true, material:'wood', style:'bridge'}, {skin:'wood'});
     }
   }
 
@@ -875,6 +876,18 @@ export function buildShootHouseWorld(scene) {
   block(-1.3, 11.4, 1.5, 0.55, floorTop, floorTop + 0.78, '#5c4634', {material: 'wood', style: 'crate'}, {skin: 'wood'});
   block(3.9, 11.5, 1.3, 0.18, floorTop + 0.9, floorTop + 1.85, '#e2ddd0', {material: 'wood', style: 'wall'}, {noMap: true, rough: 0.4});
 
+  // Timber ceiling joists and the briefing-room sofa sit outside stair landings.
+  for (let z = 6; z < 12.7; z += 1.1)
+    block(1.35,z,8.1,.12,5.53,5.72,'#755539',plyExtra,{skin:'wood'});
+  block(.87,12.02,2.05,.84,2.88,3.32,'#984425',plyExtra,plyOpt);
+  block(.87,12.36,2.05,.18,3.32,3.94,'#a5512c',plyExtra,plyOpt);
+  for (const x of [-.08,1.82]) block(x,11.98,.16,.77,3.32,3.6,'#74371d',plyExtra,plyOpt);
+  for (const x of [-1.92,1.92]) {
+    // Short masonry returns outline the tunnel without closing the stair entrances.
+    block(x,5.98,.42,.85,0,2.7,cinder,wallExtra,wallOpt);
+    block(x,12.14,.42,1.18,0,2.7,cinder,wallExtra,wallOpt);
+  }
+
   // 南北外楼梯
   stairsAlongX(-8.55, 7.35, 1);
   stairsAlongX(11.25, 10.85, -1);
@@ -882,7 +895,14 @@ export function buildShootHouseWorld(scene) {
   // ----- 北线：Forklift / Containers / Back Alley -----
   container(9.70, 6.05, P.container20, true, '#4d7f96', 'blue');
   container(9.70, -4.05, P.container40, true, '#8a3f36', 'red');
-  container(7.05, -8.55, P.container20, false, '#8b9094', 'gray', 0, 1.62);
+  container(6.2, -8.55, 4.55, false, '#8b9094', 'gray');
+  container(9.70, -5.9, P.container20, true, '#a44936', 'red', P.containerH);
+  container(9.70, -.15, 5.43, true, '#834133', 'red', P.containerH);
+  // East dog-leg between the back alley and Main Street.
+  boxRange(3.55, 5.48, -17.25, -16.85, 0, 2.85, ply, plyExtra, plyOpt);
+  boxRange(3.55, 3.96, -16.85, -12.6, 0, 2.85, ply, plyExtra, plyOpt);
+  boxRange(-4.15, -3.74, -15.55, -11.5, 0, 2.55, ply, plyExtra, plyOpt);
+  boxRange(-5.7, -3.74, -15.95, -15.55, 0, 2.55, ply, plyExtra, plyOpt);
   container(10.55, 15.15, 3.4, false, '#8a3f36', 'red');
   crate(6.3, 13.6, 1.3, 1.3, 1.15);
   crate(6.3, 12.2, 1.3, 1.3, 1.15);
@@ -962,6 +982,10 @@ export function buildShootHouseWorld(scene) {
   solid(-8.15, 1.55, 2.15, 5.4, 1.55, 3.35, {material: 'metal', style: 'heli', penetrable: false});
   solid(-8.15, 4.55, 0.72, 2.3, 2.15, 2.85, {material: 'metal', style: 'heli'});
   solid(-8.15, 1.55, 0.55, 0.55, 0, 1.55, {material: 'metal', style: 'heli'});
+  // Match the existing canopy, engine and tail fin without blocking the rotor plane.
+  solid(-8.15, -1.45, 1.65, .6, 1.82, 3.02, {material:'metal', style:'heli'});
+  solid(-8.15, 1.85, 1.24, 2.4, 3.35, 3.49, {material:'metal', style:'heli'});
+  solid(-8.15, 5.55, .14, .72, 2.85, 3.74, {material:'metal', style:'heli'});
   if (!headless) {
     const heliOlive = '#535d4e', heliDark = '#303630', heliGlass = '#24353c';
     put(-8.15, 2.45, 1.55, 2.12, 1.76, 5.36, heliOlive, null, {skin: 'gray', metal: 0.34, rough: 0.56});
@@ -1018,6 +1042,11 @@ export function buildShootHouseWorld(scene) {
   crate(-2.35, 1.55, 1.05, 1.05, 1.05);
   crate(2.45, -1.45, 1.05, 1.05, 1.05, 0.3);
 
+  // Staggered returns narrow the mouth of the center court, leaving Main Street open.
+  boxRange(-5.4, -2.85, -5.2, -4.82, 0, 2.7, cinder, wallExtra, wallOpt);
+  boxRange(-3.23, -2.85, -4.82, -2.35, 0, 2.7, cinder, wallExtra, wallOpt);
+  boxRange(2.85, 3.23, -5.8, -3.33, 0, 2.7, ply, plyExtra, plyOpt);
+  boxRange(2.85, 5.4, -3.33, -2.95, 0, 2.7, ply, plyExtra, plyOpt);
   // 轮胎堆（保持 1.15x1.15x1.05 碰撞盒，视觉改为三层圆柱橡胶轮胎堆叠！）
   for (const [tx, tz] of [[-1.7, -2.6], [1.9, 2.5], [4.9, -6.4], [-4.6, 4.8]]) {
     solid(tx, tz, 1.15, 1.15, 0, 1.05, {material: 'stone', style: 'cover'});
@@ -1051,8 +1080,8 @@ export function buildShootHouseWorld(scene) {
   const team0Spawns = [];
   const team1Spawns = [];
   const spawnLayout = [
-    [-4.6, 19.15], [-3.15, 19.15], [3.15, 19.15], [4.6, 19.15],
-    [-4.6, 20.25], [-3.15, 20.25], [3.15, 20.25], [4.6, 20.25],
+    [-5.35,22.2], [5.35,22.2], [-6.55,22.2], [6.55,22.2],
+    [-5.35,23.55], [5.35,23.55], [-6.55,23.55], [6.55,23.55],
   ];
   for (const [x, z] of spawnLayout) {
     team0Spawns.push({x, z, y: 0, yaw: 0});
@@ -1086,7 +1115,7 @@ export function buildShootHouseWorld(scene) {
     lanes: [-8.3, 0.0, 8.4],
     bridgeY: P.officeFloorTop,
     rotateSnipers: true,
-    spawnZoneZ: [16.6, -16.6],
+    spawnZoneZ: [19, -19],
     snipers: [
       [
         {x: 0.1, y: 0, z: 14.4, yaw: 0},
