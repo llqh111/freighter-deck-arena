@@ -708,6 +708,8 @@ export function buildCoconutWorld(scene) {
     }
     for (let rx = 0.2; rx <= 3.05; rx += 0.48) {
       symPut(sign, rx, upperTop + 1.24, M.z0 + 0.18, 0.05, 0.28, 0.05, railGreenMat);
+      const s = sign < 0 ? 1 : -1;
+      solid(s * rx, s * (M.z0 + 0.18), 0.05, 0.05, upperTop + 1.10, upperTop + 1.38, {material: 'metal', style: 'rail'});
     }
 
     // 2d. NW 走廊直上二层木楼梯（16 级 × 0.18m × 0.36m = 5.76m，西低东高，贴北墙，宽 1.56m；南侧保留 1.98m 宽平地走廊）

@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node server.mjs",
     "build:offline": "node tools/build-offline.mjs",
-    "verify": "node tools/verify-modes.mjs && node tools/verify-breach.mjs && node tools/ttk.mjs && node tools/verify-penetration.mjs && node tools/verify-prd.mjs"
+    "verify": "node tools/verify-modes.mjs && node tools/verify-breach.mjs && node tools/ttk.mjs && node tools/verify-penetration.mjs && node tools/verify-prd.mjs && npm run verify:map-occlusion",
+    "verify:map-occlusion": "node tools/verify-four-map-occlusion.mjs && node tools/verify-four-map-occlusion-independent.mjs && node tools/verify-nuketown-occlusion-damage.mjs"
   },
   "dependencies": {
     "ws": "^8.18.3"

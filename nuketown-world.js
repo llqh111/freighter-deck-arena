@@ -446,7 +446,9 @@ export function buildNuketownWorld(scene) {
     put(doorX, 2.18, gcz, 0.08, 0.06, 2.58, '#d8c8a0', null, woodOpts);
     put(doorX, 1.21, garageDoorZ0 - 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, {noMap: true});
     put(doorX, 1.21, garageDoorZ1 + 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, {noMap: true});
-    solid(doorX, gcz, 0.10, 2.62, 2.15, 2.42, {material: 'wood', style: 'trim'});
+    solid(doorX, gcz, 0.10, 2.62, 2.20, 2.40, {material: 'wood', style: 'trim'});
+    solid(doorX, gcz, 0.08, 2.58, 2.15, 2.21, {material: 'wood', style: 'trim'});
+    for (const trackZ of [garageDoorZ0 - 0.05, garageDoorZ1 + 0.05]) solid(doorX, trackZ, 0.06, 0.08, 0, 2.42, {material: 'metal', style: 'trim'});
 
     // 室内隔墙：前厅 / 厨餐 / 后厅，留门洞
     const midZ = (z0 + z1) * 0.5;
@@ -677,8 +679,10 @@ export function buildNuketownWorld(scene) {
   // 模特地标（实体碰撞）
   function mannequin(x, z, y = 0) {
     put(x, y + 0.81, z, 0.38, 1.62, 0.28, '#d8c8b0', null, {noMap: true});
-    solid(x, z, 0.38, 0.28, y, y + 1.92, {material: 'stone', style: 'prop'});
+    solid(x, z, 0.38, 0.28, y, y + 1.62, {material: 'stone', style: 'prop'});
     put(x, y + 1.78, z, 0.22, 0.28, 0.22, '#e8d8c4', null, {noMap: true});
+    // Head is supported by the body, not a separately floor-supported prop.
+    solid(x, z, 0.22, 0.22, y + 1.64, y + 1.92, {material: 'stone', style: 'prop-detail'});
   }
   mannequin(-10.6, -16.4);
   mannequin(10.7, 16.5);
