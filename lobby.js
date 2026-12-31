@@ -1,9 +1,10 @@
 import {matchRules, isSoloMode} from './match-rules.js?v=27';
+import {maps,mapOrder} from './maps.js?v=10';
 import {AK_CHAMPIONS_2021_FINISH,AK_EXO_FINISH,AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH,M4_PRIMORDIUM_FINISH,M4_RECON_FINISH} from './rifle-finishes.js?v=5';
 
 export const names={ak47:'AK-47',m4a1:'M4A1',awm:'AWM',mp5:'MP5',deagle:'沙漠之鹰',knife:'军刀',nepal:'尼泊尔军刀',malay:'马来剑',butterfly:'蝴蝶刀',karambit:'爪刀',m9:'M9 · 舰卫',kunai:'紫金苦无',blackwave:'黑波之刃',he:'手雷'};
 export const teams=['保卫者','潜伏者'];
-export const mapNames={ship:'运输船',pyramid:'新金字塔',alley:'巷战',villa:'雷霆山庄',breach:'中转站'};
+export const mapNames=Object.fromEntries(Object.entries(maps).map(([id,map])=>[id,map.name]));
 export const modeNames={tdm:'团队竞技',headshot:'爆头模式',sniper:'狙击对决',duel:'单挑 1v1',knife:'3v3 刀战',pistol:'手枪战',ffa:'个人竞技 FFA',gunGame:'武器进阶',breach:'单点爆破'};
 export const diffNames={easy:'简单',normal:'普通',hard:'困难',hell:'地狱',pro:'魔王'};
 export const modeCategories=[
@@ -37,7 +38,7 @@ export function meleeChoices(selected){
 }
 export const hiddenDiff=['pro','魔王'];
 export const groups={
-  map:['地图',[['ship','运输船'],['pyramid','新金字塔'],['alley','巷战'],['villa','雷霆山庄']]],
+  map:['地图',mapOrder.map(id=>[id,mapNames[id]])],
   mode:['对局模式',[['tdm','团队竞技'],['headshot','爆头模式'],['sniper','狙击对决'],['knife','3v3 刀战'],['pistol','手枪战'],['duel','单挑 1v1'],['ffa','个人竞技 FFA'],['gunGame','武器进阶'],['breach','单点爆破']]],
   team:['阵营',[[0,'保卫者'],[1,'潜伏者']]],
   size:['队伍规模',[[3,'3v3'],[4,'4v4'],[6,'6v6'],[8,'8v8']]],

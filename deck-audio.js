@@ -2055,7 +2055,7 @@ export function createDeckAudio() {
   }
 
   function setSurface(mapId) {
-    surface = (mapId === 'pyramid' || mapId === 'breach' || mapId === 'alley' || mapId === 'villa') ? 'stone' : 'deck';
+    surface = ['pyramid','breach','alley','villa','coconut','desert-td','shoot-house','nuketown'].includes(mapId) ? 'stone' : 'deck';
   }
 
   return {enable, prime, step, cue, reset, sfx, stopBladeSounds, setVolume, setAkFinish, setM4Finish, setAwmFinish, setMp5Finish, setDeagleFinish, setSurface};

@@ -3,6 +3,10 @@ import {buildPyramidWorld} from './pyramid-world.js?v=5';
 import {buildBreachWorld} from './breach-world.js';
 import {buildAlleyWorld} from './alley-world.js?v=3';
 import {buildThunderVillaWorld} from './thunder-villa-world.js?v=3';
+import {buildCoconutWorld} from './coconut-world.js';
+import {buildDesertTdWorld} from './desert-td-world.js';
+import {buildShootHouseWorld} from './shoot-house-world.js';
+import {buildNuketownWorld} from './nuketown-world.js';
 
 export const maps={
   ship:{
@@ -59,7 +63,12 @@ export const maps={
     legend:['保卫者院场','潜伏者院场','斜板登顶路线'],
     readyText:'山庄就绪',
     build:buildThunderVillaWorld
-  }
+  },
+  coconut:{id:'coconut',name:'椰岛之巅',eng:'COCONUT ISLAND',intro:'热带经典团竞地图：庭院、凉亭、双层建筑与中路通道。支持 3v3 至 8v8 团队竞技。',mapTitle:'椰岛平面图',radarLabel:'椰岛雷达',legend:['保卫者出生','潜伏者出生','建筑与通道'],supportedModes:['tdm'],build:buildCoconutWorld,readyText:'椰岛就绪'},
+  'desert-td':{id:'desert-td',name:'沙漠1-TD',eng:'DESERT 1-TD',intro:'经典团竞地图：主道、副道、中房与边桥。支持 3v3 至 8v8。',mapTitle:'沙漠1-TD 平面图',radarLabel:'沙漠雷达',legend:['保卫者出生','潜伏者出生','建筑与通道'],supportedModes:['tdm'],build:buildDesertTdWorld,readyText:'沙漠就绪'},
+  'shoot-house':{id:'shoot-house',name:'训练场',eng:'SHOOT HOUSE',intro:'训练场经典三线布局，集装箱、旧车场和办公室上下连通。支持 3v3 至 8v8 团队竞技。',mapTitle:'训练场平面图',radarLabel:'训练场雷达',legend:['保卫者出生','潜伏者出生','建筑与通道'],supportedModes:['tdm'],build:buildShootHouseWorld,readyText:'训练场就绪'},
+  nuketown:{id:'nuketown',name:'核弹小镇',eng:'NUKETOWN',intro:'复古小镇，双层住宅、庭院与中央车辆广场。支持 3v3 至 8v8 团队竞技。',mapTitle:'小镇平面图',radarLabel:'小镇雷达',legend:['保卫者出生','潜伏者出生','建筑与通道'],supportedModes:['tdm'],build:buildNuketownWorld,readyText:'小镇就绪'}
 };
-
-export const mapOrder=['ship','pyramid','alley','villa'];
+export const mapOrder=['ship','pyramid','alley','villa','coconut','desert-td','shoot-house','nuketown'];
+export function mapIdsForMode(mode){return mode==='breach'?['breach']:mapOrder.filter(id=>!maps[id].supportedModes||maps[id].supportedModes.includes(mode));}
+export function normalizeMapId(id,mode){const available=mapIdsForMode(mode);return available.includes(id)?id:available[0];}

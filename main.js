@@ -1,11 +1,11 @@
 import {mountPreview} from './locker.js?v=1';
-import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=74';
+import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=75';
 import * as T from './three.module.js';
-import {maps,mapOrder} from './maps.js?v=9';
+import {maps,mapIdsForMode,normalizeMapId} from './maps.js?v=10';
 import {createMatch} from './match.js?v=90';
-import {createViewModel} from './viewmodel.js?v=127';
+import {createViewModel} from './viewmodel.js?v=128';
 import {isMelee,melees} from './arsenal.js?v=45';
-import {createDeckAudio} from './deck-audio.js?v=86';
+import {createDeckAudio} from './deck-audio.js?v=87';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=17';
 import {createDuelClient} from './duel-client.js?v=59';
 import {createDuelRoom,invited} from './duel-room.js?v=28';
@@ -158,7 +158,8 @@ else if(groups.diff[1].some(([v])=>v===openDiff))prefs.diff=openDiff;
 if(Object.hasOwn(maps,openMap)&&openMap!=='breach')prefs.map=openMap;
 if(invited)prefs.mode='duel';
 else if(Object.hasOwn(matchRules,openMode))prefs.mode=openMode;
-const currentMap=()=>prefs.mode==='breach'?maps.breach:(maps[prefs.map]||maps.ship);
+if(prefs.mode!=='breach')prefs.map=normalizeMapId(prefs.map,prefs.mode);
+const currentMap=()=>maps[normalizeMapId(prefs.map,prefs.mode)];
 function save(){try{localStorage.setItem('df-lobby',JSON.stringify(prefs));}catch{}}
 const roundGoal=()=>prefs.mode==='breach'?prefs.breachGoal:prefs.mode==='duel'?matchRules.duel.goal:prefs.mode==='knife'?prefs.knifeGoal:prefs.mode==='sniper'?prefs.sniperGoal:prefs.mode==='headshot'?prefs.headshotGoal:prefs.mode==='pistol'?prefs.pistolGoal:prefs.mode==='ffa'?prefs.ffaGoal:prefs.mode==='gunGame'?matchRules.gunGame.goal:prefs.goal;
 const currentPlayersCount=()=>prefs.mode==='ffa'?prefs.ffaPlayers:prefs.mode==='gunGame'?prefs.gunGamePlayers:prefs.mode==='pistol'?prefs.pistolSize:prefs.mode==='breach'?prefs.breachSize:(prefs.mode==='tdm'||prefs.mode==='sniper'||prefs.mode==='headshot')?prefs.size:matchRules[prefs.mode].size;
@@ -191,7 +192,7 @@ function renderDailyLobby(){
       applyPref('mode');
     }else if(id==='two_maps'){
       const todayVisited=careerStore.getProfile().recent.filter(r=>r.startDate===daily.date).map(r=>r.map);
-      const nextMap=mapOrder.find(m=>!todayVisited.includes(m));
+      const nextMap=mapIdsForMode(prefs.mode==='breach'?'tdm':prefs.mode).find(m=>!todayVisited.includes(m));
       if(nextMap){if(prefs.mode==='breach')prefs.mode='tdm';prefs.map=nextMap;applyPref('map');}
     }
     dailyCollapsed=true;renderDailyLobby();
@@ -241,7 +242,9 @@ function summary(){
   $('primaryName').textContent=knife?('纯近战 · '+names[prefs.melee]):sniper?('AWM 锁定 · '+names[prefs.melee]):pistol?('沙漠之鹰 · '+names[prefs.melee]):gunGame?('6 阶自动进阶 · '+names[prefs.melee]):(names[prefs.primary]+' · '+names[prefs.melee]);
   $('openMap').setAttribute('aria-label','查看'+m.mapTitle);
   for(const btn of $('mapPick').querySelectorAll('[data-pref=map]')){
-    btn.setAttribute('aria-pressed',String(btn.dataset.value===prefs.map));
+    const available=mapIdsForMode(prefs.mode).includes(btn.dataset.value);
+    btn.hidden=!available;btn.disabled=!available;
+    btn.setAttribute('aria-pressed',String(available&&btn.dataset.value===prefs.map));
   }
   if(!$('deploy').disabled)put('deployLabel',breach?'开始爆破':duel?'开始单挑':knife?'开始刀战':sniper?'开始狙击对决':headshot?'开始爆头模式':pistol?'开始手枪战':ffa?'开始个人竞技':gunGame?'开始武器进阶':'开始对局');
   const prof=careerStore.getProfile();
@@ -268,6 +271,7 @@ function switchMap(mapId){
   put('readyText',m.readyText);
 }
 function applyPref(key){
+  if((key==='map'||key==='mode')&&prefs.mode!=='breach')prefs.map=normalizeMapId(prefs.map,prefs.mode);
   if(key==='map'||key==='mode')switchMap(currentMap().id);
   if(key==='mode')drawMap($('chart'),null,true);
   if(key==='tod'){world?.setTime(prefs.tod);view?.syncEnv?.(world?.id,prefs.tod);}
@@ -316,7 +320,9 @@ function syncSetupLocks(){
 }
 function bindPrefs(container=panel){
   for(const btn of container.querySelectorAll('[data-pref]'))btn.onclick=()=>{
-    const key=btn.dataset.pref;prefs[key]=typeof prefs[key]==='number'?Number(btn.dataset.value):btn.dataset.value;
+    const key=btn.dataset.pref;
+    if(key==='map'&&!mapIdsForMode(prefs.mode).includes(btn.dataset.value))return;
+    prefs[key]=typeof prefs[key]==='number'?Number(btn.dataset.value):btn.dataset.value;
     for(const peer of container.querySelectorAll('[data-pref='+key+']'))peer.setAttribute('aria-pressed',String(peer===btn));applyPref(key);syncSetupLocks();
     if(dialogKind==='modes')closePanel();
   };
@@ -827,6 +833,7 @@ function showFirstHint(){
   firstHintTimer=setTimeout(dismissFirstHint,4000);
 }
 function start(extraOpts={}){
+  if(prefs.mode!=='breach')prefs.map=normalizeMapId(prefs.map,prefs.mode);
   const opts=extraOpts&&extraOpts.type?{}:(extraOpts||{});
   const now=performance.now();
   if(perfMetrics.startClickAt===null){
@@ -1523,7 +1530,7 @@ function hudEvent(type,data){
       '</details>';
 
     const rivalRematch=!onlineMatch&&isRivalMode(data.mode);
-    const mapChoices=mapOrder.filter(m=>m!==(res?.map||prefs.map));
+    const mapChoices=mapIdsForMode(data.mode).filter(m=>m!==(res?.map||prefs.map));
     const secondaryAct=selectSecondaryAction({
       online:!!onlineMatch,
       mode:data.mode,
