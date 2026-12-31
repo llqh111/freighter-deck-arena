@@ -1244,13 +1244,16 @@ export function buildDesertTdWorld(scene) {
     });
   }
 
+  // Capture only the objects this world created, not later scene additions.
+  const ownedChildren = scene.children.filter(child => !preSceneChildren.has(child));
   function dispose() {
     if (sun.shadow && sun.shadow.map) sun.shadow.map.dispose();
-    for (const child of [...scene.children]) {
+    for (const child of ownedChildren) {
       if (!preSceneChildren.has(child)) {
         scene.remove(child);
         if (child.traverse) {
           child.traverse(obj => {
+            if (obj.isInstancedMesh) obj.dispose();
             if (obj.geometry) obj.geometry.dispose();
             if (obj.material) {
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -1263,6 +1266,7 @@ export function buildDesertTdWorld(scene) {
         }
       }
     }
+    ownedChildren.length = 0;
     for (const g of geometries) g.dispose();
     for (const m of materials.values()) m.dispose();
     for (const tex of textures) tex.dispose();
