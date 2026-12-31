@@ -196,7 +196,13 @@ world.solids.forEach((s, i) => {
   assert(s.w > 0 && s.d > 0 && s.bottom < s.top, `solids[${i}] invalid dimensions`);
 });
 assert(Array.isArray(world.vents) && world.vents.length === 0, 'coconut must not fabricate fake vents');
-assert(Array.isArray(world.ffaSpawns) && world.ffaSpawns.length === 0, 'coconut is TDM-only so ffaSpawns should be []');
+assert(Array.isArray(world.ffaSpawns) && world.ffaSpawns.length >= 12, 'coconut ffaSpawns must have >= 12 points');
+world.ffaSpawns.forEach((sp, i) => {
+  const y = sp.y ?? 0;
+  assert(inBounds(sp.x, sp.z, bounds, PLAYER_RADIUS), `coconut ffaSpawns[${i}] out of bounds`);
+  const hit = world.solids.find(s => overlapsSolid(sp.x, sp.z, y, s, PLAYER_RADIUS, true));
+  assert(!hit, `coconut ffaSpawns[${i}] (${sp.x},${sp.z},y=${y}) overlaps solid at (${hit?.x},${hit?.z})`);
+});
 assert(world.capabilities?.modes?.includes('tdm'), 'capabilities.modes must include tdm');
 
 // Spawns validation: 2 teams × >=8, in-bounds, no solid collision, non-overlapping

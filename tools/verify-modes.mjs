@@ -151,6 +151,27 @@ console.log('爆头模式：' + hsTicks + ' tick · 阶段 ' + hsSim.state.phase
 
 console.log('狙击对决：' + ticks + ' tick · 阶段 ' + s.phase + ' · 比分 ' + s.score.join(':') + ' · 弹药 ' + s.ammo + '/' + s.reserve + ' · ' + s.weapon);
 
+// 滚轮无畏快捷切枪检查：向上切刀，向下可在主枪与副武器手枪间切换
+const wq = make();
+wq.start({mode: 'tdm', size: 3, goal: 20, diff: 'normal', primary: 'ak47', melee: 'butterfly'});
+check(wq.state.weapon === 'ak47', 'TDM 开局应手持主武器 ak47');
+wq.input('wheelQuick', 1);
+check(wq.state.weapon === 'deagle', '手持主武器时滚轮向下应切出副武器沙漠之鹰，实际为 ' + wq.state.weapon);
+wq.input('wheelQuick', 1);
+check(wq.state.weapon === 'ak47', '手持手枪时滚轮向下应切回主武器 ak47，实际为 ' + wq.state.weapon);
+wq.input('wheelQuick', -1);
+check(wq.state.weapon === 'butterfly', '滚轮向上应切出近战武器，实际为 ' + wq.state.weapon);
+wq.input('wheelQuick', 1);
+check(wq.state.weapon === 'ak47', '手持近战时滚轮向下应先切出主武器 ak47，实际为 ' + wq.state.weapon);
+const wqPistol = make();
+wqPistol.start({mode: 'pistol', size: 3, goal: 20, diff: 'normal', melee: 'butterfly'});
+wqPistol.input('wheelQuick', -1);
+check(wqPistol.state.weapon === 'butterfly', '手枪战滚轮向上应切刀');
+wqPistol.input('wheelQuick', 1);
+check(wqPistol.state.weapon === 'deagle', '手枪战滚轮向下应切出手枪');
+wqPistol.input('wheelQuick', 1);
+check(wqPistol.state.weapon === 'deagle', '手枪战手持手枪时滚轮向下应保持手枪而不误切刀');
+
 if (fail.length) {
   console.log('\n失败 ' + fail.length + ' 项：');
   for (const f of fail) console.log(' - ' + f);

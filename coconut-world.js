@@ -453,7 +453,6 @@ export function buildCoconutWorld(scene) {
 
   const solids = [];
   const vents = [];
-  const ffaSpawns = [];
   const batches = new Map();
   const materials = new Map();
   const textures = [];
@@ -1053,7 +1052,26 @@ export function buildCoconutWorld(scene) {
     ],
   };
 
-  const capabilities = {modes: ['tdm'], vents: false, ffa: false};
+  const ffaSpawns = [
+    {x: -4.6, z: 20.4, y: 0, yaw: 0, zone: 'S1'},
+    {x: 4.6, z: 20.4, y: 0, yaw: 0, zone: 'S2'},
+    {x: -4.6, z: -20.4, y: 0, yaw: Math.PI, zone: 'N1'},
+    {x: 4.6, z: -20.4, y: 0, yaw: Math.PI, zone: 'N2'},
+    {x: -14.6, z: -12.6, y: 0, yaw: -0.8, zone: 'PAVNW'},
+    {x: 14.6, z: 12.6, y: 0, yaw: 2.35, zone: 'PAVSE'},
+    {x: -10.4, z: 9.2, y: 0, yaw: 0, zone: 'WS'},
+    {x: 10.4, z: -9.2, y: 0, yaw: Math.PI, zone: 'EN'},
+    {x: -10.4, z: -5.4, y: 0, yaw: Math.PI, zone: 'WN'},
+    {x: 10.4, z: 5.4, y: 0, yaw: 0, zone: 'ES'},
+    {x: -4.8, z: 0.0, y: 0, yaw: -Math.PI / 2, zone: 'MIDW'},
+    {x: 4.8, z: 0.0, y: 0, yaw: Math.PI / 2, zone: 'MIDE'},
+    {x: -14.2, z: 0.5, y: upperTop, yaw: -Math.PI / 2, zone: 'W2F'},
+    {x: 14.2, z: -0.5, y: upperTop, yaw: Math.PI / 2, zone: 'E2F'},
+    {x: -1.8, z: 4.4, y: upperTop, yaw: 0, zone: 'S2F'},
+    {x: 1.8, z: -4.4, y: upperTop, yaw: Math.PI, zone: 'N2F'},
+  ];
+
+  const capabilities = {modes: ['tdm', 'headshot', 'sniper', 'knife', 'pistol', 'duel', 'ffa', 'gunGame'], vents: false, ffa: true};
 
   if (headless) {
     return {id: 'coconut', bounds, spawns, ffaSpawns, solids, vents, ai, capabilities, params: P};
@@ -1073,7 +1091,7 @@ export function buildCoconutWorld(scene) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // 岛屿外围沙滩石台 + 环岛碧海
+  // 岛屿外围沙滩石台 + 运输船同级动态波浪碧海着色器
   const islandPadGeo = new T.PlaneGeometry(118, 128);
   const islandPadMat = new T.MeshStandardMaterial({color: '#cbb997', roughness: 0.96});
   geometries.push(islandPadGeo);
@@ -1083,14 +1101,106 @@ export function buildCoconutWorld(scene) {
   islandPad.position.y = -0.18;
   scene.add(islandPad);
 
-  const seaGeo = new T.PlaneGeometry(560, 560);
-  const seaMat = new T.MeshStandardMaterial({color: '#2a7da0', roughness: 0.30, metalness: 0.14});
+  const seaTime = {value: 0};
+  const dusk = {value: 0};
+  const seaGeo = new T.PlaneGeometry(600, 600);
+  const seaMat = new T.ShaderMaterial({
+    uniforms: {time: seaTime, dusk},
+    vertexShader: 'varying vec3 wp; void main(){ wp=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.); }',
+    fragmentShader: `varying vec3 wp; uniform float time, dusk;
+      float waves(vec2 p){
+        return sin(p.x*1.12+p.y*.68+time*1.25)+.52*sin(p.x*.52-p.y*1.85+time*1.58)+.20*sin(4.6*p.y+p.x*1.45+time*2.2);
+      }
+      void main(){
+        vec2 p = wp.xz * .48;
+        float w = waves(p);
+        vec3 norm = normalize(vec3(-.05*(waves(p+vec2(.14,0))-w)/.14, 1., -.08*(waves(p+vec2(0,.14))-w)/.14));
+        vec3 eye = normalize(cameraPosition - wp);
+        vec3 l = normalize(vec3(.54, mix(.64,.18,dusk), -.44));
+        float d = length(wp.xz - cameraPosition.xz);
+        float spec = pow(max(dot(reflect(-l, norm), eye), 0.), 46.);
+        vec3 shallow = vec3(.14, .58, .68);
+        vec3 deep = vec3(.06, .34, .52);
+        vec3 col = mix(deep, shallow, .45 + .26 * w);
+        col += spec * vec3(1.18, .92, .62);
+        col = mix(col, vec3(.62, .84, .92), smoothstep(45., 260., d) * .78);
+        col = mix(col, col * vec3(.86, .58, .62) + vec3(.10, .04, .03), dusk);
+        gl_FragColor = vec4(col, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
   geometries.push(seaGeo);
   materials.set('__sea__', seaMat);
   const sea = new T.Mesh(seaGeo, seaMat);
   sea.rotation.x = -Math.PI / 2;
   sea.position.y = -0.45;
   scene.add(sea);
+
+  // 热带洋房平顶木棚架、红陶花盆装饰与院墙暖光铁艺壁灯（纯视觉层次，不改变任何碰撞）
+  const lanternGlowMat = new T.MeshStandardMaterial({
+    color: '#fff4d6', emissive: new T.Color('#ffd484'), emissiveIntensity: 1.45, roughness: 0.3,
+  });
+  const potMat = new T.MeshStandardMaterial({color: '#a85a3e', roughness: 0.86});
+  const leafMat = new T.MeshStandardMaterial({color: '#3c7a42', roughness: 0.88});
+  const sailMat = new T.MeshStandardMaterial({color: '#f4efe4', roughness: 0.72, side: T.DoubleSide});
+  materials.set('__lanternGlow__', lanternGlowMat);
+  materials.set('__pot__', potMat);
+  materials.set('__leaf__', leafMat);
+  materials.set('__sail__', sailMat);
+
+  for (const sign of [-1, 1]) {
+    const M = P.mansion;
+    // 屋顶热带木棚架横梁（y = roofTop + 0.55..0.95）
+    for (let px = M.x0 + 1.4; px <= M.neBlockX0 - 1.2; px += 1.65) {
+      symPut(sign, px, P.roofTop + 0.62, (M.swBlockZ0 + M.z1) * 0.5, 0.14, 0.12, M.z1 - M.swBlockZ0 - 0.6, darkWoodCol, null, {skin: 'woodDark'});
+    }
+    for (const pz of [M.swBlockZ0 + 0.45, M.z1 - 0.45]) {
+      symPut(sign, (M.x0 + M.neBlockX0) * 0.5, P.roofTop + 0.52, pz, M.neBlockX0 - M.x0 - 0.8, 0.12, 0.14, darkWoodCol, null, {skin: 'woodDark'});
+    }
+    // 屋顶红陶花盆与热带绿植簇
+    for (const [fx, fz] of [[M.x1 - 0.85, M.z1 - 0.85], [M.x0 + 0.85, M.z1 - 0.85]]) {
+      symPut(sign, fx, P.roofTop + 0.40, fz, 0.64, 0.52, 0.64, potMat);
+      symPut(sign, fx, P.roofTop + 0.82, fz, 0.88, 0.52, 0.88, leafMat);
+    }
+    // 院墙、门廊与凉亭暖光铁艺壁灯
+    for (const [lx, ly, lz] of [
+      [-6.55, 2.95, -20.5], [6.55, 2.95, -20.5],
+      [M.x1 + 0.08, 2.55, -4.6], [M.x0 - 0.08, 2.55, -4.6],
+      [-P.mainHalfX + 0.08, 3.25, -4.0], [-P.mainHalfX + 0.08, 3.25, 4.0],
+    ]) {
+      symPut(sign, lx, ly + 0.18, lz, 0.24, 0.06, 0.24, ironMat);
+      symPut(sign, lx, ly, lz, 0.18, 0.28, 0.18, lanternGlowMat);
+      symPut(sign, lx, ly - 0.16, lz, 0.20, 0.05, 0.20, ironMat);
+    }
+    // 八角凉亭中央吊灯
+    symPut(sign, P.pavilion.cx, P.pavilionEaveY - 0.25, P.pavilion.cz, 0.06, 0.48, 0.06, ironMat);
+    symPut(sign, P.pavilion.cx, P.pavilionEaveY - 0.55, P.pavilion.cz, 0.34, 0.34, 0.34, lanternGlowMat);
+  }
+
+  // 远海木栈桥与白帆游艇剪影（增添海岛纵深层次）
+  put(0, 0.15, -72, 4.6, 0.35, 34, darkWoodCol, null, {skin: 'woodDark'});
+  for (let pz = -58; pz >= -88; pz -= 6) {
+    put(-2.0, -0.35, pz, 0.32, 1.5, 0.32, darkWoodCol, null, {skin: 'woodDark'});
+    put(2.0, -0.35, pz, 0.32, 1.5, 0.32, darkWoodCol, null, {skin: 'woodDark'});
+  }
+  const sailGeo = new T.BufferGeometry();
+  sailGeo.setAttribute('position', new T.Float32BufferAttribute([
+    0, 0, 0,   0, 8.2, 0,   0, 0.6, 4.4,
+    0, 0.6, -0.4,   0, 6.8, -0.4,   0, 0.8, -3.2,
+  ], 3));
+  sailGeo.computeVertexNormals();
+  geometries.push(sailGeo);
+  for (const [bx, bz, yaw] of [[-46, -86, 0.4], [52, -78, -0.7], [-68, 72, 1.2], [64, 84, -1.8]]) {
+    const qBoat = new T.Quaternion().setFromAxisAngle(axisY, yaw);
+    put(bx, 0.25, bz, 2.4, 1.0, 7.6, '#ece8de', qBoat, {noMap: true, rough: 0.45});
+    put(bx, 0.95, bz, 1.6, 0.65, 3.0, '#2d5c76', qBoat, {noMap: true, rough: 0.4});
+    put(bx, 4.6, bz, 0.12, 8.4, 0.12, '#d4d0c6', qBoat, {noMap: true, metal: 0.4});
+    const sm = new T.Mesh(sailGeo, sailMat);
+    sm.position.set(bx, 0.95, bz);
+    sm.rotation.y = yaw;
+    scene.add(sm);
+  }
 
   // 阵营标识牌（出生凹槽内）
   function stencil(words, x, y, z, w, h, rotY = 0, paint = '#2a5a75') {
@@ -1280,7 +1390,6 @@ export function buildCoconutWorld(scene) {
   const hemi = new T.HemisphereLight(0xdff5ff, 0xcab693, 1.38);
   scene.add(hemi);
 
-  const dusk = {value: 0};
   const skyGeo = new T.SphereGeometry(420, 32, 20);
   const skyMat = new T.ShaderMaterial({
     side: T.BackSide,
@@ -1350,7 +1459,6 @@ export function buildCoconutWorld(scene) {
     hemi.groundColor.set(late ? '#825d46' : '#cab693');
     hemi.intensity = late ? 1.12 : 1.38;
     for (const pl of indoorLights) pl.intensity = late ? 3.5 : 2.6;
-    seaMat.color.set(late ? '#3b5870' : '#2a7da0');
     sky.set(late ? '#c88462' : '#9cd1ee');
     scene.fog.color.copy(sky);
     scene.fog.density = late ? 0.0052 : 0.0028;
@@ -1377,6 +1485,7 @@ export function buildCoconutWorld(scene) {
   function update(timeSeconds, dt) {
     dt = Number.isFinite(dt) ? dt : Math.max(0, Math.min(0.06, timeSeconds - lastTime));
     lastTime = timeSeconds;
+    seaTime.value = timeSeconds;
     fx.update(dt);
     // 海风吹动中巷晾衣
     for (const item of laundryItems) {

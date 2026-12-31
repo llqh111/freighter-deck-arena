@@ -34,26 +34,22 @@ const MAP_REGISTRY = [
     name: 'coconut',
     modulePath: new URL('../coconut-world.js', import.meta.url),
     exportName: 'buildCoconutWorld',
-    tdmOnly: true,
     optionalVents: true,
   },
   {
     name: 'desert-td',
     modulePath: new URL('../desert-td-world.js', import.meta.url),
     exportName: 'buildDesertTdWorld',
-    tdmOnly: true,
   },
   {
     name: 'shoot-house',
     modulePath: new URL('../shoot-house-world.js', import.meta.url),
     exportName: 'buildShootHouseWorld',
-    tdmOnly: true,
   },
   {
     name: 'nuketown',
     modulePath: new URL('../nuketown-world.js', import.meta.url),
     exportName: 'buildNuketownWorld',
-    tdmOnly: true,
   },
 ];
 

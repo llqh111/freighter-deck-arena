@@ -1,5 +1,5 @@
 import {matchRules, isSoloMode} from './match-rules.js?v=27';
-import {maps,mapOrder} from './maps.js?v=11';
+import {maps,mapOrder} from './maps.js?v=12';
 import {AK_CHAMPIONS_2021_FINISH,AK_EXO_FINISH,AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH,M4_PRIMORDIUM_FINISH,M4_RECON_FINISH} from './rifle-finishes.js?v=5';
 
 export const names={ak47:'AK-47',m4a1:'M4A1',awm:'AWM',mp5:'MP5',deagle:'沙漠之鹰',knife:'军刀',nepal:'尼泊尔军刀',malay:'马来剑',butterfly:'蝴蝶刀',karambit:'爪刀',m9:'M9 · 舰卫',kunai:'紫金苦无',blackwave:'黑波之刃',he:'手雷'};
@@ -57,7 +57,7 @@ export const groups={
   botPrimary:['电脑武器（1v1）',[['mirror','跟随玩家'],['random','每局随机'],['ak47',names.ak47],['m4a1',names.m4a1],['awm',names.awm],['mp5',names.mp5]]],
   tod:['光照',[['day','白天'],['dusk','黄昏']]],
   quality:['画质',[['low','流畅'],['medium','均衡'],['high','极致']]],
-  wheel:['滚轮模式',[['val','快捷'],['cycle','顺序循环']]],
+  wheel:['滚轮模式',[['val','快捷（上切刀 / 下主副枪）'],['cycle','顺序循环']]],
   butterflyStyle:['蝴蝶刀动作',[['fan','新版 · 掌旋'],['classic','旧版 · 经典']]],
   butterflyFinish:['蝴蝶刀涂装',[['steel','冷钢'],['freehand','自由之手'],['emerald','伽玛多普勒 · 绿宝石'],['marble','渐变大理石']]],
   m9Style:['M9 动作',[['video','新版 · 翻腕亮刃'],['classic','原版 · 掌旋']]],

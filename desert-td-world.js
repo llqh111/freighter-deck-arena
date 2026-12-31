@@ -964,7 +964,7 @@ export function buildDesertTdWorld(scene) {
   };
 
   const capabilities = {
-    modes: ['tdm'],
+    modes: ['tdm', 'headshot', 'sniper', 'knife', 'pistol', 'duel', 'ffa', 'gunGame'],
     teamSizes: [3, 4, 6, 8],
     defaultTeamSize: 6,
     hasPhysicalFlankVents: true,
@@ -1028,7 +1028,7 @@ export function buildDesertTdWorld(scene) {
   stencil('中房 / MID', -1.4, 5.20, 10.66, 2.4, 0.52, 0, '#6a4b38');
   stencil('中房 / MID', -1.4, 5.20, -10.66, 2.4, 0.52, Math.PI, '#6a4b38');
 
-  // 远景沙漠土坯城镇天际线与红瓦塔楼
+  // 远景沙漠土坯城镇天际线、窗带、出挑木椽（vigas）、穹顶塔楼与屋顶设施
   const skyline = [
     [-30, -24, 15, 11.5, 16, wallSand, false],
     [-31, 0, 14, 10.2, 22, wallLime, true],
@@ -1043,22 +1043,96 @@ export function buildDesertTdWorld(scene) {
     [-42, -38, 6.2, 23.0, 6.2, wallFrieze, true],
     [42, 36, 6.8, 21.5, 6.8, wallFrieze, false],
   ];
+  const darkWinMat = new T.MeshStandardMaterial({color: '#2e2b27', roughness: 0.65});
+  const timberBeamMat = new T.MeshStandardMaterial({color: '#634832', roughness: 0.90});
+  const lanternGlowMat = new T.MeshStandardMaterial({
+    color: '#fff4d4', emissive: new T.Color('#ffd078'), emissiveIntensity: 1.5, roughness: 0.3,
+  });
+  const ironLanternMat = new T.MeshStandardMaterial({color: '#343230', roughness: 0.55, metalness: 0.55});
+  const canopyWarmMat = new T.MeshStandardMaterial({color: '#b85c3e', roughness: 0.92});
+  const canopySandMat = new T.MeshStandardMaterial({color: '#d8b778', roughness: 0.92});
+  materials.set('__darkWin__', darkWinMat);
+  materials.set('__timberBeam__', timberBeamMat);
+  materials.set('__lanternGlow__', lanternGlowMat);
+  materials.set('__ironLantern__', ironLanternMat);
+  materials.set('__canopyWarm__', canopyWarmMat);
+  materials.set('__canopySand__', canopySandMat);
+
+  const domeGeo = new T.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  geometries.push(domeGeo);
   for (const [bx, bz, bw, bh, bd, col, hasRedRoof] of skyline) {
     put(bx, bh * 0.5 - 0.1, bz, bw, bh, bd, col, null, {skin: 'sand'});
     put(bx, bh + 0.16, bz, bw + 0.45, 0.34, bd + 0.45, stoneTrim, null, {skin: 'stone'});
+    // 双层建筑深色窗洞剪影与横向石腰线，消除单调大白块
+    put(bx, bh * 0.76, bz, bw + 0.12, 1.35, bd * 0.58, darkWinMat);
+    put(bx, bh * 0.76, bz, bw * 0.58, 1.35, bd + 0.12, darkWinMat);
+    put(bx, bh * 0.56, bz, bw + 0.24, 0.22, bd + 0.24, stoneTrim, null, {skin: 'stone'});
+    // 传统沙漠出挑木椽（vigas）
+    for (let o = -bw * 0.36; o <= bw * 0.36; o += 2.6) {
+      put(bx + o, bh - 0.55, bz, 0.20, 0.22, bd + 0.75, timberBeamMat);
+    }
     if (hasRedRoof) {
       put(bx, bh + 0.62, bz, bw - 0.6, 0.62, bd - 0.6, roofTerracotta, null, {skin: 'terra'});
+    } else if (bh > 18) {
+      // 远景宣礼塔/哨楼穹顶与尖刹
+      const dome = new T.Mesh(domeGeo, mat(stoneTrim, {skin: 'stone'}));
+      dome.position.set(bx, bh + 0.32, bz);
+      dome.scale.set(bw * 0.44, bw * 0.44, bd * 0.44);
+      scene.add(dome);
+      put(bx, bh + bw * 0.44 + 1.2, bz, 0.18, 2.2, 0.18, '#c29c52', null, {noMap: true, metal: 0.6});
+    } else {
+      // 屋顶水箱与女儿墙角柱
+      put(bx + bw * 0.22, bh + 1.1, bz - bd * 0.18, 1.8, 1.5, 1.8, '#8a857c', null, {noMap: true, metal: 0.25});
     }
   }
-  // 远景沙丘与荒漠台地
-  for (const [hx, hz, rx, ry, rz] of [[-86, -92, 56, 18, 38], [84, -96, 60, 22, 42], [92, 88, 56, 17, 40], [-88, 90, 52, 19, 38]]) {
-    const hGeo = new T.ConeGeometry(rx, ry, 7);
-    geometries.push(hGeo);
-    const hMesh = new T.Mesh(hGeo, outerMat);
-    hMesh.position.set(hx, ry * 0.45 - 1.0, hz);
-    hMesh.scale.z = rz / rx;
-    scene.add(hMesh);
+
+  // 场内高空装饰：中房天井木椽 + 副道高空沙漠遮阳布棚（y=5.4m 远高于人眼视线）+ 室内外暖光吊灯
+  for (let rx = -3.2; rx <= 0.4; rx += 0.90) {
+    put(rx, roofBot + 0.08, -2.55, 0.16, 0.18, 0.95, timberBeamMat);
+    put(rx, roofBot + 0.08, 2.55, 0.16, 0.18, 0.95, timberBeamMat);
   }
+  for (const [cz, cm] of [[-8.6, canopyWarmMat], [-2.5, canopySandMat], [2.5, canopySandMat], [8.6, canopyWarmMat]]) {
+    put(7.8, 5.42, cz, 6.4, 0.07, 1.55, cm);
+    put(7.8, 5.46, cz - 0.72, 6.6, 0.08, 0.08, timberBeamMat);
+    put(7.8, 5.46, cz + 0.72, 6.6, 0.08, 0.08, timberBeamMat);
+  }
+  // 室内走廊、家里屋棚与桥下暖光铁艺吊灯（视觉发光灯体）
+  for (const [lx, ly, lz] of [
+    [-1.4, 5.26, -7.8], [-1.4, 5.26, 7.8], [-5.8, 5.26, 0.0], [3.1, 5.26, 0.0],
+    [14.0, 5.26, -6.5], [14.0, 5.26, 0.0], [14.0, 5.26, 6.5],
+    [7.8, 2.18, 0.0], [-8.5, 4.30, 23.8], [-8.5, 4.30, -23.8],
+  ]) {
+    put(lx, ly + 0.22, lz, 0.05, 0.36, 0.05, ironLanternMat);
+    put(lx, ly, lz, 0.22, 0.30, 0.22, lanternGlowMat);
+    put(lx, ly - 0.18, lz, 0.28, 0.05, 0.28, ironLanternMat);
+  }
+  // 中房屋顶装饰陶罐（位于不可达屋顶边缘）
+  for (const [ux, uz] of [[-3.5, -3.2], [0.7, -3.2], [-3.5, 3.2], [0.7, 3.2]]) {
+    put(ux, roofTop + 0.42, uz, 0.44, 0.62, 0.44, '#a66244', null, {noMap: true, rough: 0.85});
+    put(ux, roofTop + 0.76, uz, 0.28, 0.16, 0.28, '#8d4f36', null, {noMap: true, rough: 0.85});
+  }
+
+  // 远景宽缓沙丘与砂岩平顶山（替换尖锥，与天空薄雾柔和衔接）
+  const duneMat = new T.MeshStandardMaterial({color: '#bfa378', roughness: 0.98});
+  materials.set('__dune__', duneMat);
+  const duneGeo = new T.CylinderGeometry(0.64, 1.0, 1.0, 10);
+  geometries.push(duneGeo);
+  const duneMats = [];
+  const duneHelper = new T.Object3D();
+  for (const [hx, hz, rx, ry, rz] of [
+    [-108, -118, 72, 20, 46], [112, -122, 78, 22, 48], [116, 114, 74, 19, 46],
+    [-112, 116, 68, 21, 44], [0, -148, 96, 22, 50], [0, 148, 92, 20, 48],
+  ]) {
+    duneHelper.position.set(hx, ry * 0.42 - 1.2, hz);
+    duneHelper.rotation.set(0, hx * 0.11, 0);
+    duneHelper.scale.set(rx, ry, rz);
+    duneHelper.updateMatrix();
+    duneMats.push(duneHelper.matrix.clone());
+  }
+  const duneMesh = new T.InstancedMesh(duneGeo, duneMat, duneMats.length);
+  duneMats.forEach((m4, i) => duneMesh.setMatrixAt(i, m4));
+  duneMesh.computeBoundingSphere();
+  scene.add(duneMesh);
 
   for (const [material, matrices] of batches) {
     const mesh = new T.InstancedMesh(cube, material, matrices.length);

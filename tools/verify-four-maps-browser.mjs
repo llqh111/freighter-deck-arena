@@ -24,22 +24,25 @@ for(const endpoint of endpoints)for(const view of viewport){activeEndpoint=endpo
 await send('Network.emulateNetworkConditions',{offline:endpoint==='file',latency:0,downloadThroughput:-1,uploadThroughput:-1});await send('Page.navigate',{url});await wait('document.readyState==="complete"&&!!document.querySelector("#deploy")&&!document.querySelector("#deploy").disabled',60000);
 const modeSel='[data-pref=mode][data-value=tdm]';const mapBtn=id=>'#mapPick [data-pref=map][data-value="'+id+'"]';
 async function menu(){const m=await ev('document.body.dataset.mode');if(m==='menu')return;if(m==='playing'){await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await wait('!!document.querySelector("#leave")',3500);}if(await ev('document.body.dataset.mode!=="menu"&&!!document.querySelector("#leave")'))await click('#leave');await wait('document.body.dataset.mode==="menu"');}
-// Use real mode dialog and verify the new maps cannot leak into other modes.
+// Use real mode dialog and verify all 8 maps are available in all 8 non-breach modes and hidden in breach.
 await menu();
 const newIds=['coconut','desert-td','shoot-house','nuketown'];
 if(await ev('!!document.querySelector("#mapPick [data-value=coconut]")')){
  const selectMode=async mode=>{await click('#modePick');await wait('!!document.querySelector("[data-pref=mode][data-value='+mode+']")');await click('[data-pref=mode][data-value="'+mode+'"]');await sleep(120);};
  await selectMode('tdm');await click(mapBtn('coconut'));
- for(const mode of ['headshot','sniper','knife','pistol','duel','ffa','gunGame','breach']){
+ for(const mode of ['headshot','sniper','knife','pistol','duel','ffa','gunGame']){
   await selectMode(mode);
-  const actual=await ev('Array.from(document.querySelectorAll("#mapPick [data-pref=map]")).filter(b=>'+JSON.stringify(newIds)+'.includes(b.dataset.value)).map(b=>({id:b.dataset.value,disabled:b.disabled,hidden:b.hidden,visible:!!b.getClientRects().length,pressed:b.getAttribute("aria-pressed")}))');
-  check(actual.length===4&&actual.every(b=>b.disabled&&b.hidden&&!b.visible&&b.pressed==="false"),'new maps leaked into '+mode+' '+JSON.stringify(actual));
+  const actual=await ev('Array.from(document.querySelectorAll("#mapPick [data-pref=map]")).filter(b=>'+JSON.stringify(newIds)+'.includes(b.dataset.value)).map(b=>({id:b.dataset.value,disabled:b.disabled,hidden:b.hidden,visible:!!b.getClientRects().length}))');
+  check(actual.length===4&&actual.every(b=>!b.disabled&&!b.hidden&&b.visible),'new maps missing in '+mode+' '+JSON.stringify(actual));
  }
+ await selectMode('breach');
+ const breachHidden=await ev('document.querySelector("#mapPick")?.hidden===true');
+ check(breachHidden,'#mapPick should be hidden in breach mode');
  await selectMode('tdm');
  const visible=await ev('Array.from(document.querySelectorAll("#mapPick [data-pref=map]")).filter(b=>'+JSON.stringify(newIds)+'.includes(b.dataset.value)).every(b=>!b.hidden&&!b.disabled&&!!b.getClientRects().length)');check(visible,'TDM map availability not restored');
  const rects=await ev('Array.from(document.querySelectorAll("#mapPick [data-pref=map]")).map(b=>{const r=b.getBoundingClientRect();return {id:b.dataset.value,visible:!!b.getClientRects().length,w:r.width,h:r.height,left:r.left,top:r.top,right:r.right,bottom:r.bottom,vw:innerWidth,vh:innerHeight}})');
  check(rects.length===8&&rects.every(r=>r.visible&&r.w>0&&r.h>0&&r.left>=0&&r.top>=0&&r.right<=r.vw+1&&r.bottom<=r.vh+1),'map buttons clipped '+JSON.stringify(rects));
- console.log(JSON.stringify({status:'PASS',endpoint,view,modeFilter:'all 8 non-TDM modes, TDM restored'}));
+ console.log(JSON.stringify({status:'PASS',endpoint,view,modeFilter:'all 8 non-breach modes enabled, breach isolated'}));
 }
 for(const id of maps){try{await menu();await click(mapBtn(id));await wait('document.querySelector('+JSON.stringify(mapBtn(id))+')?.getAttribute("aria-pressed")==="true"');
 const layout=await ev('({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,vw:innerWidth,vh:innerHeight,mapTitle:document.querySelector("#mapTitle")?.textContent})');check(layout.w<=layout.vw+2&&layout.h<=layout.vh+2,'document overflow '+JSON.stringify(layout));

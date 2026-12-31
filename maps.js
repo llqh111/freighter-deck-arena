@@ -3,8 +3,8 @@ import {buildPyramidWorld} from './pyramid-world.js?v=5';
 import {buildBreachWorld} from './breach-world.js';
 import {buildAlleyWorld} from './alley-world.js?v=3';
 import {buildThunderVillaWorld} from './thunder-villa-world.js?v=3';
-import {buildCoconutWorld} from './coconut-world.js?v=2';
-import {buildDesertTdWorld} from './desert-td-world.js?v=2';
+import {buildCoconutWorld} from './coconut-world.js?v=3';
+import {buildDesertTdWorld} from './desert-td-world.js?v=3';
 import {buildShootHouseWorld} from './shoot-house-world.js?v=2';
 import {buildNuketownWorld} from './nuketown-world.js?v=2';
 
@@ -64,10 +64,10 @@ export const maps={
     readyText:'山庄就绪',
     build:buildThunderVillaWorld
   },
-  coconut:{id:'coconut',name:'椰岛之巅',eng:'COCONUT ISLAND',intro:'热带海岛经典团竞：双层中央洋房、八角凉亭、可通行侧房与南北出生院落，支持 3v3 至 8v8 快节奏对枪。',mapTitle:'椰岛平面图',radarLabel:'椰岛雷达',legend:['保卫者院落','潜伏者院落','侧翼通道方向'],supportedModes:['tdm'],build:buildCoconutWorld,readyText:'椰岛就绪'},
-  'desert-td':{id:'desert-td',name:'沙漠1-TD',eng:'DESERT 1-TD',intro:'经典沙漠团竞三线布局：主道边桥高架、八角中央大厅、副道与外弧密道，支持 3v3 至 8v8 团队竞技。',mapTitle:'沙漠1-TD 平面图',radarLabel:'沙漠雷达',legend:['保卫者出生','潜伏者出生','主副道与密道'],supportedModes:['tdm'],build:buildDesertTdWorld,readyText:'沙漠就绪'},
-  'shoot-house':{id:'shoot-house',name:'训练场',eng:'SHOOT HOUSE',intro:'沙漠战术靶场经典三线：北线集装箱巷、中路办公楼下穿与二层架点、南线废车场与直升机残骸，支持 3v3 至 8v8 团队竞技。',mapTitle:'训练场平面图',radarLabel:'训练场雷达',legend:['Alpha 出生区','Bravo 出生区','北货柜 / 南废车侧翼'],supportedModes:['tdm'],build:buildShootHouseWorld,readyText:'训练场就绪'},
-  nuketown:{id:'nuketown',name:'核弹小镇',eng:'NUKETOWN',intro:'复古 1950s 内华达测试小镇：绿黄双层住宅、错位车库、中央校车与货车回车岛，支持 3v3 至 8v8 近距离激战。',mapTitle:'小镇平面图',radarLabel:'小镇雷达',legend:['黄屋后院','绿屋后院','车库穿行路线'],supportedModes:['tdm'],build:buildNuketownWorld,readyText:'小镇就绪'}
+  coconut:{id:'coconut',name:'椰岛之巅',eng:'COCONUT ISLAND',intro:'热带海岛经典竞技场：双层中央洋房、八角凉亭、可通行侧房与南北出生院落，支持全常规模式快节奏对抗。',mapTitle:'椰岛平面图',radarLabel:'椰岛雷达',legend:['保卫者院落','潜伏者院落','侧翼通道方向'],build:buildCoconutWorld,readyText:'椰岛就绪'},
+  'desert-td':{id:'desert-td',name:'沙漠1-TD',eng:'DESERT 1-TD',intro:'经典沙漠三线竞技场：主道边桥高架、八角中央大厅、副道与外弧密道，支持全常规模式多层级对抗。',mapTitle:'沙漠1-TD 平面图',radarLabel:'沙漠雷达',legend:['保卫者出生','潜伏者出生','主副道与密道'],build:buildDesertTdWorld,readyText:'沙漠就绪'},
+  'shoot-house':{id:'shoot-house',name:'训练场',eng:'SHOOT HOUSE',intro:'沙漠战术靶场经典三线：北线集装箱巷、中路办公楼下穿与二层架点、南线废车场与直升机残骸，支持全常规模式激战。',mapTitle:'训练场平面图',radarLabel:'训练场雷达',legend:['Alpha 出生区','Bravo 出生区','北货柜 / 南废车侧翼'],build:buildShootHouseWorld,readyText:'训练场就绪'},
+  nuketown:{id:'nuketown',name:'核弹小镇',eng:'NUKETOWN',intro:'复古 1950s 内华达测试小镇：绿黄双层住宅、错位车库、中央校车与货车回车岛，支持全常规模式近距离交锋。',mapTitle:'小镇平面图',radarLabel:'小镇雷达',legend:['黄屋后院','绿屋后院','车库穿行路线'],build:buildNuketownWorld,readyText:'小镇就绪'}
 };
 export const mapOrder=['ship','pyramid','alley','villa','coconut','desert-td','shoot-house','nuketown'];
 export function mapIdsForMode(mode){return mode==='breach'?['breach']:mapOrder.filter(id=>!maps[id].supportedModes||maps[id].supportedModes.includes(mode));}

@@ -2563,7 +2563,9 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
           if(!timedMeleeContacts[active(p).id])sfx('equip',active(p).id);
         }
       }else if(value>0){
-        useSlot(0);
+        const sideSlot=(p.inventory[1]&&!isMelee(p.inventory[1].id))?1:-1;
+        if(p.slot===0&&sideSlot>=0)useSlot(sideSlot);
+        else useSlot(0);
       }
       return;
     }
