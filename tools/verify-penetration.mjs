@@ -47,7 +47,8 @@ function runScenario({primary, slot = 0, aimY, targets, solids = [], scoped = fa
   // Align enemy bots in a straight line along -Z, freeze them out of shield & away from interfering
   const enemies = match.state.actors.filter(b => b.team === 1);
   const allies = match.state.actors.filter(b => b.team === 0);
-  for (const a of allies) { a.x = 18; a.z = 30; a.shield = 0; a.alive = false; }
+  // Dead harness actors must not respawn during the 20 settling ticks.
+  for (const a of allies) { a.x = 18; a.z = 30; a.shield = 0; a.alive = false; a.respawn = 999; }
   enemies.forEach((b, i) => {
     b.shield = 0; b.crouch = false;
     if (i < targets.length) {
@@ -59,7 +60,7 @@ function runScenario({primary, slot = 0, aimY, targets, solids = [], scoped = fa
       b.z = targets[i].z;
       b.yaw = Math.PI;
     } else {
-      b.alive = false;
+      b.alive = false; b.respawn = 999;
       b.x = -18; b.z = 30;
     }
   });
