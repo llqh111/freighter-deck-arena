@@ -440,6 +440,7 @@ export function buildShootHouseWorld(scene) {
     put(x, 0.62, z, 1.85, 1.24, len, '#7a5a48', rot, {skin: 'rust', metal: 0.3, rough: 0.7});
     solid(x, z, 1.85, len, 0, 1.28, {yaw, material: 'metal', style: 'vehicle'});
     put(x, 1.18, z, 1.7, 0.42, len * 0.42, '#3a4044', rot, {skin: 'gray', metal: 0.2, rough: 0.45});
+    solid(x, z, 1.7, len * 0.42, 0.97, 1.39, {yaw, material: 'metal', style: 'vehicle'});
   }
   wreck(-8.7, -1.4, 0.55, 4.2);
   wreck(-6.4, -4.6, -0.7, 3.8);
@@ -450,6 +451,7 @@ export function buildShootHouseWorld(scene) {
   block(-8.15, 1.55, 2.15, 5.4, 1.55, 3.35, '#6d736c', {material: 'metal', style: 'heli', penetrable: false}, {skin: 'gray', metal: 0.32, rough: 0.55});
   block(-8.15, 4.55, 0.72, 2.3, 2.15, 2.85, '#6d736c', {material: 'metal', style: 'heli'}, {skin: 'gray', metal: 0.32, rough: 0.55});
   block(-8.15, 1.55, 0.55, 0.55, 0, 1.55, '#5c615c', {material: 'metal', style: 'heli'}, {skin: 'gray', metal: 0.35});
+  // Thin overhead rotor blades are visual-only: non-walkable decor, not gameplay cover.
   put(-8.15, 3.55, 1.55, 6.4, 0.08, 0.28, '#2c3130', null, {skin: 'gray', metal: 0.5, rough: 0.4});
   put(-8.15, 3.55, 1.55, 0.28, 0.08, 6.4, '#2c3130', null, {skin: 'gray', metal: 0.5, rough: 0.4});
 

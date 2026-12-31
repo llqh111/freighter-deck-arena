@@ -140,3 +140,14 @@ Chrome 1440×900、先同步渲染 90 帧再读 HUD（CPU 侧 `render()` 耗时�
 
 ## Integration independent verification (2026-12-31)
 Root reran the repaired branch locally after worker shell was denied: `node tools/verify-nuketown.mjs` exited 0, including both exterior garage movement and jambs, world-space circle, balcony support, visual door panels and all sizes. This supersedes the worker-only inability to run the tests.
+
+## Visual-vs-collision occlusion repair (2026-12-31)
+
+Baseline `5d29d7b`. Front/back window frames were render-only `put` geometry, so standing-eye rays through the eight first-floor center mullions were clear while adjacent masonry blocked. Headless and render paths now register matching wood solids for jambs, sills, heads, and center mullions. Window panes and intentional door/garage openings stay open.
+
+Also matched:
+- rolled-up garage header/slats above the 2.42 m opening
+- porch canopy slabs above door height
+- mannequin collision raised through the visible head, without changing the body mesh
+
+Left as non-cover: unframed side/garage window holes that have no visual frame mesh. Regression: `node tools/verify-four-map-occlusion.mjs`.

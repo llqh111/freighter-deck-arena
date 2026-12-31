@@ -299,17 +299,23 @@ export function buildNuketownWorld(scene) {
 
   function windowFrame(x, y, z, w, h, alongX, opts) {
     const t = 0.07, d = 0.08;
+    const frameExtra = {material: 'wood', style: 'trim'};
+    const addFrame = (px, py, pz, pw, ph, pd) => {
+      put(px, py, pz, pw, ph, pd, '#efe6d2', null, opts);
+      solid(px, pz, pw, pd, py - ph * 0.5, py + ph * 0.5, frameExtra);
+    };
     if (alongX) {
-      put(x, y + h * 0.5, z, w + t, t, d, '#efe6d2', null, opts);
-      put(x, y - h * 0.5, z, w + t, t, d, '#efe6d2', null, opts);
-      put(x - w * 0.5, y, z, t, h, d, '#efe6d2', null, opts);
-      put(x + w * 0.5, y, z, t, h, d, '#efe6d2', null, opts);
-      put(x, y, z, t * 0.7, h, d * 0.7, '#efe6d2', null, opts);
+      addFrame(x, y + h * 0.5, z, w + t, t, d);
+      addFrame(x, y - h * 0.5, z, w + t, t, d);
+      addFrame(x - w * 0.5, y, z, t, h, d);
+      addFrame(x + w * 0.5, y, z, t, h, d);
+      addFrame(x, y, z, t * 0.7, h, d * 0.7);
     } else {
-      put(x, y + h * 0.5, z, d, t, w + t, '#efe6d2', null, opts);
-      put(x, y - h * 0.5, z, d, t, w + t, '#efe6d2', null, opts);
-      put(x, y, z - w * 0.5, d, h, t, '#efe6d2', null, opts);
-      put(x, y, z + w * 0.5, d, h, t, '#efe6d2', null, opts);
+      addFrame(x, y + h * 0.5, z, d, t, w + t);
+      addFrame(x, y - h * 0.5, z, d, t, w + t);
+      addFrame(x, y, z - w * 0.5, d, h, t);
+      addFrame(x, y, z + w * 0.5, d, h, t);
+      addFrame(x, y, z, d * 0.7, h, t * 0.7);
     }
   }
 
@@ -433,15 +439,14 @@ export function buildNuketownWorld(scene) {
       {a: gcx - 0.7, b: gcx + 0.7, sill: P.winSill, head: P.winHead},
     ], siding, opts, wallExtra);
     boxRange(garage.x0, garage.x1, garage.z0, garage.z1, 2.72, 2.92, '#cfc6b4', {material: 'stone', style: 'wall'}, {skin: 'cream'});
-    if (!headless) {
-      // Reference garages are open: paint a rolled-up door under the header.
-      // The 2.90 x 2.42 opening stays visually and physically clear.
-      const doorX = garageOuterX + (green ? -0.05 : 0.05);
-      put(doorX, 2.30, gcz, 0.10, 0.20, 2.62, '#efe8d8', null, woodOpts);
-      put(doorX, 2.18, gcz, 0.08, 0.06, 2.58, '#d8c8a0', null, woodOpts);
-      put(doorX, 1.21, garageDoorZ0 - 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, {noMap: true});
-      put(doorX, 1.21, garageDoorZ1 + 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, {noMap: true});
-    }
+    // Reference garages are open: paint a rolled-up door under the header.
+    // The 2.90 x 2.42 opening stays visually and physically clear at player height.
+    const doorX = garageOuterX + (green ? -0.05 : 0.05);
+    put(doorX, 2.30, gcz, 0.10, 0.20, 2.62, '#efe8d8', null, woodOpts);
+    put(doorX, 2.18, gcz, 0.08, 0.06, 2.58, '#d8c8a0', null, woodOpts);
+    put(doorX, 1.21, garageDoorZ0 - 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, {noMap: true});
+    put(doorX, 1.21, garageDoorZ1 + 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, {noMap: true});
+    solid(doorX, gcz, 0.10, 2.62, 2.15, 2.42, {material: 'wood', style: 'trim'});
 
     // 室内隔墙：前厅 / 厨餐 / 后厅，留门洞
     const midZ = (z0 + z1) * 0.5;
@@ -540,17 +545,15 @@ export function buildNuketownWorld(scene) {
     put(cx, P.eaveY + 1.18, midZHouse, houseW * 0.96, 0.10, 0.20, '#4a4844', null, roofOpts);
     boxRange(x0 - 0.2, x1 + 0.2, z0 - 0.2, z1 + 0.2, ceil2Top, P.eaveY + 0.12, roofCol, {material: 'stone', style: 'wall'}, roofOpts);
 
-    if (!headless) {
-      const fy1 = (0 + P.winSill + P.winHead) * 0.5;
-      const fy2 = upperTop + (P.winSill + P.winHead) * 0.5;
-      const wh = P.winHead - P.winSill;
-      for (const wz of [frontZ, backZ]) {
-        windowFrame((win1A + win1B) * 0.5, fy1, wz, win1B - win1A, wh, true, opts);
-        windowFrame((win2A + win2B) * 0.5, fy1, wz, win2B - win2A, wh, true, opts);
-        windowFrame((win1A + win1B) * 0.5, fy2, wz, win1B - win1A, wh, true, opts);
-      }
-      windowFrame((win2A + win2B) * 0.5, fy2, frontZ, win2B - win2A, wh, true, opts);
+    const fy1 = (0 + P.winSill + P.winHead) * 0.5;
+    const fy2 = upperTop + (P.winSill + P.winHead) * 0.5;
+    const wh = P.winHead - P.winSill;
+    for (const wz of [frontZ, backZ]) {
+      windowFrame((win1A + win1B) * 0.5, fy1, wz, win1B - win1A, wh, true, opts);
+      windowFrame((win2A + win2B) * 0.5, fy1, wz, win2B - win2A, wh, true, opts);
+      windowFrame((win1A + win1B) * 0.5, fy2, wz, win1B - win1A, wh, true, opts);
     }
+    windowFrame((win2A + win2B) * 0.5, fy2, frontZ, win2B - win2A, wh, true, opts);
 
     // 烟囱 / 门廊柱
     block(green ? x1 - 1.3 : x0 + 1.3, backZ + (green ? 0.8 : -0.8), 0.55, 0.55, ceil2Top, P.ridgeY + 0.4, '#8a5a42', wallExtra, {skin: 'cream'});
@@ -558,6 +561,7 @@ export function buildNuketownWorld(scene) {
     block(doorA - 0.15, porchZ, 0.16, 0.16, 0, 2.35, '#efe6d2', woodExtra, woodOpts);
     block(doorB + 0.15, porchZ, 0.16, 0.16, 0, 2.35, '#efe6d2', woodExtra, woodOpts);
     put(cx, 2.42, porchZ, P.doorW + 1.1, 0.12, 1.5, '#d8c8a4', null, woodOpts);
+    solid(cx, porchZ, P.doorW + 1.1, 1.5, 2.36, 2.48, {material: 'wood', style: 'trim'});
 
     return {cx, frontZ, backZ, stairX, stairStart, stairDir, stairEnd, extZ, balcX0, balcX1, balcZ0, balcZ1, gcx, gcz, garageOuterX};
   }
@@ -672,7 +676,8 @@ export function buildNuketownWorld(scene) {
 
   // 模特地标（实体碰撞）
   function mannequin(x, z, y = 0) {
-    block(x, z, 0.38, 0.28, y, y + 1.62, '#d8c8b0', {material: 'stone', style: 'prop'}, {noMap: true});
+    put(x, y + 0.81, z, 0.38, 1.62, 0.28, '#d8c8b0', null, {noMap: true});
+    solid(x, z, 0.38, 0.28, y, y + 1.92, {material: 'stone', style: 'prop'});
     put(x, y + 1.78, z, 0.22, 0.28, 0.22, '#e8d8c4', null, {noMap: true});
   }
   mannequin(-10.6, -16.4);

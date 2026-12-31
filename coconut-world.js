@@ -702,6 +702,10 @@ export function buildCoconutWorld(scene) {
     symBox(sign, M.x0, M.neBlockX0, M.z0, M.z0 + t, 0, upperTop + 1.04, stuccoWarm, {material: 'stone', style: 'building'}, {skin: 'frieze'});
     symPut(sign, (M.x0 + M.neBlockX0) * 0.5, upperTop + 1.12, M.z0 + t * 0.5, M.neBlockX0 - M.x0 + 0.16, 0.14, t + 0.16, trimCol, null, {skin: 'trim'});
     symPut(sign, 1.60, upperTop + 1.38, M.z0 + 0.18, 3.20, 0.07, 0.07, railGreenMat);
+    {
+      const s = sign < 0 ? 1 : -1;
+      solid(s * 1.60, s * (M.z0 + 0.18), 3.20, 0.07, upperTop + 1.345, upperTop + 1.415, {material: 'metal', style: 'rail'});
+    }
     for (let rx = 0.2; rx <= 3.05; rx += 0.48) {
       symPut(sign, rx, upperTop + 1.24, M.z0 + 0.18, 0.05, 0.28, 0.05, railGreenMat);
     }

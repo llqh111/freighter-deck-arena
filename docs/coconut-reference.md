@@ -119,3 +119,14 @@ DECKFIRE 引擎坐标系与 `overview-sina-2016.png` 战术地图**天然 0° �
 - **未测项与限制声明（诚实记录）**：
   - 因本分支严禁修改 `maps.js` / `main.js` / `lobby.js` 等公共文件，**未在完整大厅 UI 中实测 8 图选单排版、切图 UI、以及打包后 `file://` 单文件入口与完整 30 秒实机操作帧时间**；上述集成项留待整合者合入公共注册后按总验收清单统一测试。
 
+## 7. Visual-vs-collision occlusion repair (2026-12-31)
+
+Baseline `5d29d7b`. The terrace green rail at `x=±1.60`, `y=4.26`, `z=∓11.62` was visual-only, so a ray across `z[-11.45,-11.78]` was clear while the parapet below still blocked. Headless and render paths now add a matching thin rail solid. Stair width is unchanged.
+
+Not given extra collision:
+- shutters, awnings, cornices, and other attached trim already backed by walls
+- decorative fake doors that already sit on solid walls
+- the thin rail is cover only at rail height; standing terrace sight over the rail stays open
+
+Regression: `node tools/verify-four-map-occlusion.mjs`.
+

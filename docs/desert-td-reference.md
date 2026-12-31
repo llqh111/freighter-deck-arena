@@ -144,3 +144,9 @@
 1. **带完整游戏主循环（16 人角色模型 + 枪械 ViewModel + 弹道粒子 + HUD + 音频）的 3×30s 实机帧时间采样**：因本分支严禁修改 `maps.js`/`main.js`，本次浏览器实测为单图独立 Three.js 场景渲染（不含角色与 UI 开销），整图实战帧时间需整合注册后测量。
 2. **断网下 `file://` 本地单文件 HTML 试玩与 8 图大厅 `1440×900` / `960×720` 布局回归**：需待四图统一合入并生成试玩 HTML 后实测。
 3. **人工玩家实机键鼠手感测试与非 TDM 模式白名单拦截回归**：待整合注册后完成。
+
+## 7. Visual-vs-collision occlusion repair (2026-12-31)
+
+Baseline `5d29d7b`. The projected stone piers on the side-bridge inner face (`x=-15.06`, `0.12×2.28×0.42`) were visual-only. A grazing ray at `x=-15.02`, `y=1.60` was clear; a perpendicular ray still hit the backing wall. Each pier now has a matching stone solid. West boundary decorative columns that protrude into the playable bridge edge received the same treatment.
+
+Main-lane and side-bridge routes are unchanged: the new solids sit inside the existing wall clearance. Distant roof caps and unreachable scenery were not turned into cover. Regression: `node tools/verify-four-map-occlusion.mjs`.

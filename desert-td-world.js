@@ -582,6 +582,7 @@ export function buildDesertTdWorld(scene) {
   put(-17.9, 6.38, 0, 1.05, 0.34, 53.8, stoneTrim, null, {skin: 'stone'});
   for (let z = -22; z <= 22; z += 5.5) {
     put(-17.44, 3.1, z, 0.16, 6.2, 0.58, stoneTrim, null, {skin: 'stone'});
+    solid(-17.44, z, 0.16, 0.58, 0, 6.2, {material: 'stone', style: 'wall'});
   }
   // 南北端头出生后墙（z = ±26.0 外侧）+ 屋顶铁护栏
   for (const s of [-1, 1]) {
@@ -658,6 +659,7 @@ export function buildDesertTdWorld(scene) {
   // 边桥基座面向主道的浅浮雕石壁柱（薄贴装饰，与主道留足距离）
   for (let pz = -7.6; pz <= 7.65; pz += 2.55) {
     put(-15.06, 1.15, pz, 0.12, 2.28, 0.42, '#b0a189', null, {skin: 'stone'});
+    solid(-15.06, pz, 0.12, 0.42, 0.01, 2.29, {material: 'stone', style: 'wall'});
   }
   // 边桥桥面（walkSurface: true, y = 2.30..2.52）
   boxRange(P.bridgeOuterX, P.bridgeInnerX, -P.bridgeHalfZ, P.bridgeHalfZ, upperBot, upperTop, deckStone, {

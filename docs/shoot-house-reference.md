@@ -148,3 +148,9 @@ python -m http.server 8765
 
 ## Integration independent AI and repair audit (2026-12-31)
 Root reran dedicated physical verification after repair: all 64 spawn LOS pairs blocked, mid lane retained; north/south stairs fully reached internal 2F and returned; hut entry/exit passed. Separate Grok experiments confirmed x thirds center concentration (3v3 90.3%, 4v4 89.0%, 6v6 94.8%, 8v8 90.5%) in the **pre-repair** map is driven by the shared combat chase loop, although both side routes and the office are physically/pathfinding reachable. Map metadata variants moved center share by only ~1 point. No change to shared AI or fake routes was made.
+
+## Visual-vs-collision occlusion repair (2026-12-31)
+
+Baseline `5d29d7b`. Each junkyard `wreck` kept the original yawed body solid to `y=1.28`, while the visible cabin reached `y=1.39`. Horizontal rays at `y=1.35` were clear. Each car now also has a matching oriented cabin solid `1.7 × 0.42 × len*0.42`, top `1.39`, same yaw. Nearby navigation and the original body remain.
+
+Exception: helicopter rotor blades at `y=3.55` stay thin overhead visual decor and are not cover. Regression: `node tools/verify-four-map-occlusion.mjs`.
