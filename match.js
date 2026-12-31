@@ -2555,17 +2555,26 @@ export function createMatch({scene,camera,world,view,emit=()=>{},network}){
         }
         return;
       }
+      const mSlot=meleeSlotFor(state.mode);
+      const sideSlot=(p.inventory[1]&&!isMelee(p.inventory[1].id))?1:-1;
+      const utilSlot=(p.inventory[3]&&p.inventory[3].ammo>0)?3:-1;
       if(value<0){
-        const mSlot=meleeSlotFor(state.mode);
-        if(mSlot>=0&&p.inventory[mSlot]&&p.slot!==mSlot)useSlot(mSlot);
-        else{
+        if(p.slot===mSlot){
           view.flourish?.();
           if(!timedMeleeContacts[active(p).id])sfx('equip',active(p).id);
+        }else if(p.slot===0){
+          if(mSlot>=0&&p.inventory[mSlot])useSlot(mSlot);
+        }else{
+          useSlot(0);
         }
       }else if(value>0){
-        const sideSlot=(p.inventory[1]&&!isMelee(p.inventory[1].id))?1:-1;
-        if(p.slot===0&&sideSlot>=0)useSlot(sideSlot);
-        else useSlot(0);
+        if(p.slot===mSlot){
+          useSlot(0);
+        }else if(p.slot===0){
+          if(sideSlot>=0)useSlot(sideSlot);
+        }else if(p.slot===sideSlot){
+          if(utilSlot>=0)useSlot(utilSlot);
+        }
       }
       return;
     }

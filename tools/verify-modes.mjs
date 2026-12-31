@@ -151,18 +151,47 @@ console.log('爆头模式：' + hsTicks + ' tick · 阶段 ' + hsSim.state.phase
 
 console.log('狙击对决：' + ticks + ' tick · 阶段 ' + s.phase + ' · 比分 ' + s.score.join(':') + ' · 弹药 ' + s.ammo + '/' + s.reserve + ' · ' + s.weapon);
 
-// 滚轮无畏快捷切枪检查：向上切刀，向下可在主枪与副武器手枪间切换
-const wq = make();
+// 滚轮快捷切枪检查：上滑切刀/再上滑检视；下滑主→手枪→道具→无效；道具/手枪上滑1次主武器、2次切刀
+let flourishCount = 0;
+const wqView = {update(){},setTeam(){},equip(){},reload(){},shoot(){},meleeContact(){},flourish(){flourishCount++;},fidget(){},inspect(){}};
+const wq = createMatch({scene: new T.Scene(), camera: new T.PerspectiveCamera(), world, view: wqView, emit(){}});
 wq.start({mode: 'tdm', size: 3, goal: 20, diff: 'normal', primary: 'ak47', melee: 'butterfly'});
 check(wq.state.weapon === 'ak47', 'TDM 开局应手持主武器 ak47');
-wq.input('wheelQuick', 1);
-check(wq.state.weapon === 'deagle', '手持主武器时滚轮向下应切出副武器沙漠之鹰，实际为 ' + wq.state.weapon);
-wq.input('wheelQuick', 1);
-check(wq.state.weapon === 'ak47', '手持手枪时滚轮向下应切回主武器 ak47，实际为 ' + wq.state.weapon);
 wq.input('wheelQuick', -1);
-check(wq.state.weapon === 'butterfly', '滚轮向上应切出近战武器，实际为 ' + wq.state.weapon);
+check(wq.state.weapon === 'butterfly', '主武器上滑应切出近战，实际为 ' + wq.state.weapon);
+wq.input('wheelQuick', -1);
+check(wq.state.weapon === 'butterfly' && flourishCount === 1, '持刀再上滑应触发原检视/转刀');
 wq.input('wheelQuick', 1);
-check(wq.state.weapon === 'ak47', '手持近战时滚轮向下应先切出主武器 ak47，实际为 ' + wq.state.weapon);
+check(wq.state.weapon === 'ak47', '持刀下滑应切回主武器 ak47，实际为 ' + wq.state.weapon);
+wq.input('wheelQuick', 1);
+check(wq.state.weapon === 'deagle', '主武器下滑应切出手枪 deagle，实际为 ' + wq.state.weapon);
+wq.input('wheelQuick', 1);
+check(wq.state.weapon === 'he', '手枪下滑应切出道具 he，实际为 ' + wq.state.weapon);
+wq.input('wheelQuick', 1);
+check(wq.state.weapon === 'he', '道具继续下滑应无效，仍保持 he，实际为 ' + wq.state.weapon);
+wq.input('wheelQuick', -1);
+check(wq.state.weapon === 'ak47', '道具上滑一次应切回主武器 ak47，实际为 ' + wq.state.weapon);
+wq.input('wheelQuick', -1);
+check(wq.state.weapon === 'butterfly', '道具上滑两次应切出刀 butterfly，实际为 ' + wq.state.weapon);
+// 从手枪上滑一次主武器、两次切刀
+wq.input('slot', 1);
+check(wq.state.weapon === 'deagle', '切到手枪位');
+wq.input('wheelQuick', -1);
+check(wq.state.weapon === 'ak47', '手枪上滑一次应切回主武器 ak47，实际为 ' + wq.state.weapon);
+wq.input('wheelQuick', -1);
+check(wq.state.weapon === 'butterfly', '手枪上滑两次应切出刀 butterfly，实际为 ' + wq.state.weapon);
+// 无道具时（如爆头模式禁雷）：主武器下滑切手枪，再下滑无效
+const wqNoUtil = make();
+wqNoUtil.start({mode: 'headshot', size: 3, goal: 20, diff: 'normal', primary: 'ak47', melee: 'butterfly'});
+wqNoUtil.input('wheelQuick', 1);
+check(wqNoUtil.state.weapon === 'deagle', '无道具模式主武器下滑应切手枪');
+wqNoUtil.input('wheelQuick', 1);
+check(wqNoUtil.state.weapon === 'deagle', '无道具模式手枪继续下滑应无效');
+wqNoUtil.input('wheelQuick', -1);
+check(wqNoUtil.state.weapon === 'ak47', '无道具模式手枪上滑一次应回主武器');
+wqNoUtil.input('wheelQuick', -1);
+check(wqNoUtil.state.weapon === 'butterfly', '无道具模式手枪上滑两次应切刀');
+// 手枪战边界
 const wqPistol = make();
 wqPistol.start({mode: 'pistol', size: 3, goal: 20, diff: 'normal', melee: 'butterfly'});
 wqPistol.input('wheelQuick', -1);
