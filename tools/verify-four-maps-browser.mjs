@@ -21,7 +21,7 @@ const click=async sel=>{const position=await ev('(()=>{const x=document.querySel
 const shot=async name=>{const r=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));};
 await Promise.all(['Page','Runtime','Log','Network'].map(x=>send(x+'.enable')));await send('Network.setCacheDisabled',{cacheDisabled:true});
 for(const endpoint of endpoints)for(const view of viewport){const [width,height]=view.split('x').map(Number);await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});const url=endpoint==='http'?urlBase+'?inspect=1&map=ship&mode=tdm':pathToFileURL(file).href;
-await send('Page.navigate',{url});await wait('document.readyState==="complete"&&!!document.querySelector("#deploy")&&!document.querySelector("#deploy").disabled',60000);
+await send('Network.emulateNetworkConditions',{offline:endpoint==='file',latency:0,downloadThroughput:-1,uploadThroughput:-1});await send('Page.navigate',{url});await wait('document.readyState==="complete"&&!!document.querySelector("#deploy")&&!document.querySelector("#deploy").disabled',60000);
 const modeSel='[data-pref=mode][data-value=tdm]';const mapBtn=id=>'#mapPick [data-pref=map][data-value="'+id+'"]';
 async function menu(){const m=await ev('document.body.dataset.mode');if(m==='menu')return;if(m==='playing'){await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await wait('!!document.querySelector("#leave")',3500);}if(await ev('document.body.dataset.mode!=="menu"&&!!document.querySelector("#leave")'))await click('#leave');await wait('document.body.dataset.mode==="menu"');}
 // Use real mode dialog and verify the new maps cannot leak into other modes.
@@ -37,6 +37,8 @@ if(await ev('!!document.querySelector("#mapPick [data-value=coconut]")')){
  }
  await selectMode('tdm');
  const visible=await ev('Array.from(document.querySelectorAll("#mapPick [data-pref=map]")).filter(b=>'+JSON.stringify(newIds)+'.includes(b.dataset.value)).every(b=>!b.hidden&&!b.disabled&&!!b.getClientRects().length)');check(visible,'TDM map availability not restored');
+ const rects=await ev('Array.from(document.querySelectorAll("#mapPick [data-pref=map]")).map(b=>{const r=b.getBoundingClientRect();return {id:b.dataset.value,visible:!!b.getClientRects().length,w:r.width,h:r.height,left:r.left,top:r.top,right:r.right,bottom:r.bottom,vw:innerWidth,vh:innerHeight}})');
+ check(rects.length===8&&rects.every(r=>r.visible&&r.w>0&&r.h>0&&r.left>=0&&r.top>=0&&r.right<=r.vw+1&&r.bottom<=r.vh+1),'map buttons clipped '+JSON.stringify(rects));
  console.log(JSON.stringify({status:'PASS',endpoint,view,modeFilter:'all 8 non-TDM modes, TDM restored'}));
 }
 for(const id of maps){try{await menu();await click(mapBtn(id));await wait('document.querySelector('+JSON.stringify(mapBtn(id))+')?.getAttribute("aria-pressed")==="true"');
@@ -44,7 +46,14 @@ const layout=await ev('({w:document.documentElement.scrollWidth,h:document.docum
 await shot(endpoint+'-'+view+'-'+id+'-lobby');
 for(const size of sizes){await click('#battleSetup');await wait('!!document.querySelector("#setupDone")'); await click('[data-pref=size][data-value="'+size+'"]');await click('#setupDone');await wait('document.querySelector("#statSize").innerText.includes("'+size+'")');await click('#deploy');await wait('document.body.dataset.mode==="playing"&&document.querySelector("#hud")&&!document.querySelector("#hud").hidden',15000);await sleep(1000);
 const info=endpoint==='http'?await ev('(()=>{const z=__ARENA_INSPECT__,m=z.getMatch(),g=z.getRenderer().getContext(),e=g.getExtension("WEBGL_debug_renderer_info");return {map:z.getWorld().id,mode:m.state.mode,phase:m.state.phase,actors:m.state.actors.length,renderer:e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER)}})()'):await ev('({phase:document.body.dataset.mode,clock:document.querySelector("#clock").textContent,size:document.querySelector("#statSize").textContent})');
-if(endpoint==='http')check(info.map===id&&info.mode==='tdm'&&info.phase==='playing'&&info.actors===2*size-1, 'wrong state '+JSON.stringify(info));else check(info.phase==='playing','offline start failed');
+if(endpoint==='http')check(info.map===id&&info.mode==='tdm'&&info.phase==='playing'&&info.actors===2*size-1, 'wrong state '+JSON.stringify(info));else {
+ check(info.phase==='playing','offline start failed');
+ const local=await ev('({map:JSON.parse(localStorage.getItem("df-lobby")||"{}").map,mode:JSON.parse(localStorage.getItem("df-lobby")||"{}").mode,radar:document.querySelector("#radarBox span").textContent,selected:document.querySelector("#mapPick [aria-pressed=true]")?.dataset.value,offline:globalThis.__DECKFIRE_OFFLINE__===true||location.protocol==="file:"})');
+ await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await wait('document.querySelector("#roster")&&!document.querySelector("#roster").hidden');
+ const counts=await ev('Array.from(document.querySelectorAll("#roster .teamTables table")).map(t=>t.querySelectorAll("tbody tr").length)');
+ await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+ check(local.map===id&&local.mode==='tdm'&&local.selected===id&&local.offline&&counts.length===2&&counts.every(n=>n===size),'offline map/roster mismatch '+JSON.stringify({local,counts}));Object.assign(info,{local,counts});
+}
 let timing=null;if(perf&&endpoint==='http'&&size===8){await sleep(2000);timing=await ev('new Promise(r=>{let a=[],start=performance.now(),prev=start;function f(t){a.push(t-prev);prev=t;if(t-start<10000)requestAnimationFrame(f);else{a.shift();a.sort((x,y)=>x-y);r({n:a.length,median:a[Math.floor(.5*a.length)],p95:a[Math.floor(.95*a.length)]})}}requestAnimationFrame(f)})');}
 if(size===sizes.at(-1))await shot(endpoint+'-'+view+'-'+id+'-play');
 const row={status:'PASS',endpoint,view,id,size,layout,info,timing};result.push(row);console.log(JSON.stringify(row));await menu();
