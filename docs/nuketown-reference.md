@@ -136,3 +136,7 @@ Chrome 1440×900、先同步渲染 90 帧再读 HUD（CPU 侧 `render()` 耗时�
 - `docs/nuketown-reference.md`
 
 不入库：参考图片、`nuketown-preview.html`、预览截图、临时诊断脚本。无 deploy，无 push。
+
+
+## Integration independent verification (2026-12-31)
+Root reran the repaired branch locally after worker shell was denied: `node tools/verify-nuketown.mjs` exited 0, including both exterior garage movement and jambs, world-space circle, balcony support, visual door panels and all sizes. This supersedes the worker-only inability to run the tests.
