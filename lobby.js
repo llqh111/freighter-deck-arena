@@ -1,5 +1,5 @@
 import {matchRules, isSoloMode} from './match-rules.js?v=27';
-import {maps,mapOrder} from './maps.js?v=10';
+import {maps,mapOrder} from './maps.js?v=11';
 import {AK_CHAMPIONS_2021_FINISH,AK_EXO_FINISH,AK_PRISM_FINISH,M4_CHAMPIONS_FINISH,M4_GHOST_FINISH,M4_PRIMORDIUM_FINISH,M4_RECON_FINISH} from './rifle-finishes.js?v=5';
 
 export const names={ak47:'AK-47',m4a1:'M4A1',awm:'AWM',mp5:'MP5',deagle:'沙漠之鹰',knife:'军刀',nepal:'尼泊尔军刀',malay:'马来剑',butterfly:'蝴蝶刀',karambit:'爪刀',m9:'M9 · 舰卫',kunai:'紫金苦无',blackwave:'黑波之刃',he:'手雷'};

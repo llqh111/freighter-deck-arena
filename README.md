@@ -3,7 +3,7 @@
 # DECKFIRE · 运输船 · 甲板交锋
 
 **浏览器里的硬核第一人称战术射击游戏**\
-5 张经典竞技地图 · 9 大对局模式（含爆头模式 / 单点爆破 / 局域网 1v1）· 8 把可把玩近战 · 枪械涂装与音效 · 准星工坊 · 单文件离线可玩
+9 张经典竞技地图 · 9 大对局模式（含爆头模式 / 单点爆破 / 局域网好友房）· 8 把可把玩近战 · 枪械涂装与音效 · 准星工坊 · 单文件离线可玩
 
 [Play Online](https://llqh111.github.io/freighter-deck-arena/) [Three.js](https://threejs.org/)  [Offline ZIP](https://github.com/llqh111/freighter-deck-arena/releases/download/v1.1.0/DECKFIRE-v1.1.0-offline.zip) [LAN 1v1](./duel-server.mjs)
 
@@ -29,6 +29,10 @@
 | **新金字塔** | New Pyramid | CF 风格纯石质神殿对称竞技场：封闭三门墓室、中路对狙石缝、双向地面侧道与跳箱身法高台 | TDM / 爆头 / 狙击 / 刀战 / 1v1 / FFA / 武器进阶 / 手枪战 |
 | **巷战** | Street Combat | 老城街区快节奏团竞：2×2 灰泥民宅围合 1 道木门短巷、2 道桥下中路与 3 道开阔长巷，东西中桥快速换线；门扇、门框与墙角柱全实体碰撞 | TDM / 爆头 / 狙击 / 刀战 / 1v1 / FFA / 武器进阶 / 手枪战 |
 | **雷霆山庄** | Thunder Villa | 双院双层庄园立体对抗：南北砂土院场与越野车掩体、东西二层主楼木楼梯与对射窗、中央长跨屋顶斜板与下层通道；门墩、窗框与窗台全实体碰撞 | TDM / 爆头 / 狙击 / 刀战 / 1v1 / FFA / 武器进阶 / 手枪战 |
+| **椰岛之巅** | Coconut Island | 热带海岛经典团竞：双层中央洋房、八角凉亭、可通行侧房与南北出生院落，支持 3v3 至 8v8 快节奏对枪 | 团队竞技（TDM） |
+| **沙漠1-TD** | Desert 1-TD | 经典沙漠团竞三线布局：主道边桥高架、八角中央大厅、副道与外弧密道，支持 3v3 至 8v8 团队竞技 | 团队竞技（TDM） |
+| **训练场** | Shoot House | 沙漠战术靶场三线竞技：北线集装箱巷、中路办公楼下穿与二层架点、南线废车场与直升机残骸，黄色钢桁架栈桥与四角探照灯塔 | 团队竞技（TDM） |
+| **核弹小镇** | Nuketown | 复古 1950s 内华达测试小镇：绿黄双层住宅、错位车库、中央校车与货车回车岛、复古路标与沙漠平顶山 | 团队竞技（TDM） |
 | **中转站** | Transfer Yard | 工业港务单点爆破专属图：蓝/红双翼通道直插 A 包点，中路横廊串联回防 | 单点爆破（Breach） |
 
 ---
@@ -175,6 +179,10 @@ freighter-deck-arena/
 ├── pyramid-world.js                        # 新金字塔石质神殿地图
 ├── alley-world.js                          # 巷战三道与中桥地图
 ├── thunder-villa-world.js                  # 雷霆山庄双院双层立体地图
+├── coconut-world.js                        # 椰岛之巅热带海岛团竞地图
+├── desert-td-world.js                      # 沙漠1-TD 经典沙漠团竞地图
+├── shoot-house-world.js                    # 训练场沙漠靶场三线团竞地图
+├── nuketown-world.js                       # 核弹小镇 1950s 复古团竞地图
 ├── breach-world.js                         # 中转站单点爆破地图
 ├── breach-round.js / breach-smoke.js       # 爆破回合状态机、安拆包逻辑与战术烟雾
 ├── match.js / match-rules.js               # 对局状态机、命中/护甲结算、AI 战术与模式规则

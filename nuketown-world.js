@@ -6,8 +6,6 @@ import {makeEffects} from './deck-effects.js?v=8';
 // 无官方米制尺寸。比例由论文俯视/平面相对轮廓 + 校车估计长度 + 引擎角色
 // HEIGHT=1.74 / RADIUS=0.32 / STEP=0.22 校准。不宣称 1:1。
 // 坐标：原点=回车岛圆心；-Z=绿屋（team1）；+Z=黄屋（team0）；+X=东。
-// 论文图顺时针约 12° 倾斜，此处扶正；images.jpg 俯视为路在下方，顺时针 90°
-// 后与论文绿上黄下、西侧停车湾一致。
 // ============================================================================
 export const NUKE_PARAMS = {
   bounds: {minX: -17.4, maxX: 17.4, minZ: -25.2, maxZ: 25.2},
@@ -79,7 +77,7 @@ function canvasMap(ctx, textures, repeatX = 1, repeatY = 1) {
   return tex;
 }
 
-function grain(c, w, h, seed, count, darkAlpha = 0.11, lightAlpha = 0.10) {
+function grain(c, w, h, seed, count, darkAlpha = 0.10, lightAlpha = 0.10) {
   const r = randomSource(seed);
   for (let i = 0; i < count; i++) {
     const x = r() * w, y = r() * h;
@@ -90,42 +88,58 @@ function grain(c, w, h, seed, count, darkAlpha = 0.11, lightAlpha = 0.10) {
   }
 }
 
+// 1950s 美式搭接木护墙板（带叠片底影、细微日晒褪色与混凝土踢脚底座）
 function sidingSkin(seed, base, textures) {
   const w = 512, h = 512, c = sheet(w, h), r = randomSource(seed);
   c.fillStyle = base;
   c.fillRect(0, 0, w, h);
-  const rows = 18, rowH = h / rows;
+  const rows = 16, rowH = h / rows;
   for (let i = 0; i < rows; i++) {
     const y = i * rowH;
-    c.fillStyle = i % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
-    c.fillRect(0, y, w, rowH - 1);
-    c.fillStyle = 'rgba(30,24,18,0.22)';
+    const g = c.createLinearGradient(0, y, 0, y + rowH);
+    g.addColorStop(0, 'rgba(255,252,240,0.12)');
+    g.addColorStop(0.75, 'rgba(0,0,0,0.02)');
+    g.addColorStop(1, 'rgba(24,20,16,0.28)');
+    c.fillStyle = g;
+    c.fillRect(0, y, w, rowH);
+    c.fillStyle = 'rgba(22,18,14,0.34)';
     c.fillRect(0, y + rowH - 2, w, 2);
-    for (let k = 0; k < 8; k++) {
-      c.fillStyle = `rgba(255,255,255,${(0.02 + r() * 0.04).toFixed(3)})`;
-      c.fillRect(r() * w, y + 2, 18 + r() * 40, 2);
+    for (let k = 0; k < 6; k++) {
+      c.fillStyle = `rgba(255,255,255,${(0.02 + r() * 0.045).toFixed(3)})`;
+      c.fillRect(r() * w, y + 3, 24 + r() * 52, 2);
     }
   }
-  grain(c, w, h, seed + 11, 2800, 0.07, 0.08);
+  const wash = c.createLinearGradient(0, 0, 0, h);
+  wash.addColorStop(0, 'rgba(34,28,22,0.14)');
+  wash.addColorStop(0.18, 'rgba(255,252,240,0.04)');
+  wash.addColorStop(0.84, 'rgba(42,34,24,0.05)');
+  wash.addColorStop(1, 'rgba(46,38,28,0.26)');
+  c.fillStyle = wash;
+  c.fillRect(0, 0, w, h);
+  grain(c, w, h, seed + 11, 3600, 0.07, 0.08);
   return canvasMap(c, textures, 2, 2);
 }
 
+// 沥青叠瓦屋面（带瓦片颗粒明暗与深色叠缝）
 function shingleSkin(seed, textures) {
   const w = 256, h = 256, c = sheet(w, h), r = randomSource(seed);
-  c.fillStyle = '#5a5854';
+  c.fillStyle = '#4e4d4b';
   c.fillRect(0, 0, w, h);
   const rows = 14, rowH = h / rows;
   for (let row = 0; row < rows; row++) {
     const y = row * rowH, off = (row % 2) * 14;
     for (let x = -14; x < w; x += 28) {
-      const sh = Math.floor((r() - 0.5) * 22);
-      c.fillStyle = `rgb(${88 + sh},${86 + sh},${82 + sh})`;
+      const sh = Math.floor((r() - 0.5) * 24);
+      c.fillStyle = `rgb(${80 + sh},${78 + sh},${76 + sh})`;
       c.fillRect(x + off + 1, y + 1, 26, rowH - 2);
-      c.fillStyle = 'rgba(20,18,16,0.35)';
-      c.fillRect(x + off, y, 28, 1.6);
+      c.fillStyle = 'rgba(255,250,242,0.08)';
+      c.fillRect(x + off + 1, y + 1, 26, 2);
+      c.fillStyle = 'rgba(18,16,14,0.44)';
+      c.fillRect(x + off, y + rowH - 2, 28, 2);
+      c.fillRect(x + off, y, 1.5, rowH);
     }
   }
-  grain(c, w, h, seed + 5, 1600, 0.12, 0.07);
+  grain(c, w, h, seed + 5, 2000, 0.13, 0.08);
   return canvasMap(c, textures, 3, 3);
 }
 
@@ -136,92 +150,198 @@ function plankSkin(seed, baseHex, textures, planks = 8) {
   const pw = h / planks;
   for (let i = 0; i < planks; i++) {
     const y = i * pw;
-    c.fillStyle = r() > 0.5 ? 'rgba(248,228,196,0.08)' : 'rgba(30,20,12,0.11)';
+    c.fillStyle = r() > 0.5 ? 'rgba(248,228,196,0.10)' : 'rgba(30,20,12,0.12)';
     c.fillRect(0, y + 1, w, pw - 2);
-    c.fillStyle = 'rgba(26,18,12,0.42)';
+    c.fillStyle = 'rgba(26,18,12,0.44)';
     c.fillRect(0, y, w, 2);
+    for (let j = 0; j < 18; j++) {
+      c.fillStyle = 'rgba(42,26,12,0.10)';
+      c.fillRect(r() * w, y + 2 + r() * (pw - 4), 18 + r() * 44, 1);
+    }
   }
-  grain(c, w, h, seed + 29, 1400, 0.11, 0.07);
+  grain(c, w, h, seed + 29, 1800, 0.11, 0.07);
   return canvasMap(c, textures, 2, 2);
 }
 
-function asphaltSkin(textures) {
-  const w = 512, h = 512, c = sheet(w, h), r = randomSource(404);
-  c.fillStyle = '#4a4c4e';
-  c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 9000; i++) {
-    const v = 58 + Math.floor(r() * 36);
-    c.fillStyle = `rgba(${v},${v + 1},${v + 2},0.35)`;
-    c.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
+// 军用/杂物木箱纹理（带对角木框与钉头，对齐运输船工艺）
+function crateSkin(seed, textures) {
+  const c = sheet(256, 256), r = randomSource(seed);
+  for (let k = 0; k < 8; k++) {
+    c.fillStyle = `hsl(33,30%,${(44 + r() * 10).toFixed(1)}%)`;
+    c.fillRect(k * 32, 0, 32, 256);
+    c.fillStyle = '#564432';
+    c.fillRect(k * 32, 0, 2, 256);
   }
-  return canvasMap(c, textures, 8, 8);
+  c.strokeStyle = '#52412e'; c.lineWidth = 24; c.strokeRect(8, 8, 240, 240);
+  c.strokeStyle = '#9e815a'; c.lineWidth = 14; c.strokeRect(8, 8, 240, 240);
+  c.beginPath(); c.moveTo(16, 232); c.lineTo(234, 16); c.stroke();
+  grain(c, 256, 256, seed + 9, 1600, 0.11, 0.09);
+  return canvasMap(c, textures);
 }
 
-function grassSkin(textures) {
-  const w = 512, h = 512, c = sheet(w, h), r = randomSource(515);
-  c.fillStyle = '#4f7a38';
+// 砖砌烟囱纹理
+function brickSkin(seed, textures) {
+  const w = 256, h = 256, c = sheet(w, h), r = randomSource(seed);
+  c.fillStyle = '#9a8c7a';
   c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 7000; i++) {
-    c.fillStyle = r() > 0.5 ? 'rgba(86,128,52,0.35)' : 'rgba(42,78,28,0.28)';
-    c.fillRect(r() * w, r() * h, 1 + r() * 3, 2 + r() * 5);
+  const rows = 12, cols = 6, rh = h / rows, cw = w / cols;
+  for (let row = 0; row < rows; row++) {
+    const y = row * rh, off = (row % 2) * cw * 0.5;
+    for (let col = -1; col <= cols; col++) {
+      const x = col * cw + off;
+      const d = Math.floor((r() - 0.5) * 26);
+      c.fillStyle = `rgb(${152 + d},${88 + Math.floor(d * 0.7)},${66 + Math.floor(d * 0.6)})`;
+      c.fillRect(x + 2, y + 2, cw - 4, rh - 4);
+    }
   }
-  return canvasMap(c, textures, 10, 10);
+  grain(c, w, h, seed + 19, 1800, 0.10, 0.08);
+  return canvasMap(c, textures, 2, 2);
 }
 
-function interiorSkin(seed, wall, textures) {
+// 复古 1950s 室内壁纸 + 护墙板
+function interiorSkin(seed, wall, stripe, textures) {
   const w = 512, h = 512, c = sheet(w, h);
   c.fillStyle = wall;
   c.fillRect(0, 0, w, h);
-  c.fillStyle = '#6a4a32';
-  c.fillRect(0, 360, w, 152);
-  c.fillStyle = '#4a3222';
-  c.fillRect(0, 360, w, 8);
-  grain(c, w, h, seed, 2200, 0.07, 0.08);
+  // 细竖条复古壁纸纹
+  c.fillStyle = stripe;
+  for (let x = 0; x < w; x += 24) c.fillRect(x, 0, 6, 356);
+  // 顶部白色石膏线
+  c.fillStyle = '#f2ece0';
+  c.fillRect(0, 0, w, 20);
+  c.fillStyle = 'rgba(42,32,20,0.22)';
+  c.fillRect(0, 20, w, 4);
+  // 下部深木护墙板与压条
+  c.fillStyle = '#6e4e34';
+  c.fillRect(0, 356, w, 156);
+  c.fillStyle = '#483220';
+  c.fillRect(0, 356, w, 8);
+  for (let x = 0; x < w; x += 64) {
+    c.strokeStyle = '#4f3724';
+    c.lineWidth = 3;
+    c.strokeRect(x + 8, 374, 48, 122);
+  }
+  grain(c, w, h, seed, 2400, 0.07, 0.08);
   return canvasMap(c, textures, 2, 2);
 }
 
+// 外围荒漠砂土贴图（避免在非 paintTownFloor 画布调用 arc/ellipse）
+function desertGroundSkin(seed, textures) {
+  const w = 512, h = 512, c = sheet(w, h), r = randomSource(seed);
+  c.fillStyle = '#c8aa7a';
+  c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) {
+    const px = r() * w, py = r() * h, rad = 24 + r() * 88;
+    const g = c.createRadialGradient(px, py, 2, px, py, rad);
+    g.addColorStop(0, r() > 0.5 ? 'rgba(164,126,76,0.18)' : 'rgba(232,210,168,0.16)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+  }
+  grain(c, w, h, seed + 41, 6500, 0.10, 0.11);
+  return canvasMap(c, textures, 14, 14);
+}
+
+// 1024x1024 烘培式小镇地面贴图（严格保持 1024x1024 与世界坐标圆，满足 verify-nuketown 断言）
 function paintTownFloor(solids, bounds, textures) {
   const w = 1024, h = 1024, c = sheet(w, h), r = randomSource(808);
   const dx = bounds.maxX - bounds.minX, dz = bounds.maxZ - bounds.minZ;
   const sx = w / dx, sz = h / dz;
   const toX = wx => (wx - bounds.minX) * sx;
   const toZ = wz => (wz - bounds.minZ) * sz;
-  c.fillStyle = '#4e7836';
+
+  // 1. 1950s 美式修剪条纹草坪
+  c.fillStyle = '#537d3b';
   c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 12000; i++) {
-    c.fillStyle = r() > 0.5 ? 'rgba(92,132,54,0.28)' : 'rgba(40,72,26,0.22)';
+  for (let i = 0; i < 32; i++) {
+    c.fillStyle = i % 2 ? 'rgba(104,148,62,0.18)' : 'rgba(42,74,28,0.14)';
+    c.fillRect(i * (w / 32), 0, w / 32, h);
+  }
+  for (let i = 0; i < 14000; i++) {
+    c.fillStyle = r() > 0.5 ? 'rgba(96,138,56,0.30)' : 'rgba(38,68,24,0.24)';
     c.fillRect(r() * w, r() * h, 1 + r() * 3, 2 + r() * 4);
   }
+
+  // 2. 回车岛人行道与沥青道路（严格世界圆：radius*sx, radius*sz）
   const P = NUKE_PARAMS;
   const fillWorldCircle = (radius, fill) => {
     c.fillStyle = fill;
     c.beginPath();
-    // Canvas is square while the playable bounds are not; map X/Z independently
-    // so the painted cul-de-sac stays a world-space circle.
     c.ellipse(toX(0), toZ(0), radius * sx, radius * sz, 0, 0, Math.PI * 2);
     c.fill();
   };
-  fillWorldCircle(P.sidewalkR, '#8d8a82');
-  fillWorldCircle(P.culDeSacR, '#4c4e50');
-  c.fillStyle = '#4c4e50';
+  fillWorldCircle(P.sidewalkR, '#b4aea2');
+  fillWorldCircle(P.culDeSacR, '#484b4f');
+
+  // 西侧停车湾与进场车道沥青
+  c.fillStyle = '#484b4f';
   c.fillRect(toX(P.parking.x0), toZ(P.parking.z0), (P.parking.x1 - P.parking.x0) * sx, (P.parking.z1 - P.parking.z0) * sz);
   c.fillRect(toX(-P.roadHalfW), toZ(P.parking.z0), P.roadHalfW * sx, (P.parking.z1 - P.parking.z0) * sz);
-  c.fillStyle = '#cfc6b0';
-  c.fillRect(toX(-1.1), toZ(-P.sidewalkR - 0.15), 2.2 * sx, 1.3 * sz);
-  c.fillRect(toX(-1.1), toZ(P.sidewalkR - 1.15), 2.2 * sx, 1.3 * sz);
+
+  // 沥青碎石噪点与浅色车道标线
+  for (let i = 0; i < 5500; i++) {
+    const px = toX(-P.sidewalkR + r() * (P.sidewalkR * 2));
+    const py = toZ(-P.sidewalkR + r() * (P.sidewalkR * 2));
+    const wx = px / sx + bounds.minX, wz = py / sz + bounds.minZ;
+    if (wx * wx + wz * wz <= P.culDeSacR * P.culDeSacR || (wx >= P.parking.x0 && wx <= P.parking.x1 && wz >= P.parking.z0 && wz <= P.parking.z1)) {
+      const v = 54 + Math.floor(r() * 44);
+      c.fillStyle = `rgba(${v},${v + 2},${v + 4},0.34)`;
+      c.fillRect(px, py, 1.5 + r() * 2, 1.5 + r() * 2);
+    }
+  }
+  // 停车湾白色车位线与道路双黄线
+  c.fillStyle = 'rgba(232,226,204,0.62)';
+  c.fillRect(toX(-16.6), toZ(-3.95), 5.6 * sx, 0.16 * sz);
+  c.fillRect(toX(-16.6), toZ(3.79), 5.6 * sx, 0.16 * sz);
+  c.fillStyle = 'rgba(222,184,74,0.62)';
+  c.fillRect(toX(-16.4), toZ(-0.18), 7.2 * sx, 0.12 * sz);
+  c.fillRect(toX(-16.4), toZ(0.06), 7.2 * sx, 0.12 * sz);
+
+  // 3. 通往车库的混凝土车道 + 前门步石步道 + 后院露台地坪
+  c.fillStyle = '#aba69a';
+  // 绿屋车库车道（西侧）与黄屋车库车道（东侧）
+  c.fillRect(toX(-13.4), toZ(-11.4), 6.0 * sx, 5.2 * sz);
+  c.fillRect(toX(7.4), toZ(6.2), 6.0 * sx, 5.2 * sz);
+  // 前门步石
+  c.fillStyle = '#cbc3b0';
+  c.fillRect(toX(-1.35), toZ(-P.sidewalkR - 0.15), 2.7 * sx, 1.5 * sz);
+  c.fillRect(toX(-1.35), toZ(P.sidewalkR - 1.35), 2.7 * sx, 1.5 * sz);
+  // 后院混凝土露台
+  c.fillStyle = '#a49e90';
+  c.fillRect(toX(-3.2), toZ(-22.2), 6.4 * sx, 2.4 * sz);
+  c.fillRect(toX(-3.2), toZ(19.8), 6.4 * sx, 2.4 * sz);
+  // 住宅室内木地板与车库水泥地
   for (const house of [P.houses.green, P.houses.yellow]) {
-    c.fillStyle = '#8a7358';
+    c.fillStyle = '#8b7254';
     c.fillRect(toX(house.x0), toZ(house.z0), (house.x1 - house.x0) * sx, (house.z1 - house.z0) * sz);
-    c.fillStyle = '#6e6a64';
+    c.fillStyle = '#73706a';
     c.fillRect(toX(house.garage.x0), toZ(house.garage.z0), (house.garage.x1 - house.garage.x0) * sx, (house.garage.z1 - house.garage.z0) * sz);
   }
-  c.fillStyle = 'rgba(48,108,142,0.28)';
-  c.fillRect(toX(-8), toZ(22.6), 16 * sx, 0.38 * sz);
-  c.fillStyle = 'rgba(156,72,54,0.28)';
-  c.fillRect(toX(-8), toZ(-22.98), 16 * sx, 0.38 * sz);
+
+  // 4. 双方出生辅助识别线（淡蓝 / 淡红）
+  c.fillStyle = 'rgba(56,122,158,0.34)';
+  c.fillRect(toX(-7.5), toZ(22.9), 15 * sx, 0.34 * sz);
+  c.fillStyle = 'rgba(168,72,54,0.34)';
+  c.fillRect(toX(-7.5), toZ(-23.24), 15 * sx, 0.34 * sz);
+
+  // 5. 贴地接触软阴影 AO（对齐 world.js deckSkin，支持旋转车辆与斜围栏）
   for (const b of solids.filter(s => s.bottom <= 0.05 && s.top >= 0.45 && !s.walkSurface)) {
-    c.fillStyle = 'rgba(30,28,18,0.16)';
-    c.fillRect(toX(b.x - b.w * 0.5), toZ(b.z - b.d * 0.5), b.w * sx, b.d * sz);
+    if (b.w > 30 || b.d > 40) continue; // 跳过外围隐形空气墙
+    const yaw = b.yaw || 0, cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, e]) => {
+      const ox = a * b.w * 0.5, oz = e * b.d * 0.5;
+      return [toX(b.x + ox * cos + oz * sin), toZ(b.z + oz * cos - ox * sin)];
+    });
+    c.shadowColor = 'rgba(20,18,12,0.50)';
+    c.shadowBlur = 9;
+    c.shadowOffsetX = 3;
+    c.shadowOffsetY = 3;
+    c.fillStyle = 'rgba(26,24,18,0.30)';
+    c.beginPath();
+    pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    c.fill();
+    c.shadowOffsetX = c.shadowOffsetY = c.shadowBlur = 0;
   }
   return canvasMap(c, textures);
 }
@@ -235,6 +355,7 @@ export function buildNuketownWorld(scene) {
   const solids = [];
   const vents = [];
   const batches = new Map();
+  const cylBatches = new Map();
   const materials = new Map();
   const textures = [];
   const geometries = [];
@@ -243,39 +364,46 @@ export function buildNuketownWorld(scene) {
   const {bounds, wallT, floor1Ceil, upperBot, upperTop, ceil2Bot, ceil2Top} = P;
 
   const cube = new T.BoxGeometry(1, 1, 1);
-  const cyl = new T.CylinderGeometry(0.5, 0.5, 1, 12);
+  const cyl = new T.CylinderGeometry(0.5, 0.5, 1, 14);
   geometries.push(cube, cyl);
   const unit = new T.Object3D();
   const axisY = new T.Vector3(0, 1, 0);
 
-  const greenTex = headless ? null : sidingSkin(101, '#3f8f78', textures);
-  const yellowTex = headless ? null : sidingSkin(202, '#d2b24a', textures);
-  const creamTex = headless ? null : sidingSkin(303, '#d8d0be', textures);
+  const greenTex = headless ? null : sidingSkin(101, '#41967e', textures);
+  const yellowTex = headless ? null : sidingSkin(202, '#d8b74e', textures);
+  const creamTex = headless ? null : sidingSkin(303, '#ded5c2', textures);
   const roofTex = headless ? null : shingleSkin(404, textures);
-  const woodTex = headless ? null : plankSkin(505, '#8a6a45', textures, 8);
-  const woodDarkTex = headless ? null : plankSkin(606, '#5a4330', textures, 8);
-  const asphaltTex = headless ? null : asphaltSkin(textures);
-  const grassTex = headless ? null : grassSkin(textures);
-  const interiorGreenTex = headless ? null : interiorSkin(707, '#d9cbb0', textures);
-  const interiorYellowTex = headless ? null : interiorSkin(808, '#e2d3a8', textures);
+  const woodTex = headless ? null : plankSkin(505, '#8e6d47', textures, 8);
+  const woodDarkTex = headless ? null : plankSkin(606, '#5c4430', textures, 8);
+  const crateTex = headless ? null : crateSkin(616, textures);
+  const brickTex = headless ? null : brickSkin(677, textures);
+  const desertTex = headless ? null : desertGroundSkin(717, textures);
+  const interiorGreenTex = headless ? null : interiorSkin(707, '#e2d7be', 'rgba(130,174,158,0.22)', textures);
+  const interiorYellowTex = headless ? null : interiorSkin(808, '#eadbb4', 'rgba(204,174,98,0.24)', textures);
 
   function mat(col, opts = {}) {
     if (typeof col !== 'string') return col;
     const skin = opts.skin || 'cream';
-    const key = `${col}_${skin}_${opts.noMap ? 'n' : 'm'}_${opts.metal || 0}_${opts.rough ?? 0.88}`;
+    const r = Math.round((opts.rough ?? 0.88) * 10) / 10;
+    const mVal = Math.round((opts.metal ?? 0.04) * 10) / 10;
+    const key = `${col}_${skin}_${opts.noMap ? 'n' : 'm'}_${mVal}_${r}_${opts.emissive || ''}`;
     if (!materials.has(key)) {
       const mapTable = {
         green: greenTex, yellow: yellowTex, cream: creamTex, roof: roofTex,
-        wood: woodTex, woodDark: woodDarkTex, asphalt: asphaltTex, grass: grassTex,
+        wood: woodTex, woodDark: woodDarkTex, crate: crateTex, brick: brickTex,
         interiorG: interiorGreenTex, interiorY: interiorYellowTex,
       };
-      const m = new T.MeshStandardMaterial({
+      const cfg = {
         color: col,
         map: opts.noMap ? null : (mapTable[skin] || creamTex),
-        roughness: opts.rough ?? 0.88,
-        metalness: opts.metal ?? 0.04,
-      });
-      materials.set(key, m);
+        roughness: r,
+        metalness: mVal,
+      };
+      if (opts.emissive) {
+        cfg.emissive = new T.Color(opts.emissive);
+        cfg.emissiveIntensity = opts.emissiveIntensity ?? 1.25;
+      }
+      materials.set(key, new T.MeshStandardMaterial(cfg));
     }
     return materials.get(key);
   }
@@ -292,16 +420,41 @@ export function buildNuketownWorld(scene) {
     batches.get(m).push(unit.matrix.clone());
   }
 
+  function putCyl(x, y, z, diam, height, color, quat = null, opts = {}) {
+    if (headless) return;
+    const m = mat(color, opts);
+    if (!cylBatches.has(m)) cylBatches.set(m, []);
+    unit.position.set(x, y, z);
+    unit.scale.set(diam, height, diam);
+    unit.quaternion.identity();
+    if (quat) unit.quaternion.copy(quat);
+    unit.updateMatrix();
+    cylBatches.get(m).push(unit.matrix.clone());
+  }
+
   function putEuler(x, y, z, w, h, d, color, rx, ry, rz, opts = {}) {
     const q = new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ'));
     put(x, y, z, w, h, d, color, q, opts);
+  }
+
+  function beam(a, b, r, color, depth = r, opts = {noMap: true, rough: 0.55, metal: 0.35}) {
+    if (headless) return;
+    const v = new T.Vector3(...b).sub(new T.Vector3(...a));
+    const len = v.length();
+    if (len < 1e-4) return;
+    put(
+      (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5,
+      r, len, depth, color,
+      new T.Quaternion().setFromUnitVectors(axisY, v.normalize()),
+      opts,
+    );
   }
 
   function windowFrame(x, y, z, w, h, alongX, opts) {
     const t = 0.07, d = 0.08;
     const frameExtra = {material: 'wood', style: 'trim'};
     const addFrame = (px, py, pz, pw, ph, pd) => {
-      put(px, py, pz, pw, ph, pd, '#efe6d2', null, opts);
+      put(px, py, pz, pw, ph, pd, '#f2ead8', null, opts);
       solid(px, pz, pw, pd, py - ph * 0.5, py + ph * 0.5, frameExtra);
     };
     if (alongX) {
@@ -368,15 +521,37 @@ export function buildNuketownWorld(scene) {
       const bot = Math.max(0, +(top - 0.32).toFixed(3));
       const cz = zStart + dir * ((i - 0.5) * run);
       block(cx, cz, width, run + 0.02, bot, top, col, {walkSurface: true, material: 'wood', style: 'ramp'}, opts);
+      put(cx, top + 0.008, cz - dir * (run * 0.44), width - 0.06, 0.016, 0.045, '#ead8b4', null, {noMap: true, rough: 0.7});
     }
   }
 
   function stairsAlongX(cz, xStart, dir, width, steps, rise, run, baseY, col, opts) {
+    const halfW = width * 0.5;
     for (let i = 1; i <= steps; i++) {
       const top = +(baseY + i * rise).toFixed(3);
       const bot = Math.max(0, +(top - 0.32).toFixed(3));
       const cx = xStart + dir * ((i - 0.5) * run);
       block(cx, cz, run + 0.02, width, bot, top, col, {walkSurface: true, material: 'wood', style: 'ramp'}, opts);
+      put(cx - dir * (run * 0.44), top + 0.008, cz, 0.045, 0.016, width - 0.06, '#efe2c4', null, {noMap: true, rough: 0.7});
+      if (i % 4 === 2) {
+        for (const dz of [-halfW + 0.04, halfW - 0.04]) {
+          put(cx, top + 0.46, cz + dz, 0.055, 0.92, 0.055, '#f2ead8', null, {noMap: true, rough: 0.8});
+        }
+      }
+    }
+    const endX = xStart + dir * (steps * run);
+    // 外楼梯斜向木纵梁、白色护栏扶手与底部支撑木柱
+    for (const dz of [-halfW + 0.04, halfW - 0.04]) {
+      beam([xStart, baseY + 0.14, cz + dz], [endX, baseY + steps * rise + 0.06, cz + dz], 0.07, '#6d4e34', 0.15);
+      beam([xStart, baseY + 0.98, cz + dz], [endX, baseY + steps * rise + 0.92, cz + dz], 0.055, '#f2ead8', 0.055);
+      beam([xStart, baseY + 0.56, cz + dz], [endX, baseY + steps * rise + 0.50, cz + dz], 0.032, '#e2d8c4', 0.032);
+    }
+    for (const frac of [0.48, 0.88]) {
+      const px = xStart + dir * steps * run * frac;
+      const py = baseY + steps * rise * frac - 0.18;
+      for (const dz of [-halfW + 0.10, halfW - 0.10]) {
+        put(px, py * 0.5, cz + dz, 0.11, py, 0.11, '#7a5a3c', null, {skin: 'woodDark'});
+      }
     }
   }
 
@@ -386,13 +561,15 @@ export function buildNuketownWorld(scene) {
 
   function buildHouse(H) {
     const green = H.id === 'green';
-    const siding = green ? '#d7efe6' : '#f0e0a0';
+    const siding = green ? '#d7efe6' : '#f2e2a4';
+    const shutterCol = green ? '#27594b' : '#7b4c28';
     const skin = green ? 'green' : 'yellow';
     const inSkin = green ? 'interiorG' : 'interiorY';
-    const inCol = green ? '#efe6d4' : '#f3e6c0';
+    const inCol = green ? '#efe6d4' : '#f4e7c2';
     const opts = {skin};
     const inOpts = {skin: inSkin};
     const woodOpts = {skin: 'wood'};
+    const trimOpt = {noMap: true, rough: 0.78};
     const x0 = H.x0, x1 = H.x1, z0 = H.z0, z1 = H.z1;
     const frontZ = H.frontSign > 0 ? z1 : z0;
     const backZ = H.frontSign > 0 ? z0 : z1;
@@ -439,13 +616,14 @@ export function buildNuketownWorld(scene) {
       {a: gcx - 0.7, b: gcx + 0.7, sill: P.winSill, head: P.winHead},
     ], siding, opts, wallExtra);
     boxRange(garage.x0, garage.x1, garage.z0, garage.z1, 2.72, 2.92, '#cfc6b4', {material: 'stone', style: 'wall'}, {skin: 'cream'});
-    // Reference garages are open: paint a rolled-up door under the header.
-    // The 2.90 x 2.42 opening stays visually and physically clear at player height.
+    // 车库白色檐口压边与顶盖
+    put(gcx, 2.94, gcz, (garage.x1 - garage.x0) + 0.34, 0.14, (garage.z1 - garage.z0) + 0.34, '#f2ead8', null, trimOpt);
+    // 卷起车库门扇（保留 2.90x2.42 可走净空，满足 verify-nuketown 断言）
     const doorX = garageOuterX + (green ? -0.05 : 0.05);
-    put(doorX, 2.30, gcz, 0.10, 0.20, 2.62, '#efe8d8', null, woodOpts);
+    put(doorX, 2.30, gcz, 0.10, 0.20, 2.62, '#f2ead8', null, woodOpts);
     put(doorX, 2.18, gcz, 0.08, 0.06, 2.58, '#d8c8a0', null, woodOpts);
-    put(doorX, 1.21, garageDoorZ0 - 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, {noMap: true});
-    put(doorX, 1.21, garageDoorZ1 + 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, {noMap: true});
+    put(doorX, 1.21, garageDoorZ0 - 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, trimOpt);
+    put(doorX, 1.21, garageDoorZ1 + 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, trimOpt);
     solid(doorX, gcz, 0.10, 2.62, 2.20, 2.40, {material: 'wood', style: 'trim'});
     solid(doorX, gcz, 0.08, 2.58, 2.15, 2.21, {material: 'wood', style: 'trim'});
     for (const trackZ of [garageDoorZ0 - 0.05, garageDoorZ1 + 0.05]) solid(doorX, trackZ, 0.06, 0.08, 0, 2.42, {material: 'metal', style: 'trim'});
@@ -453,7 +631,6 @@ export function buildNuketownWorld(scene) {
     // 室内隔墙：前厅 / 厨餐 / 后厅，留门洞
     const midZ = (z0 + z1) * 0.5;
     const splitZ = green ? midZ + 0.35 : midZ - 0.35;
-    // 对齐引擎导航格心（step=0.9），避免踏步落在格缝上导致 AI 无法上楼。
     const stairX = green ? 4.65 : -5.25;
     wallAlongXWithOpenings(x0 + wallT, x1 - wallT, splitZ, 0.18, 0, floor1Ceil, [
       {a: cx - 0.9, b: cx + 0.9, sill: 0, head: P.doorH},
@@ -464,10 +641,10 @@ export function buildNuketownWorld(scene) {
       green ? z0 + wallT : splitZ, green ? splitZ : z1 - wallT,
       partX, 0.18, 0, floor1Ceil,
       [{a: (green ? z0 : splitZ) + 1.1, b: (green ? z0 : splitZ) + 1.1 + P.doorW, sill: 0, head: P.doorH}],
-      inCol, inOpts, wallExtra
+      inCol, inOpts, wallExtra,
     );
 
-    // 室内楼梯：从后厅沿隔墙升到 2F
+    // 室内楼梯
     const stairDir = green ? 1 : -1;
     const stairStart = green ? z0 + 1.15 : z1 - 1.15;
     stairsAlongZ(stairX, stairStart, stairDir, P.stairWidth, P.stairSteps, P.stairRise, P.stairRun, 0, '#c4a57a', woodOpts);
@@ -476,7 +653,6 @@ export function buildNuketownWorld(scene) {
     // 2F 楼板，楼梯井开洞
     const well0 = Math.min(stairStart, stairEnd) - 0.10;
     const well1 = Math.max(stairStart, stairEnd) + 0.10;
-    // 井口外扩超过导航半径 0.32，避免格心在梯井里却踩到二楼楼板高度。
     const wellX0 = stairX - P.stairWidth * 0.5 - 0.36;
     const wellX1 = stairX + P.stairWidth * 0.5 + 0.36;
     boxRange(x0 + wallT, wellX0, z0 + wallT, z1 - wallT, upperBot, upperTop, '#cbb892', floorExtra, woodOpts);
@@ -499,7 +675,6 @@ export function buildNuketownWorld(scene) {
       {a: backDoorA, b: backDoorB, sill: upperTop, head: upperTop + P.doorH},
       {a: win1A, b: win1B, sill: upperTop + P.winSill, head: upperTop + P.winHead},
     ], siding, opts, wallExtra);
-    // 2F 侧墙开口在外楼梯平台处统一开洞，见下方侧阳台
     wallAlongZWithOpenings(z0, z1, houseGarageX, wallT, upperTop, ceil2Bot, [
       {a: gcz - 0.7, b: gcz + 0.7, sill: upperTop + P.winSill, head: upperTop + P.winHead},
     ], siding, opts, wallExtra);
@@ -511,7 +686,7 @@ export function buildNuketownWorld(scene) {
       {a: stairX - P.stairWidth * 0.5 - 0.08, b: stairX + P.stairWidth * 0.5 + 0.08, sill: upperTop, head: ceil2Bot},
     ], inCol, inOpts, wallExtra);
 
-    // 侧院外楼梯靠街面，避开室内梯井；2F 侧门开向实楼板而不是楼梯洞。
+    // 侧院外楼梯与二层侧平台
     const sideX = green ? x1 : x0;
     const sideOut = green ? 1 : -1;
     const extZ = green ? frontZ - 1.92 : frontZ + 1.92;
@@ -525,28 +700,73 @@ export function buildNuketownWorld(scene) {
       {a: extZ - 0.86, b: extZ + 0.86, sill: upperTop, head: upperTop + P.doorH},
       {a: (z0 + z1) * 0.5 - 0.75, b: (z0 + z1) * 0.5 + 0.75, sill: upperTop + P.winSill, head: upperTop + P.winHead},
     ], siding, opts, wallExtra);
-    boxRange(landX0, landX1, extZ - 0.92, extZ - 0.84, upperTop, upperTop + 0.92, '#d8c8a0', woodExtra, woodOpts);
-    boxRange(landX0, landX1, extZ + 0.84, extZ + 0.92, upperTop, upperTop + 0.92, '#d8c8a0', woodExtra, woodOpts);
+    boxRange(landX0, landX1, extZ - 0.92, extZ - 0.84, upperTop, upperTop + 0.92, '#f0e6d2', woodExtra, woodOpts);
+    boxRange(landX0, landX1, extZ + 0.84, extZ + 0.92, upperTop, upperTop + 0.92, '#f0e6d2', woodExtra, woodOpts);
+    // 平台下方支撑木柱
+    for (const pz of [extZ - 0.82, extZ + 0.82]) {
+      put(green ? landX1 - 0.08 : landX0 + 0.08, upperBot * 0.5, pz, 0.14, upperBot, 0.14, '#7a5a3c', null, {skin: 'woodDark'});
+    }
 
-    // 后院阳台，服务原版二楼后门视线
+    // 后院阳台
     const balcZ0 = green ? backZ - 1.55 : backZ;
     const balcZ1 = green ? backZ : backZ + 1.55;
     const balcX0 = backDoorA - 0.35, balcX1 = backDoorB + 1.15;
     boxRange(balcX0, balcX1, balcZ0, balcZ1, upperBot, upperTop, '#b08958', floorExtra, woodOpts);
-    boxRange(balcX0, balcX1, green ? balcZ0 : balcZ1 - 0.08, green ? balcZ0 + 0.08 : balcZ1, upperTop, upperTop + 0.92, '#d8c8a0', woodExtra, woodOpts);
+    boxRange(balcX0, balcX1, green ? balcZ0 : balcZ1 - 0.08, green ? balcZ0 + 0.08 : balcZ1, upperTop, upperTop + 0.92, '#f0e6d2', woodExtra, woodOpts);
+    for (const bx of [balcX0 + 0.12, balcX1 - 0.12]) {
+      put(bx, upperBot * 0.5, green ? balcZ0 + 0.12 : balcZ1 - 0.12, 0.14, upperBot, 0.14, '#f0e6d2', null, trimOpt);
+    }
 
-    // 双坡屋顶（视觉）；檐口实体防止走上屋面
-    const roofCol = '#5c5a56';
+    // 双坡屋顶 + 白色檐口封板 + 封闭山墙三角端头（消除空洞感）
+    const roofCol = '#52504c';
     const roofOpts = {skin: 'roof'};
-    const houseW = (x1 - x0) + 0.55, houseD = (z1 - z0) + 0.55;
+    const houseW = (x1 - x0) + 0.85, houseD = (z1 - z0) + 0.85;
     const midZHouse = (z0 + z1) * 0.5;
-    const pitch = 0.38;
-    const slope = houseD * 0.52;
-    putEuler(cx, P.eaveY + 0.62, midZHouse - houseD * 0.22, houseW, 0.11, slope, roofCol, -pitch, 0, 0, roofOpts);
-    putEuler(cx, P.eaveY + 0.62, midZHouse + houseD * 0.22, houseW, 0.11, slope, roofCol, pitch, 0, 0, roofOpts);
-    put(cx, P.eaveY + 1.18, midZHouse, houseW * 0.96, 0.10, 0.20, '#4a4844', null, roofOpts);
+    const pitch = 0.36;
+    const slope = houseD * 0.54;
+    putEuler(cx, P.eaveY + 0.64, midZHouse - houseD * 0.23, houseW, 0.14, slope, roofCol, -pitch, 0, 0, roofOpts);
+    putEuler(cx, P.eaveY + 0.64, midZHouse + houseD * 0.23, houseW, 0.14, slope, roofCol, pitch, 0, 0, roofOpts);
+    put(cx, P.eaveY + 1.24, midZHouse, houseW * 0.98, 0.14, 0.24, '#3e3c39', null, roofOpts);
     boxRange(x0 - 0.2, x1 + 0.2, z0 - 0.2, z1 + 0.2, ceil2Top, P.eaveY + 0.12, roofCol, {material: 'stone', style: 'wall'}, roofOpts);
+    // 白色檐口封板、层间腰线与四角竖向白色包角木饰条
+    put(cx, P.eaveY + 0.04, z0 - 0.24, houseW, 0.18, 0.10, '#f4ede0', null, trimOpt);
+    put(cx, P.eaveY + 0.04, z1 + 0.24, houseW, 0.18, 0.10, '#f4ede0', null, trimOpt);
+    put(cx, upperTop - 0.06, frontZ + H.frontSign * 0.15, (x1 - x0) + 0.16, 0.14, 0.06, '#f4ede0', null, trimOpt);
+    put(cx, upperTop - 0.06, backZ - H.frontSign * 0.15, (x1 - x0) + 0.16, 0.14, 0.06, '#f4ede0', null, trimOpt);
+    for (const cornerX of [x0, x1]) {
+      for (const cornerZ of [z0, z1]) {
+        put(cornerX, ceil2Top * 0.5, cornerZ, 0.34, ceil2Top + 0.08, 0.34, '#f4ede0', null, trimOpt);
+      }
+    }
+    // 真实三角山墙封闭面（严丝合缝贴于双坡屋顶下缘，绝不穿模）
+    if (!headless) {
+      const halfSpan = (z1 - z0) * 0.5 - 0.05;
+      const apexY = P.eaveY + 1.18;
+      const baseY = P.eaveY + 0.02;
+      const gableGeo = new T.BufferGeometry();
+      const verts = [];
+      for (const gx of [x0 + 0.04, x1 - 0.04]) {
+        const s = gx === x0 + 0.04 ? -1 : 1;
+        verts.push(
+          gx, baseY, midZHouse - halfSpan,
+          gx, baseY, midZHouse + halfSpan,
+          gx, apexY, midZHouse,
+          gx, baseY, midZHouse + halfSpan,
+          gx, baseY, midZHouse - halfSpan,
+          gx, apexY, midZHouse,
+        );
+        void s;
+      }
+      gableGeo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+      gableGeo.computeVertexNormals();
+      geometries.push(gableGeo);
+      const gableMesh = new T.Mesh(gableGeo, mat(siding, {noMap: true, rough: 0.86}));
+      gableMesh.castShadow = true;
+      gableMesh.receiveShadow = true;
+      scene.add(gableMesh);
+    }
 
+    // 窗户木框（含碰撞中挺，严格保持 verify-four-map-occlusion 断言）+ 紧贴实墙的装饰百叶窗
     const fy1 = (0 + P.winSill + P.winHead) * 0.5;
     const fy2 = upperTop + (P.winSill + P.winHead) * 0.5;
     const wh = P.winHead - P.winSill;
@@ -556,14 +776,33 @@ export function buildNuketownWorld(scene) {
       windowFrame((win1A + win1B) * 0.5, fy2, wz, win1B - win1A, wh, true, opts);
     }
     windowFrame((win2A + win2B) * 0.5, fy2, frontZ, win2B - win2A, wh, true, opts);
+    // 紧贴外墙实墙体的 1950s 百叶窗饰板（外移仅 0.03m，位于实墙面外侧，不挡窗洞）
+    const shZ = frontZ + H.frontSign * (wallT * 0.5 + 0.025);
+    for (const [wa, wb] of [[win1A, win1B], [win2A, win2B]]) {
+      for (const wy of [fy1, fy2]) {
+        put(wa - 0.24, wy, shZ, 0.34, wh + 0.06, 0.04, shutterCol, null, trimOpt);
+        put(wb + 0.24, wy, shZ, 0.34, wh + 0.06, 0.04, shutterCol, null, trimOpt);
+      }
+    }
 
-    // 烟囱 / 门廊柱
-    block(green ? x1 - 1.3 : x0 + 1.3, backZ + (green ? 0.8 : -0.8), 0.55, 0.55, ceil2Top, P.ridgeY + 0.4, '#8a5a42', wallExtra, {skin: 'cream'});
+    // 红砖烟囱与烟囱帽
+    const chimX = green ? x1 - 1.3 : x0 + 1.3;
+    const chimZ = backZ + (green ? 0.8 : -0.8);
+    block(chimX, chimZ, 0.55, 0.55, ceil2Top, P.ridgeY + 0.4, '#b8765a', wallExtra, {skin: 'brick'});
+    put(chimX, P.ridgeY + 0.46, chimZ, 0.68, 0.10, 0.68, '#d4cabe', null, trimOpt);
+    put(chimX, P.ridgeY + 0.62, chimZ, 0.26, 0.24, 0.26, '#8e5540', null, trimOpt);
+
+    // 前门廊（带白色门廊柱、挑檐饰板、暖光门廊灯与门前踏步）
     const porchZ = frontZ + (green ? 0.85 : -0.85);
-    block(doorA - 0.15, porchZ, 0.16, 0.16, 0, 2.35, '#efe6d2', woodExtra, woodOpts);
-    block(doorB + 0.15, porchZ, 0.16, 0.16, 0, 2.35, '#efe6d2', woodExtra, woodOpts);
-    put(cx, 2.42, porchZ, P.doorW + 1.1, 0.12, 1.5, '#d8c8a4', null, woodOpts);
+    block(doorA - 0.15, porchZ, 0.16, 0.16, 0, 2.35, '#f4ede0', woodExtra, trimOpt);
+    block(doorB + 0.15, porchZ, 0.16, 0.16, 0, 2.35, '#f4ede0', woodExtra, trimOpt);
+    put(cx, 2.42, porchZ, P.doorW + 1.1, 0.12, 1.5, '#f4ede0', null, trimOpt);
+    put(cx, 2.52, porchZ, P.doorW + 1.24, 0.08, 1.62, roofCol, null, roofOpts);
     solid(cx, porchZ, P.doorW + 1.1, 1.5, 2.36, 2.48, {material: 'wood', style: 'trim'});
+    // 门廊暖灯与室内吸顶灯（视觉发光灯罩）
+    put(cx, 2.32, porchZ, 0.24, 0.10, 0.24, '#fff6dc', null, {noMap: true, emissive: '#ffdf9a', emissiveIntensity: 1.5});
+    put(cx, floor1Ceil - 0.06, midZ, 0.62, 0.06, 0.62, '#fff4d6', null, {noMap: true, emissive: '#ffe4a8', emissiveIntensity: 1.3});
+    put(cx, ceil2Bot - 0.06, midZ, 0.62, 0.06, 0.62, '#fff4d6', null, {noMap: true, emissive: '#ffe4a8', emissiveIntensity: 1.3});
 
     return {cx, frontZ, backZ, stairX, stairStart, stairDir, stairEnd, extZ, balcX0, balcX1, balcZ0, balcZ1, gcx, gcz, garageOuterX};
   }
@@ -571,22 +810,24 @@ export function buildNuketownWorld(scene) {
   const greenInfo = buildHouse(P.houses.green);
   const yellowInfo = buildHouse(P.houses.yellow);
 
-  // 白色尖桩栅栏（折线轮廓，对照论文 enclosure）
+  // 白色尖桩栅栏（折线轮廓，保持碰撞不变，增加立柱与上下横档层次）
   function picketRun(x0, z0, x1, z1, h = P.fenceH) {
     const dx = x1 - x0, dz = z1 - z0;
     const len = Math.hypot(dx, dz);
     if (len < 0.2) return;
     const yaw = Math.atan2(dx, dz);
     const cx = (x0 + x1) * 0.5, cz = (z0 + z1) * 0.5;
-    block(cx, cz, 0.10, len, 0, h, '#f3efe4', {yaw, material: 'wood', style: 'wall'}, {skin: 'cream', noMap: true});
+    const q = new T.Quaternion().setFromAxisAngle(axisY, yaw);
+    block(cx, cz, 0.10, len, 0, h, '#f2eee4', {yaw, material: 'wood', style: 'wall'}, {noMap: true, rough: 0.84});
     if (!headless) {
-      const n = Math.max(2, Math.round(len / 0.22));
+      const n = Math.max(2, Math.round(len / 0.26));
       for (let i = 0; i <= n; i++) {
         const t = i / n;
-        put(x0 + dx * t, h * 0.52, z0 + dz * t, 0.06, h * 0.98, 0.06, '#f7f3ea', null, {noMap: true});
-        put(x0 + dx * t, h + 0.05, z0 + dz * t, 0.05, 0.12, 0.05, '#f7f3ea', null, {noMap: true});
+        const px = x0 + dx * t, pz = z0 + dz * t;
+        put(px, h + 0.05, pz, 0.06, 0.11, 0.06, '#faf6ee', null, {noMap: true, rough: 0.82});
       }
-      put(cx, h * 0.78, cz, 0.08, 0.06, len, '#f3efe4', new T.Quaternion().setFromAxisAngle(axisY, yaw), {noMap: true});
+      put(cx, h * 0.80, cz, 0.12, 0.06, len, '#e6e0d2', q, {noMap: true, rough: 0.84});
+      put(cx, h * 0.25, cz, 0.12, 0.06, len, '#e6e0d2', q, {noMap: true, rough: 0.84});
     }
   }
   function privacyRun(x0, z0, x1, z1) {
@@ -608,97 +849,161 @@ export function buildNuketownWorld(scene) {
   ];
   for (let i = 0; i < fence.length; i++) {
     const a = fence[i], b = fence[(i + 1) % fence.length];
-    // 停车湾西口保持封闭；南北后院各留步行缺口给出生后绕屋
     const midZ = (a[1] + b[1]) * 0.5, midX = (a[0] + b[0]) * 0.5;
     if (Math.abs(midZ) > 24.4 && Math.abs(midX) < 1.4) continue;
     picketRun(a[0], a[1], b[0], b[1]);
   }
-  // 出生缺口两侧补短栏，避免直接对穿
   picketRun(-8.6, -24.85, -1.5, -24.85);
   picketRun(1.5, -24.85, 8.9, -24.85);
   picketRun(-7.8, 24.85, -1.5, 24.85);
   picketRun(1.5, 24.85, 8.6, 24.85);
 
-  // 院内隔栏：车库侧木栅、前院短栏
+  // 院内隔栏
   privacyRun(-12.9, -18.3, -12.9, -20.8);
   privacyRun(12.9, 18.3, 12.9, 20.8);
   picketRun(-7.4, -9.35, -2.1, -9.35);
   picketRun(2.1, -9.35, 6.2, -9.35);
   picketRun(-6.2, 9.35, -2.1, 9.35);
   picketRun(2.1, 9.35, 7.4, 9.35);
-  // 绿屋格子围栏地标：放在外楼梯北侧，避免挡住侧梯
   privacyRun(6.5, -19.6, 9.6, -19.6);
   picketRun(13.6, -19.6, 13.6, -16.8);
 
-  // 车辆：错位校车 / 搬家货车 / 轿车（原创几何，无原版商标）
+  // 车辆：高精复古校车 / 红白搬家货车 / 1950s 美式轿车（保持碰撞盒完全一致）
+  const qWheelRot = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI / 2);
   function vehicle(x, z, yaw, len, wid, h, body, cabin, extra = {}) {
     const q = new T.Quaternion().setFromAxisAngle(axisY, yaw);
     const c = Math.cos(yaw), n = Math.sin(yaw);
     const along = (lx, lz) => [x + lx * c + lz * n, z + lz * c - lx * n];
-    put(x, h * 0.40, z, wid, h * 0.62, len, body, q, {noMap: true, rough: 0.52, metal: 0.16});
-    if (extra.kind === 'bus') {
-      put(x, h * 0.78, z, wid * 0.96, h * 0.34, len * 0.92, '#1d2428', q, {noMap: true, rough: 0.28, metal: 0.35});
-      put(x, h * 0.96, z, wid * 0.90, 0.10, len * 0.94, body, q, {noMap: true, rough: 0.5});
-      const [fx, fz] = along(0, len * 0.46);
-      put(fx, h * 0.62, fz, wid * 0.86, h * 0.28, 0.08, '#9ec4d4', q, {noMap: true, rough: 0.2, metal: 0.3});
-      put(x, h * 0.28, z, wid * 1.02, 0.10, len * 0.98, '#2a2a28', q, {noMap: true});
-    } else if (extra.kind === 'truck') {
-      const [cxCab, czCab] = along(0, len * 0.32);
-      put(cxCab, h * 0.62, czCab, wid * 0.94, h * 0.48, len * 0.28, cabin, q, {noMap: true, rough: 0.4, metal: 0.2});
-      const [bx, bz] = along(0, -len * 0.14);
-      put(bx, h * 0.70, bz, wid * 0.98, h * 0.58, len * 0.62, body, q, {noMap: true, rough: 0.55});
-      put(bx, h * 0.70, bz, wid * 1.00, h * 0.18, len * 0.62, '#8a3030', q, {noMap: true});
-    } else {
-      put(x, h * 0.74, z, wid * 0.90, h * 0.32, len * 0.46, cabin, q, {noMap: true, rough: 0.3, metal: 0.25});
-    }
     solid(x, z, wid, len, 0, h, {yaw, material: extra.material || 'metal', style: 'vehicle'});
-    for (const [lx, lz] of [[-wid * 0.42, -len * 0.32], [wid * 0.42, -len * 0.32], [-wid * 0.42, len * 0.32], [wid * 0.42, len * 0.32]]) {
+    if (headless) return;
+    const chrome = {noMap: true, rough: 0.25, metal: 0.75};
+    const glass = {noMap: true, rough: 0.22, metal: 0.35};
+    const paint = {noMap: true, rough: 0.45, metal: 0.18};
+
+    if (extra.kind === 'bus') {
+      // 下车身与黑色防擦条
+      put(x, h * 0.40, z, wid, h * 0.56, len * 0.94, body, q, paint);
+      put(x, h * 0.28, z, wid * 1.03, 0.11, len * 0.92, '#222426', q, {noMap: true, rough: 0.7});
+      put(x, h * 0.54, z, wid * 1.03, 0.08, len * 0.92, '#222426', q, {noMap: true, rough: 0.7});
+      // 上部连续窗带 + 竖向窗柱
+      put(x, h * 0.77, z, wid * 0.95, h * 0.34, len * 0.88, '#1b262c', q, glass);
+      for (let i = -4; i <= 4; i++) {
+        const [px, pz] = along(0, i * (len * 0.095));
+        put(px, h * 0.77, pz, wid * 0.98, h * 0.36, 0.14, body, q, paint);
+      }
+      // 车顶弧盖、安全逃生窗与警示黄灯
+      put(x, h * 0.96, z, wid * 0.92, 0.14, len * 0.90, body, q, paint);
+      put(x, h * 1.01, z, wid * 0.42, 0.08, 0.85, '#cfd4d8', q, {noMap: true, rough: 0.4, metal: 0.4});
+      // 前脸格栅、镀铬保险杠与车灯
+      const [fx, fz] = along(0, len * 0.48);
+      put(fx, h * 0.36, fz, wid * 0.72, h * 0.26, 0.10, '#2a2e30', q, {noMap: true, metal: 0.5});
+      put(fx, h * 0.18, fz, wid * 1.04, 0.18, 0.18, '#b8bec2', q, chrome);
+      for (const lx of [-wid * 0.34, wid * 0.34]) {
+        const [hx, hz] = along(lx, len * 0.49);
+        put(hx, h * 0.36, hz, 0.26, 0.22, 0.08, '#fff2c8', q, {noMap: true, emissive: '#ffdf92', emissiveIntensity: 0.7});
+        put(hx, h * 0.92, hz, 0.22, 0.14, 0.08, '#e85834', q, {noMap: true, emissive: '#ff4a24', emissiveIntensity: 0.8});
+      }
+      const [rx, rz] = along(0, -len * 0.48);
+      put(rx, h * 0.18, rz, wid * 1.04, 0.18, 0.18, '#b8bec2', q, chrome);
+    } else if (extra.kind === 'truck') {
+      // 红色复古驾驶室
+      const [cxCab, czCab] = along(0, len * 0.33);
+      put(cxCab, h * 0.46, czCab, wid * 0.92, h * 0.62, len * 0.28, cabin, q, paint);
+      put(cxCab, h * 0.66, czCab, wid * 0.94, h * 0.24, len * 0.22, '#1f2b32', q, glass);
+      put(cxCab, h * 0.80, czCab, wid * 0.90, 0.10, len * 0.26, cabin, q, paint);
+      const [fx, fz] = along(0, len * 0.48);
+      put(fx, h * 0.34, fz, wid * 0.72, h * 0.22, 0.08, '#cfd4d8', q, chrome);
+      put(fx, h * 0.17, fz, wid * 0.98, 0.16, 0.16, '#b8bec2', q, chrome);
+      // 白色波纹货厢 + 标志性红条纹 + 金属包角边
+      const [bx, bz] = along(0, -len * 0.15);
+      put(bx, h * 0.60, bz, wid * 0.98, h * 0.74, len * 0.66, body, q, {noMap: true, rough: 0.52, metal: 0.12});
+      put(bx, h * 0.60, bz, wid * 1.01, h * 0.16, len * 0.66, '#96322e', q, paint);
+      put(bx, h * 0.96, bz, wid * 1.01, 0.10, len * 0.67, '#b4b8bc', q, chrome);
+      put(bx, h * 0.24, bz, wid * 0.94, 0.16, len * 0.64, '#363a3e', q, {noMap: true, metal: 0.4});
+    } else {
+      // 1950s 美式复古轿车（低矮车身 + 镀铬侧饰条 + 玻璃座舱 + 尾鳍）
+      put(x, h * 0.36, z, wid, h * 0.42, len * 0.96, body, q, paint);
+      put(x, h * 0.42, z, wid * 1.02, 0.06, len * 0.92, '#cfd4d8', q, chrome);
+      put(x, h * 0.72, z, wid * 0.86, h * 0.36, len * 0.44, '#1e282e', q, glass);
+      put(x, h * 0.90, z, wid * 0.84, 0.08, len * 0.40, body, q, paint);
+      for (const endSign of [-1, 1]) {
+        const [ex, ez] = along(0, endSign * len * 0.48);
+        put(ex, h * 0.24, ez, wid * 1.02, 0.14, 0.14, '#c4c9cc', q, chrome);
+      }
+    }
+    // 圆柱橡胶轮胎 + 银白复古轮毂
+    const qWheel = q.clone().multiply(qWheelRot);
+    const wheelD = extra.kind ? 0.84 : 0.68;
+    for (const [lx, lz] of [[-wid * 0.46, -len * 0.32], [wid * 0.46, -len * 0.32], [-wid * 0.46, len * 0.32], [wid * 0.46, len * 0.32]]) {
       const [wx, wz] = along(lx, lz);
-      put(wx, 0.38, wz, 0.28, 0.72, 0.72, '#1c1c1c', q, {noMap: true, rough: 0.9});
+      putCyl(wx, wheelD * 0.5, wz, wheelD, 0.26, '#1c1e20', qWheel, {noMap: true, rough: 0.92});
+      putCyl(wx, wheelD * 0.5, wz, wheelD * 0.54, 0.28, '#dcd6c8', qWheel, {noMap: true, rough: 0.45, metal: 0.35});
     }
   }
-  vehicle(-2.15, -1.85, 0.18, P.bus.len, P.bus.wid, P.bus.h, '#e2c14a', '#efe3a8', {kind: 'bus'});
-  vehicle(2.55, 2.15, -0.22, P.truck.len, P.truck.wid, P.truck.h, '#e6e0d6', '#8a3030', {kind: 'truck'});
-  vehicle(-13.55, 0.35, 1.57, 4.35, 1.78, 1.46, '#6d7c86', '#2c3338');
-  vehicle(8.85, 8.15, 0.08, 4.15, 1.72, 1.42, '#cfc3a4', '#3a4044');
-  vehicle(-3.4, -8.15, 1.48, 3.9, 1.68, 1.40, '#8aa0a8', '#2a3034');
+  vehicle(-2.15, -1.85, 0.18, P.bus.len, P.bus.wid, P.bus.h, '#e4be3e', '#efe3a8', {kind: 'bus'});
+  vehicle(2.55, 2.15, -0.22, P.truck.len, P.truck.wid, P.truck.h, '#eae4da', '#9c322e', {kind: 'truck'});
+  vehicle(-13.55, 0.35, 1.57, 4.35, 1.78, 1.46, '#5f7e8e', '#2c3338');
+  vehicle(8.85, 8.15, 0.08, 4.15, 1.72, 1.42, '#d8c89c', '#3a4044');
+  vehicle(-3.4, -8.15, 1.48, 3.9, 1.68, 1.40, '#729c92', '#2a3034');
 
-  // 掩体：邮箱、垃圾桶、木箱、空调外机
+  // 掩体：木箱、金属垃圾桶、庭院烧烤台/邮箱
   function crate(x, z, s = 0.92, yaw = 0) {
-    block(x, z, s, s, 0, s, '#b08958', yaw ? {yaw, material: 'wood', style: 'crate'} : {material: 'wood', style: 'crate'}, {skin: 'wood'});
+    block(x, z, s, s, 0, s, '#d8c298', yaw ? {yaw, material: 'wood', style: 'crate'} : {material: 'wood', style: 'crate'}, {skin: 'crate'});
   }
   crate(-5.4, -8.55, 0.88);
   crate(6.8, 8.55, 0.88, 0.2);
   crate(-11.4, -10.6, 0.8);
   crate(11.5, 10.5, 0.8);
-  block(-9.8, -21.6, 0.55, 0.55, 0, 1.05, '#4a5550', {material: 'metal', style: 'crate'}, {noMap: true, metal: 0.3});
-  block(9.9, 21.6, 0.55, 0.55, 0, 1.05, '#4a5550', {material: 'metal', style: 'crate'}, {noMap: true, metal: 0.3});
-  block(-7.4, -23.4, 0.42, 0.42, 0, 0.92, '#cfc6b0', {material: 'stone', style: 'crate'}, {skin: 'cream'});
-  block(7.5, 23.4, 0.42, 0.42, 0, 0.92, '#cfc6b0', {material: 'stone', style: 'crate'}, {skin: 'cream'});
+  block(-9.8, -21.6, 0.55, 0.55, 0, 1.05, '#525c58', {material: 'metal', style: 'crate'}, {noMap: true, metal: 0.35, rough: 0.55});
+  block(9.9, 21.6, 0.55, 0.55, 0, 1.05, '#525c58', {material: 'metal', style: 'crate'}, {noMap: true, metal: 0.35, rough: 0.55});
+  block(-7.4, -23.4, 0.42, 0.42, 0, 0.92, '#d8cfc0', {material: 'stone', style: 'crate'}, {skin: 'cream'});
+  block(7.5, 23.4, 0.42, 0.42, 0, 0.92, '#d8cfc0', {material: 'stone', style: 'crate'}, {skin: 'cream'});
 
-  // 模特地标（实体碰撞）
-  function mannequin(x, z, y = 0) {
-    put(x, y + 0.81, z, 0.38, 1.62, 0.28, '#d8c8b0', null, {noMap: true});
+  // 1950s 核试验测试模特地标（保留完全一致的身体+头部碰撞，视觉雕塑化）
+  function mannequin(x, z, y = 0, shirtCol = '#7ea8b6', pantsCol = '#4c5862') {
     solid(x, z, 0.38, 0.28, y, y + 1.62, {material: 'stone', style: 'prop'});
-    put(x, y + 1.78, z, 0.22, 0.28, 0.22, '#e8d8c4', null, {noMap: true});
-    // Head is supported by the body, not a separately floor-supported prop.
     solid(x, z, 0.22, 0.22, y + 1.64, y + 1.92, {material: 'stone', style: 'prop-detail'});
+    if (headless) return;
+    putCyl(x, y + 0.03, z, 0.42, 0.06, '#565858', null, {noMap: true, metal: 0.3});
+    putCyl(x - 0.09, y + 0.44, z, 0.13, 0.80, pantsCol, null, {noMap: true, rough: 0.8});
+    putCyl(x + 0.09, y + 0.44, z, 0.13, 0.80, pantsCol, null, {noMap: true, rough: 0.8});
+    put(x, y + 1.18, z, 0.38, 0.68, 0.24, shirtCol, null, {noMap: true, rough: 0.78});
+    putCyl(x - 0.24, y + 1.14, z, 0.10, 0.56, '#e0ceb6', null, {noMap: true, rough: 0.7});
+    putCyl(x + 0.24, y + 1.14, z, 0.10, 0.56, '#e0ceb6', null, {noMap: true, rough: 0.7});
+    putCyl(x, y + 1.57, z, 0.11, 0.12, '#e0ceb6', null, {noMap: true, rough: 0.7});
+    putCyl(x, y + 1.78, z, 0.23, 0.28, '#eadbc6', null, {noMap: true, rough: 0.65});
   }
-  mannequin(-10.6, -16.4);
-  mannequin(10.7, 16.5);
-  mannequin(greenInfo.balcX1 - 0.42, (greenInfo.balcZ0 + greenInfo.balcZ1) * 0.5, upperTop);
+  mannequin(-10.6, -16.4, 0, '#5a9484', '#464e54');
+  mannequin(10.7, 16.5, 0, '#d2a246', '#4c545c');
+  mannequin(greenInfo.balcX1 - 0.42, (greenInfo.balcZ0 + greenInfo.balcZ1) * 0.5, upperTop, '#c86c58', '#525860');
 
-  // 地图外碰撞裙边，防止走出围栏缝
-  boxRange(bounds.minX - 0.4, bounds.minX + 0.15, bounds.minZ, bounds.maxZ, 0, 3.4, '#6a5a40', wallExtra, {skin: 'cream'});
-  boxRange(bounds.maxX - 0.15, bounds.maxX + 0.4, bounds.minZ, bounds.maxZ, 0, 3.4, '#6a5a40', wallExtra, {skin: 'cream'});
-  boxRange(bounds.minX, bounds.maxX, bounds.minZ - 0.4, bounds.minZ + 0.15, 0, 3.4, '#6a5a40', wallExtra, {skin: 'cream'});
-  boxRange(bounds.minX, bounds.maxX, bounds.maxZ - 0.15, bounds.maxZ + 0.4, 0, 3.4, '#6a5a40', wallExtra, {skin: 'cream'});
+  // 地图外边界碰撞裙边（保留原固体防越界，视觉改为内华达试验场铁丝网立柱与低矮灌木，彻底移除丑陋棕色大墙！）
+  solid((bounds.minX - 0.4 + bounds.minX + 0.15) * 0.5, (bounds.minZ + bounds.maxZ) * 0.5, 0.55, bounds.maxZ - bounds.minZ, 0, 3.4, wallExtra);
+  solid((bounds.maxX - 0.15 + bounds.maxX + 0.4) * 0.5, (bounds.minZ + bounds.maxZ) * 0.5, 0.55, bounds.maxZ - bounds.minZ, 0, 3.4, wallExtra);
+  solid((bounds.minX + bounds.maxX) * 0.5, (bounds.minZ - 0.4 + bounds.minZ + 0.15) * 0.5, bounds.maxX - bounds.minX, 0.55, 0, 3.4, wallExtra);
+  solid((bounds.minX + bounds.maxX) * 0.5, (bounds.maxZ - 0.15 + bounds.maxZ + 0.4) * 0.5, bounds.maxX - bounds.minX, 0.55, 0, 3.4, wallExtra);
+  if (!headless) {
+    // 外围镀锌试验场铁丝网立柱与横杆（通透开阔，能直接看到外围 1950s 街区与沙漠平顶山！）
+    const postCol = '#666c70';
+    for (let z = bounds.minZ; z <= bounds.maxZ; z += 4.2) {
+      for (const x of [bounds.minX - 0.18, bounds.maxX + 0.18]) {
+        putCyl(x, 1.35, z, 0.08, 2.7, postCol, null, {noMap: true, metal: 0.5, rough: 0.5});
+      }
+    }
+    for (let x = bounds.minX; x <= bounds.maxX; x += 4.2) {
+      for (const z of [bounds.minZ - 0.18, bounds.maxZ + 0.18]) {
+        putCyl(x, 1.35, z, 0.08, 2.7, postCol, null, {noMap: true, metal: 0.5, rough: 0.5});
+      }
+    }
+    for (const ry of [0.9, 1.75, 2.58]) {
+      put(bounds.minX - 0.18, ry, 0, 0.04, 0.04, bounds.maxZ - bounds.minZ, postCol, null, {noMap: true, metal: 0.5});
+      put(bounds.maxX + 0.18, ry, 0, 0.04, 0.04, bounds.maxZ - bounds.minZ, postCol, null, {noMap: true, metal: 0.5});
+      put(0, ry, bounds.minZ - 0.18, bounds.maxX - bounds.minX, 0.04, 0.04, postCol, null, {noMap: true, metal: 0.5});
+      put(0, ry, bounds.maxZ + 0.18, bounds.maxX - bounds.minX, 0.04, 0.04, postCol, null, {noMap: true, metal: 0.5});
+    }
+  }
 
   // 出生点：每队后院 8 点，间距 > 1.1m，朝向房屋出口
-  function spawnRow(z, yaw, xs) {
-    return xs.map(x => ({x, z, y: 0, yaw}));
-  }
-  // 引擎约定：yaw=0 朝 -Z 前进。team0 在黄屋 +Z，team1 在绿屋 -Z。
   function faceToward(x, z, tx, tz) {
     return Math.atan2(x - tx, z - tz);
   }
@@ -732,7 +1037,6 @@ export function buildNuketownWorld(scene) {
     {x: 4.8, z: -21.2, y: 0, yaw: 0, zone: 'GB'},
   ];
 
-  // 真实可走侧翼：车库—回车岛—对侧车库。vents 只作 AI 路点，不穿墙。
   vents.push({
     entry: {x: greenInfo.gcx, z: greenInfo.gcz, y: 0},
     exit: {x: yellowInfo.gcx, z: yellowInfo.gcz, y: 0},
@@ -776,6 +1080,7 @@ export function buildNuketownWorld(scene) {
     return {id: 'nuketown', bounds, spawns, ffaSpawns, solids, vents, ai, params: P, houses: {green: greenInfo, yellow: yellowInfo}};
   }
 
+  // ----- 地面与内华达外围戈壁 -----
   const floorW = bounds.maxX - bounds.minX;
   const floorD = bounds.maxZ - bounds.minZ;
   const floorGeo = new T.PlaneGeometry(floorW, floorD);
@@ -787,54 +1092,163 @@ export function buildNuketownWorld(scene) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const outerGeo = new T.PlaneGeometry(280, 280);
-  const outerMat = new T.MeshStandardMaterial({color: '#b08958', roughness: 0.98, map: grassTex});
-  geometries.push(outerGeo);
-  materials.set('__outer__', outerMat);
-  const outer = new T.Mesh(outerGeo, outerMat);
-  outer.rotation.x = -Math.PI / 2;
-  outer.position.y = -0.18;
-  scene.add(outer);
-
-  const desertGeo = new T.PlaneGeometry(420, 420);
-  const desertMat = new T.MeshStandardMaterial({color: '#c2a06a', roughness: 0.99});
+  const desertGeo = new T.PlaneGeometry(460, 460);
+  const desertMat = new T.MeshStandardMaterial({map: desertTex, roughness: 0.98});
   geometries.push(desertGeo);
   materials.set('__desert__', desertMat);
   const desert = new T.Mesh(desertGeo, desertMat);
   desert.rotation.x = -Math.PI / 2;
-  desert.position.y = -0.28;
+  desert.position.y = -0.18;
+  desert.receiveShadow = true;
   scene.add(desert);
 
-  // 不可进入背景住宅、水塔、电线杆、远山
+  // 进场长路延伸到西侧沙漠地平线
+  put(-65, -0.12, 0, 96, 0.08, 7.6, '#4c4f53', null, {noMap: true, rough: 0.92});
+  put(-65, -0.07, 0, 96, 0.02, 0.22, '#dab44c', null, {noMap: true, rough: 0.85});
+
+  // ----- 标志性复古原子时代路标牌（纯矩形/文字，绝不调用 arc/ellipse）-----
+  function retroSign(line1, line2, x, y, z, w, h, rotY, bg = '#2d6c6e', accent = '#d86648') {
+    const c = sheet(512, 256);
+    c.fillStyle = '#efe6d0'; c.fillRect(0, 0, 512, 256);
+    c.fillStyle = bg; c.fillRect(10, 10, 492, 236);
+    c.fillStyle = accent; c.fillRect(10, 174, 492, 72);
+    c.fillStyle = '#f6eed8';
+    c.font = 'bold 58px Arial';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(line1, 256, 92, 460);
+    c.fillStyle = '#fff8e8';
+    c.font = 'bold 34px monospace';
+    c.fillText(line2, 256, 210, 460);
+    const tex = canvasMap(c, textures);
+    const m = new T.MeshStandardMaterial({map: tex, roughness: 0.72});
+    const g = new T.PlaneGeometry(w, h);
+    geometries.push(g);
+    materials.set(`__sign_${line1}_${x}`, m);
+    const o = new T.Mesh(g, m);
+    o.position.set(x, y, z);
+    o.rotation.y = rotY;
+    scene.add(o);
+  }
+  // 西侧进场路边原子时代招牌（两根斜钢柱 + 复古双面灯箱）
+  put(-19.2, 3.6, -6.8, 0.18, 4.2, 4.6, '#d9d0be', null, {noMap: true, rough: 0.6});
+  put(-19.2, 1.8, -8.5, 0.22, 3.6, 0.22, '#545a5e', null, {noMap: true, metal: 0.5});
+  put(-19.2, 1.8, -5.1, 0.22, 3.6, 0.22, '#545a5e', null, {noMap: true, metal: 0.5});
+  put(-19.2, 5.9, -6.8, 0.16, 0.5, 3.2, '#e2b846', null, {noMap: true, rough: 0.5});
+  retroSign('NUKETOWN', 'TEST SITE 54  ·  POP 00', -19.08, 3.6, -6.8, 4.3, 2.2, Math.PI / 2);
+
+  // 绿屋 / 黄屋门牌标识
+  retroSign('1954', 'GREEN HOUSE', greenInfo.cx, 2.66, greenInfo.frontZ + 0.18, 1.45, 0.52, 0, '#2c6c5a', '#488c76');
+  retroSign('1955', 'YELLOW HOUSE', yellowInfo.cx, 2.66, yellowInfo.frontZ - 0.18, 1.45, 0.52, Math.PI, '#9e7c2c', '#c8a23c');
+
+  // ----- 不可进入背景 1950s 复古住宅街区（双坡屋顶 + 窗洞 + 门廊 + 烟囱 + 粉彩涂装）-----
   const bgHouses = [
-    [-28, -8, 12, 6.4, 10, '#cfc6b4'],
-    [27, 6, 11, 6.2, 10, '#d8d0be'],
-    [-6, -36, 14, 6.8, 11, '#c8bba4'],
-    [8, 36, 13, 6.5, 10, '#d2c4aa'],
-    [26, -22, 10, 5.8, 9, '#cfc3ae'],
+    [-29, -11, 11.5, 5.8, 9.5, '#e2a696'],   // 复古珊瑚粉
+    [28, 7, 11.0, 5.8, 9.5, '#9ec4d4'],      // 复古天蓝
+    [-5, -37, 13.5, 6.2, 10.5, '#ded2b4'],   // 暖奶油
+    [7, 37, 12.8, 6.0, 10.0, '#b8d4be'],     // 薄荷绿
+    [27, -21, 10.5, 5.6, 9.0, '#e6d496'],    // 奶油黄
+    [-28, 16, 11.0, 5.6, 9.5, '#d6c6b2'],    // 浅沙米
   ];
   for (const [bx, bz, bw, bh, bd, col] of bgHouses) {
     put(bx, bh * 0.5, bz, bw, bh, bd, col, null, {skin: 'cream'});
-    put(bx, bh + 0.7, bz, bw + 0.6, 1.4, bd + 0.6, '#5a5854', null, {skin: 'roof'});
-  }
-  put(14.5, 7.4, -32, 0.28, 14.8, 0.28, '#6a6a68', null, {noMap: true, metal: 0.4});
-  put(14.5, 15.2, -32, 3.4, 1.6, 3.4, '#8a9094', null, {noMap: true, metal: 0.35});
-  put(14.5, 16.3, -32, 2.2, 0.7, 2.2, '#6e767c', null, {noMap: true, metal: 0.35});
-  for (const [px, pz] of [[-20, -18], [20, 18], [-19, 16], [18, -20]]) {
-    put(px, 5.6, pz, 0.22, 11.2, 0.22, '#5a4634', null, {skin: 'woodDark'});
-    put(px, 10.4, pz, 2.4, 0.12, 0.12, '#5a4634', null, {skin: 'woodDark'});
-  }
-  const hillMat = new T.MeshStandardMaterial({color: '#8d7350', roughness: 0.98});
-  materials.set('__hill__', hillMat);
-  const hillGeo = new T.ConeGeometry(18, 10, 7);
-  geometries.push(hillGeo);
-  for (const [hx, hz, sc] of [[-48, -40, 1.2], [52, -36, 1.4], [-40, 50, 1.1], [46, 44, 1.3], [0, -62, 1.6]]) {
-    const hill = new T.Mesh(hillGeo, hillMat);
-    hill.position.set(hx, 4.2 * sc, hz);
-    hill.scale.setScalar(sc);
-    scene.add(hill);
+    // 双坡屋顶与白色檐口
+    put(bx, bh + 0.10, bz, bw + 0.7, 0.22, bd + 0.7, '#f2ead8', null, {noMap: true, rough: 0.8});
+    put(bx, bh + 0.72, bz, bw + 0.4, 1.05, bd + 0.4, '#54524e', null, {skin: 'roof'});
+    put(bx, bh + 1.45, bz, bw * 0.72, 0.65, bd * 0.72, '#4a4844', null, {skin: 'roof'});
+    // 窗户与烟囱剪影
+    put(bx, bh * 0.68, bz, bw + 0.12, 1.15, bd * 0.65, '#2b363c', null, {noMap: true, rough: 0.4});
+    put(bx, bh * 0.68, bz, bw * 0.65, 1.15, bd + 0.12, '#2b363c', null, {noMap: true, rough: 0.4});
+    put(bx + bw * 0.28, bh + 1.5, bz - bd * 0.25, 0.7, 2.2, 0.7, '#9c6248', null, {skin: 'brick'});
   }
 
+  // ----- 内华达经典四腿钢桁架水塔 -----
+  const wtx = 15.5, wtz = -33;
+  for (const ox of [-1.7, 1.7]) for (const oz of [-1.7, 1.7]) {
+    beam([wtx + ox, 0, wtz + oz], [wtx + ox * 0.62, 12.6, wtz + oz * 0.62], 0.22, '#62686c');
+  }
+  for (const ty of [4.2, 8.4]) {
+    const s = 1 - (ty / 12.6) * 0.38;
+    put(wtx, ty, wtz, 3.4 * s, 0.14, 3.4 * s, '#62686c', null, {noMap: true, metal: 0.45});
+  }
+  putCyl(wtx, 14.5, wtz, 4.4, 3.6, '#b8c4c8', null, {noMap: true, metal: 0.35, rough: 0.45});
+  putCyl(wtx, 14.5, wtz, 4.5, 0.45, '#3b7488', null, {noMap: true, metal: 0.3, rough: 0.5});
+  putCyl(wtx, 16.7, wtz, 3.2, 1.0, '#7c888e', null, {noMap: true, metal: 0.4, rough: 0.45});
+
+  // ----- 木质电线杆、横担与架空电线 -----
+  const poles = [[-20, -19], [-20, 17], [20, -19], [20, 17]];
+  for (const [px, pz] of poles) {
+    putCyl(px, 5.8, pz, 0.26, 11.6, '#5c4634', null, {skin: 'woodDark'});
+    put(px, 10.6, pz, 2.5, 0.14, 0.14, '#5c4634', null, {skin: 'woodDark'});
+    put(px, 9.8, pz, 1.9, 0.12, 0.12, '#5c4634', null, {skin: 'woodDark'});
+  }
+  // 纵向架空电线
+  for (const sideX of [-20, 20]) {
+    for (const ox of [-0.95, 0.95]) {
+      beam([sideX + ox, 10.65, -19], [sideX + ox, 10.65, 17], 0.035, '#2b2d30');
+    }
+  }
+
+  // ----- 社区外围有机簇状树冠（多球合批 InstancedMesh，自然无圆柱积木感）-----
+  const treeSpots = [
+    [-19.5, -14.5, 1.2], [-19.5, 11.0, 1.1], [19.8, -12.5, 1.25], [19.8, 12.0, 1.15],
+    [-13.5, -27.5, 1.3], [12.5, 27.5, 1.2], [-21.5, -25.0, 1.4], [22.0, 24.5, 1.3],
+  ];
+  const crownGeo = new T.IcosahedronGeometry(1.0, 1);
+  geometries.push(crownGeo);
+  const foliageA = new T.MeshStandardMaterial({color: '#466f38', roughness: 0.92});
+  const foliageB = new T.MeshStandardMaterial({color: '#5a8444', roughness: 0.90});
+  materials.set('__foliageA__', foliageA);
+  materials.set('__foliageB__', foliageB);
+  const crownMatsA = [], crownMatsB = [];
+  for (const [tx, tz, sc] of treeSpots) {
+    putCyl(tx, 1.7 * sc, tz, 0.32 * sc, 3.4 * sc, '#644a34', null, {skin: 'woodDark'});
+    const puffs = [
+      [0, 3.8, 0, 1.65, 1.35, 1.65, crownMatsA],
+      [-0.72, 3.35, 0.52, 1.22, 1.05, 1.22, crownMatsA],
+      [0.74, 3.45, -0.46, 1.18, 1.02, 1.18, crownMatsB],
+      [0.12, 4.75, 0.14, 1.16, 0.98, 1.16, crownMatsB],
+    ];
+    for (const [ox, oy, oz, sx, sy, sz, list] of puffs) {
+      unit.position.set(tx + ox * sc, oy * sc, tz + oz * sc);
+      unit.rotation.set(ox, oz, oy * 0.4);
+      unit.scale.set(sx * sc, sy * sc, sz * sc);
+      unit.updateMatrix();
+      list.push(unit.matrix.clone());
+    }
+  }
+  for (const [fMat, fMats] of [[foliageA, crownMatsA], [foliageB, crownMatsB]]) {
+    const im = new T.InstancedMesh(crownGeo, fMat, fMats.length);
+    fMats.forEach((m4, i) => im.setMatrixAt(i, m4));
+    im.computeBoundingSphere();
+    im.castShadow = true;
+    im.receiveShadow = true;
+    scene.add(im);
+  }
+
+  // ----- 内华达远景平顶山台地（拉远放宽融入沙漠薄雾地平线）-----
+  const mesaMat = new T.MeshStandardMaterial({color: '#b09172', roughness: 0.98});
+  materials.set('__mesa__', mesaMat);
+  const mesaGeo = new T.CylinderGeometry(0.68, 1.0, 1.0, 9);
+  geometries.push(mesaGeo);
+  const mesaDefs = [
+    [-112, -125, 68, 17, 42], [116, -120, 74, 19, 44], [-118, 118, 66, 16, 40],
+    [114, 126, 72, 18, 44], [0, -155, 96, 21, 48], [-152, 10, 68, 16, 62], [156, -14, 72, 17, 64],
+  ];
+  const mesaMats = [];
+  for (const [mx, mz, rx, ry, rz] of mesaDefs) {
+    unit.position.set(mx, ry * 0.42 - 0.8, mz);
+    unit.rotation.set(0, mx * 0.13, 0);
+    unit.scale.set(rx, ry, rz);
+    unit.updateMatrix();
+    mesaMats.push(unit.matrix.clone());
+  }
+  const mesaMesh = new T.InstancedMesh(mesaGeo, mesaMat, mesaMats.length);
+  mesaMats.forEach((m4, i) => mesaMesh.setMatrixAt(i, m4));
+  mesaMesh.computeBoundingSphere();
+  scene.add(mesaMesh);
+
+  // 提交盒子与圆柱合批 InstancedMesh
   for (const [material, matrices] of batches) {
     const mesh = new T.InstancedMesh(cube, material, matrices.length);
     matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
@@ -843,49 +1257,93 @@ export function buildNuketownWorld(scene) {
     mesh.receiveShadow = true;
     scene.add(mesh);
   }
+  for (const [material, matrices] of cylBatches) {
+    const mesh = new T.InstancedMesh(cyl, material, matrices.length);
+    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+    mesh.computeBoundingSphere();
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+
+  // 高空飞鸟（动态天空氛围）
+  const wingGeo = new T.BufferGeometry();
+  wingGeo.setAttribute('position', new T.Float32BufferAttribute(
+    [-0.07, 0.01, 0.14, 0.62, 0.13, -0.05, 0.36, 0.07, -0.12, 0.36, 0.07, -0.12, 0.62, 0.13, -0.05, 0.88, 0.04, -0.13], 3,
+  ));
+  wingGeo.computeVertexNormals();
+  const wingMat = new T.MeshBasicMaterial({color: '#ece6da', side: T.DoubleSide});
+  geometries.push(wingGeo);
+  materials.set('__wing__', wingMat);
+  const birds = [];
+  for (let i = 0; i < 4; i++) {
+    const body = new T.Group(), wings = [];
+    for (const s of [-1, 1]) {
+      const wing = new T.Mesh(wingGeo, wingMat);
+      wing.scale.x = s;
+      body.add(wing);
+      wings.push(wing);
+    }
+    body.scale.setScalar(0.56 + (i % 2) * 0.12);
+    scene.add(body);
+    birds.push({body, wings});
+  }
 
   const indoorLights = [];
   for (const [lx, ly, lz, dist] of [
-    [greenInfo.cx, 2.2, -14.6, 14],
-    [greenInfo.cx, 4.6, -14.6, 14],
-    [greenInfo.gcx, 2.0, greenInfo.gcz, 10],
-    [yellowInfo.cx, 2.2, 14.6, 14],
-    [yellowInfo.cx, 4.6, 14.6, 14],
-    [yellowInfo.gcx, 2.0, yellowInfo.gcz, 10],
+    [greenInfo.cx, 2.2, -14.6, 15],
+    [greenInfo.cx, 4.6, -14.6, 15],
+    [greenInfo.gcx, 2.0, greenInfo.gcz, 11],
+    [yellowInfo.cx, 2.2, 14.6, 15],
+    [yellowInfo.cx, 4.6, 14.6, 15],
+    [yellowInfo.gcx, 2.0, yellowInfo.gcz, 11],
   ]) {
-    const pl = new T.PointLight(0xffe4bc, 2.6, dist, 1.35);
+    const pl = new T.PointLight(0xffe6be, 2.7, dist, 1.35);
     pl.position.set(lx, ly, lz);
     scene.add(pl);
     indoorLights.push(pl);
   }
 
-  const sky = new T.Color('#c5d4de');
-  scene.fog = new T.FogExp2(sky, 0.0042);
+  const sky = new T.Color('#bed6e8');
+  scene.fog = new T.FogExp2(sky, 0.0034);
   scene.background = sky;
-  const sun = new T.DirectionalLight(0xfff1d2, 2.45);
+  const sun = new T.DirectionalLight(0xfff2d4, 2.52);
   sun.position.set(-28, 48, 22);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, {left: -36, right: 36, top: 36, bottom: -36, near: 8, far: 140});
+  Object.assign(sun.shadow.camera, {left: -36, right: 36, top: 36, bottom: -36, near: 8, far: 145});
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.bias = -0.00025;
-  sun.shadow.normalBias = 0.035;
+  sun.shadow.bias = -0.00024;
+  sun.shadow.normalBias = 0.032;
   scene.add(sun);
-  const hemi = new T.HemisphereLight(0xe4f0ff, 0xb08958, 1.22);
+  const hemi = new T.HemisphereLight(0xe4f2ff, 0xba9668, 1.30);
   scene.add(hemi);
 
   const dusk = {value: 0};
-  const skyGeo = new T.SphereGeometry(380, 28, 18);
+  const skyGeo = new T.SphereGeometry(400, 32, 20);
   const skyMat = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
     uniforms: {dusk},
     vertexShader: 'varying vec3 v; void main(){ v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec3 v; uniform float dusk;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545);}
+      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       void main(){
-        vec3 n=normalize(v); float h=max(n.y,0.0);
-        vec3 dayCol=mix(vec3(.86,.80,.68), vec3(.28,.52,.78), pow(h,.48));
-        vec3 duskCol=mix(vec3(.78,.46,.28), vec3(.14,.16,.34), pow(h,.55));
+        vec3 n=normalize(v);
+        vec3 s=normalize(vec3(-.50, mix(.64,.17,dusk), .38));
+        float h=max(n.y,0.0);
+        float d=max(dot(n,s),0.0);
+        vec3 dayCol=mix(vec3(.88,.84,.74), vec3(.18,.50,.84), pow(h,.46));
+        vec2 uv=n.xz/(h+.16)*1.5;
+        float cl=noise(uv)*.54+noise(uv*2.2)*.30+noise(uv*4.5)*.16;
+        dayCol=mix(dayCol, vec3(.99,.98,.95), smoothstep(.48,.78,cl)*smoothstep(.04,.26,h)*.70);
+        dayCol+=vec3(.34,.24,.12)*pow(d,10.0);
+        dayCol+=vec3(1.0,.95,.80)*smoothstep(.9982,.9996,d);
+        vec3 duskCol=mix(vec3(.92,.46,.24), vec3(.14,.16,.38), pow(h,.54));
+        duskCol+=vec3(.90,.40,.15)*pow(d,6.0);
+        duskCol+=vec3(1.0,.74,.36)*smoothstep(.9978,.9995,d);
         gl_FragColor=vec4(mix(dayCol,duskCol,dusk),1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -900,17 +1358,17 @@ export function buildNuketownWorld(scene) {
   function setTime(mode) {
     const late = mode === 'dusk';
     dusk.value = late ? 1 : 0;
-    sun.color.set(late ? '#ff985c' : '#fff1d2');
-    sun.intensity = late ? 1.78 : 2.45;
+    sun.color.set(late ? '#ff9658' : '#fff2d4');
+    sun.intensity = late ? 1.84 : 2.52;
     sun.position.set(late ? -22 : -28, late ? 18 : 48, late ? 16 : 22);
     sun.shadow.needsUpdate = true;
-    hemi.color.set(late ? '#c4a888' : '#e4f0ff');
-    hemi.groundColor.set(late ? '#7a5a3c' : '#b08958');
-    hemi.intensity = late ? 1.02 : 1.22;
-    for (const pl of indoorLights) pl.intensity = late ? 3.4 : 2.6;
-    sky.set(late ? '#c08262' : '#c5d4de');
+    hemi.color.set(late ? '#c4a4c4' : '#e4f2ff');
+    hemi.groundColor.set(late ? '#825c3e' : '#ba9668');
+    hemi.intensity = late ? 1.08 : 1.30;
+    for (const pl of indoorLights) pl.intensity = late ? 3.5 : 2.7;
+    sky.set(late ? '#c4805c' : '#bed6e8');
     scene.fog.color.copy(sky);
-    scene.fog.density = late ? 0.0064 : 0.0042;
+    scene.fog.density = late ? 0.0058 : 0.0034;
   }
 
   function setQuality(level) {
@@ -923,6 +1381,9 @@ export function buildNuketownWorld(scene) {
     }
     sun.shadow.needsUpdate = true;
     fx.setQuality(level);
+    birds.forEach(({body}, i) => {
+      body.visible = i < (level === 'low' ? 1 : level === 'medium' ? 2 : 4);
+    });
   }
 
   setTime('day');
@@ -931,6 +1392,15 @@ export function buildNuketownWorld(scene) {
     dt = Number.isFinite(dt) ? dt : Math.max(0, Math.min(0.06, timeSeconds - lastTime));
     lastTime = timeSeconds;
     fx.update(dt);
+    birds.forEach(({body, wings}, i) => {
+      if (!body.visible) return;
+      const t = timeSeconds * 0.060 + i * 1.7;
+      body.position.set(Math.cos(t) * (20 + i * 2.4), 17.0 + i * 0.9 + Math.sin(t * 2) * 0.5, Math.sin(t) * (24 + i * 1.8));
+      body.rotation.y = -t;
+      const flap = 0.16 + Math.sin(timeSeconds * 4.5 + i) * 0.30;
+      wings[0].rotation.z = -flap;
+      wings[1].rotation.z = flap;
+    });
   }
 
   // Capture only the objects this world created, not later scene additions.
@@ -943,7 +1413,7 @@ export function buildNuketownWorld(scene) {
         if (child.traverse) {
           child.traverse(obj => {
             if (obj.isInstancedMesh) obj.dispose();
-            if (obj.geometry) obj.geometry.dispose();
+            if (obj.geometry && obj.geometry !== cube && obj.geometry !== cyl) obj.geometry.dispose();
             if (obj.material) {
               if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
               else obj.material.dispose();
@@ -958,6 +1428,7 @@ export function buildNuketownWorld(scene) {
     for (const tex of textures) tex.dispose();
     materials.clear();
     batches.clear();
+    cylBatches.clear();
     textures.length = 0;
     geometries.length = 0;
   }
@@ -972,7 +1443,7 @@ export function buildNuketownWorld(scene) {
     ai,
     params: P,
     houses: {green: greenInfo, yellow: yellowInfo},
-    menuCamera: {pos: [18.5, 16.8, 22.5], lookAt: [0.2, 2.2, 0.0]},
+    menuCamera: {pos: [17.8, 12.2, 16.5], lookAt: [-2.4, 2.4, -4.5]},
     fx,
     setTime,
     setQuality,

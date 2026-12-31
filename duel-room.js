@@ -1,7 +1,8 @@
 const inviteCode=new URLSearchParams(location.search).get('room');
 export const invited=/^[a-f0-9]{16}$/.test(inviteCode??'');
 const teamNames=['保卫者','潜伏者'];
-const mapNames={ship:'运输船',pyramid:'新金字塔',alley:'巷战',villa:'雷霆山庄'};
+const mapNames={ship:'运输船',pyramid:'新金字塔',alley:'巷战',villa:'雷霆山庄',coconut:'椰岛之巅','desert-td':'沙漠1-TD','shoot-house':'训练场',nuketown:'核弹小镇'};
+const tdmOnlyMaps=new Set(['coconut','desert-td','shoot-house','nuketown']);
 const modeNames={tdm:'团队竞技',headshot:'爆头模式',sniper:'狙击对决',knife:'刀战',duel:'单挑'};
 const diffNames={easy:'简单',normal:'普通',hard:'困难',hell:'地狱',pro:'魔王'};
 
@@ -31,6 +32,9 @@ export function createDuelRoom({show,panel,notify,prefs,onPacket,onDisconnect,on
     const redH=data.players.filter(p=>p.team===1).length;
     const blueT=blueH+cfg.bots[0], redT=redH+cfg.bots[1];
     const canStart=data.players.length>=1&&data.players.every(p=>p.ready)&&blueT>=1&&redT>=1;
+    const availMaps=cfg.mode==='tdm'
+      ? [['ship','运输船'],['pyramid','新金字塔'],['alley','巷战'],['villa','雷霆山庄'],['coconut','椰岛之巅'],['desert-td','沙漠1-TD'],['shoot-house','训练场'],['nuketown','核弹小镇']]
+      : [['ship','运输船'],['pyramid','新金字塔'],['alley','巷战'],['villa','雷霆山庄']];
     const presetHtml=host
       ? '<fieldset class="choice"><legend>快捷阵容</legend>'+
         '<button type="button" data-preset="1v1">1v1 纯真人</button>'+
@@ -38,7 +42,7 @@ export function createDuelRoom({show,panel,notify,prefs,onPacket,onDisconnect,on
         '<button type="button" data-preset="2v2ai">2v2 补AI</button>'+
         '<button type="button" data-preset="3v3ai">3v3 补AI</button>'+
         '<button type="button" data-preset="coop">真人合作打AI</button></fieldset>'+
-        choiceButtons('地图','cfg-map',[['ship','运输船'],['pyramid','新金字塔'],['alley','巷战'],['villa','雷霆山庄']],cfg.map)+
+        choiceButtons('地图','cfg-map',availMaps,cfg.map)+
         choiceButtons('模式','cfg-mode',[['tdm','团队竞技'],['headshot','爆头模式'],['sniper','狙击对决'],['knife','刀战']],cfg.mode)+
         choiceButtons('目标击杀','cfg-goal',[[10,'10'],[20,'20'],[30,'30'],[50,'50']],cfg.goal)+
         choiceButtons('保卫者 AI 数量','cfg-bot0',[0,1,2,3,4,5].map(n=>[n,n+' AI']),cfg.bots[0])+
@@ -74,7 +78,11 @@ export function createDuelRoom({show,panel,notify,prefs,onPacket,onDisconnect,on
     if(!host)return;
     const sendCfg=patch=>send({type:'config',...cfg,...patch});
     for(const b of panel.querySelectorAll('[data-cfg-map]'))b.onclick=()=>sendCfg({map:b.dataset.cfgMap});
-    for(const b of panel.querySelectorAll('[data-cfg-mode]'))b.onclick=()=>sendCfg({mode:b.dataset.cfgMode});
+    for(const b of panel.querySelectorAll('[data-cfg-mode]'))b.onclick=()=>{
+      const nextMode=b.dataset.cfgMode;
+      const nextMap=nextMode!=='tdm'&&tdmOnlyMaps.has(cfg.map)?'ship':cfg.map;
+      sendCfg({mode:nextMode,map:nextMap});
+    };
     for(const b of panel.querySelectorAll('[data-cfg-goal]'))b.onclick=()=>sendCfg({goal:Number(b.dataset.cfgGoal)});
     for(const b of panel.querySelectorAll('[data-cfg-bot0]'))b.onclick=()=>sendCfg({bots:[Number(b.dataset.cfgBot0),cfg.bots[1]]});
     for(const b of panel.querySelectorAll('[data-cfg-bot1]'))b.onclick=()=>sendCfg({bots:[cfg.bots[0],Number(b.dataset.cfgBot1)]});

@@ -73,7 +73,8 @@ server.on('upgrade',(req,socket,head)=>{
 const rooms=new Map();
 let nextId=1;
 const playersPerTeam=4;
-const validMaps=new Set(['ship','pyramid','alley','villa']);
+const validMaps=new Set(['ship','pyramid','alley','villa','coconut','desert-td','shoot-house','nuketown']);
+const tdmOnlyMaps=new Set(['coconut','desert-td','shoot-house','nuketown']);
 const validModes=new Set(['tdm','headshot','sniper','knife','duel']);
 const validGoals=new Set([10,20,30,50]);
 const validDiffs=new Set(['easy','normal','hard','hell']);
@@ -164,6 +165,7 @@ wss.on('connection',ws=>{
       const cfg=room.config;
       if(validMaps.has(data.map))cfg.map=data.map;
       if(validModes.has(data.mode))cfg.mode=data.mode;
+      if(cfg.mode!=='tdm'&&tdmOnlyMaps.has(cfg.map))cfg.map='ship';
       if(validGoals.has(data.goal))cfg.goal=data.goal;
       if(validDiffs.has(data.diff))cfg.diff=data.diff;
       if(Array.isArray(data.bots)&&data.bots.length===2){

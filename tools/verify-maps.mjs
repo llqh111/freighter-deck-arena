@@ -30,6 +30,31 @@ const MAP_REGISTRY = [
     modulePath: new URL('../thunder-villa-world.js', import.meta.url),
     exportName: 'buildThunderVillaWorld',
   },
+  {
+    name: 'coconut',
+    modulePath: new URL('../coconut-world.js', import.meta.url),
+    exportName: 'buildCoconutWorld',
+    tdmOnly: true,
+    optionalVents: true,
+  },
+  {
+    name: 'desert-td',
+    modulePath: new URL('../desert-td-world.js', import.meta.url),
+    exportName: 'buildDesertTdWorld',
+    tdmOnly: true,
+  },
+  {
+    name: 'shoot-house',
+    modulePath: new URL('../shoot-house-world.js', import.meta.url),
+    exportName: 'buildShootHouseWorld',
+    tdmOnly: true,
+  },
+  {
+    name: 'nuketown',
+    modulePath: new URL('../nuketown-world.js', import.meta.url),
+    exportName: 'buildNuketownWorld',
+    tdmOnly: true,
+  },
 ];
 
 function assert(condition, message) {
@@ -65,7 +90,7 @@ function overlapsSolid(x, z, y, s, r = PLAYER_RADIUS, includeWalkSurface = true)
   return s.bottom < y + PLAYER_HEIGHT && s.top > y + 0.001 && footprint(x, z, s, r);
 }
 
-function validateMap(name, world) {
+function validateMap(name, world, { tdmOnly = false, optionalVents = false } = {}) {
   assert(world && typeof world === 'object', `[${name}] world object is missing`);
 
   // 1. bounds
@@ -109,9 +134,11 @@ function validateMap(name, world) {
     });
   }
 
-  // 3b. ffaSpawns
+  // 3b. ffaSpawns (optional for TDM-only maps)
   assert(Array.isArray(world.ffaSpawns), `[${name}] ffaSpawns must be an array`);
-  assert(world.ffaSpawns.length >= 12, `[${name}] ffaSpawns must have >= 12 points, got ${world.ffaSpawns.length}`);
+  if (!tdmOnly) {
+    assert(world.ffaSpawns.length >= 12, `[${name}] ffaSpawns must have >= 12 points, got ${world.ffaSpawns.length}`);
+  }
   world.ffaSpawns.forEach((sp, i) => {
     assert(isFiniteNum(sp.x) && isFiniteNum(sp.z), `[${name}] ffaSpawns[${i}] x/z must be finite`);
     const y = sp.y ?? 0;
@@ -129,7 +156,9 @@ function validateMap(name, world) {
 
   // 4. vents
   assert(Array.isArray(world.vents), `[${name}] vents must be an array`);
-  assert(world.vents.length >= 2, `[${name}] vents must have >= 2 entries, got ${world.vents.length}`);
+  if (!optionalVents) {
+    assert(world.vents.length >= 2, `[${name}] vents must have >= 2 entries, got ${world.vents.length}`);
+  }
   world.vents.forEach((v, i) => {
     for (const end of ['entry', 'exit']) {
       const pt = v?.[end];
@@ -296,7 +325,7 @@ async function main() {
       }
 
       const world = buildFn();
-      validateMap(entry.name, world);
+      validateMap(entry.name, world, { tdmOnly: Boolean(entry.tdmOnly), optionalVents: Boolean(entry.optionalVents) });
       console.log(`[PASS] ${entry.name} interface validation (solids=${world.solids.length}, spawns=[${world.spawns[0].length},${world.spawns[1].length}], vents=${world.vents.length})`);
 
       const sim = simulate6v6(entry.name, world);

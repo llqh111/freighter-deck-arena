@@ -1,14 +1,14 @@
 import {mountPreview} from './locker.js?v=1';
-import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=75';
+import {names,teams,mapNames,modeNames,diffNames,groups,hiddenDiff,choices,meleeChoices,selectors,modeSelectorMarkup,board,weaponIcon} from './lobby.js?v=76';
 import * as T from './three.module.js';
-import {maps,mapIdsForMode,normalizeMapId} from './maps.js?v=10';
+import {maps,mapIdsForMode,normalizeMapId} from './maps.js?v=11';
 import {createMatch} from './match.js?v=90';
 import {createViewModel} from './viewmodel.js?v=128';
 import {isMelee,melees} from './arsenal.js?v=45';
 import {createDeckAudio} from './deck-audio.js?v=87';
 import {loadCrosshair,saveCrosshair,drawViewportCrosshair,studioMarkup,bindCrosshairStudio} from './crosshair.js?v=17';
 import {createDuelClient} from './duel-client.js?v=59';
-import {createDuelRoom,invited} from './duel-room.js?v=28';
+import {createDuelRoom,invited} from './duel-room.js?v=29';
 import {matchRules,matchDuration,isSoloMode,isRivalMode} from './match-rules.js?v=27';
 import {breachRules,sideName} from './breach-round.js';
 import {loadBinds,resetBinds,assignBind,buildCodeMap,mouseCode,bindLabel,keybindRowsMarkup} from './keybinds.js?v=3';
@@ -208,6 +208,7 @@ function summary(){
   $('viewport').setAttribute('aria-label',m.name+' 3D 游戏画面');
   put('modeDiff',diffNames[prefs.diff]);
   put('mapTitle',m.name);put('mapEng',m.eng);
+  if($('mapModeTag'))$('mapModeTag').hidden=!(m.supportedModes?.length===1&&m.supportedModes[0]==='tdm');
   const goal=roundGoal();
   const durMin=Math.round(matchDuration(prefs.mode,sz)/60);
   $('modeIntro').textContent=breach?'单命攻防，半场交换阵营。先赢 '+goal+' 回合获胜。'
@@ -654,8 +655,9 @@ function staticMapLayer(target,horizontal){
   ctx.save();ctx.translate(w/2,h/2);if(horizontal)ctx.rotate(-Math.PI/2);ctx.scale(sc,sc);
   ctx.fillStyle='#203138';ctx.strokeStyle='#8a9c95';ctx.lineWidth=1/sc;
   ctx.fillRect(-dx/2,-dz/2,dx,dz);ctx.strokeRect(-dx/2,-dz/2,dx,dz);
-  const mapStyleColors={blue:'#3c6e91',red:'#9e4e41',mid:'#5e6a73',crate:'#a88456',door:'#704b2a',wall:'#7b878c',building:'#657678',ramp:'#84938b',bridge:'#8f7db8b8'};
+  const mapStyleColors={blue:'#3c6e91',red:'#9e4e41',mid:'#5e6a73',crate:'#a88456',door:'#704b2a',wall:'#7b878c',building:'#657678',ramp:'#84938b',bridge:'#8f7db8b8',container:'#4b758a',vehicle:'#a87a4e',heli:'#5b6b5c',cover:'#8d8676',roof:'#5e696d',prop:'#9d8e78','prop-detail':'#9d8e78',trim:'#999184'};
   for(const s of world.solids){
+    if(s.w>30||s.d>40)continue;
     ctx.save();ctx.translate(s.x,s.z);ctx.rotate(-(s.yaw||0));
     ctx.fillStyle=s.style?mapStyleColors[s.style]||'#6d807e':(s.bottom>1.8?'#65757566':s.top<2?'#a5997b':'#6d807e');
     ctx.fillRect(-s.w/2,-s.d/2,s.w,s.d);
@@ -725,7 +727,7 @@ $('openMap').onclick=()=>{
   const m=currentMap();
   const legend=isSoloMode(prefs.mode)?'<p class="panelNote">个人对抗使用分散出生点，无固定阵营。</p>':
     '<div class="legend"><span style="color:var(--ice)">'+m.legend[0]+'</span><span style="color:var(--red)">'+m.legend[1]+'</span><span style="color:var(--gold)">'+m.legend[2]+'</span></div>';
-  showDialog('map','TACTICAL PLAN',m.mapTitle,'<canvas width="760" height="390" class="fullchart" id="fullChart"></canvas>'+legend);
+  showDialog('map','TACTICAL PLAN',m.mapTitle,'<canvas width="760" height="390" class="fullchart" id="fullChart"></canvas>'+legend+(m.intro?'<p class="panelNote mapBrief">'+m.intro+'</p>':''));
   drawMap($('fullChart'),null,true);
 };
 function notify(msg){$('notice').hidden=false;$('notice').textContent=msg;clearTimeout(notify.timer);notify.timer=setTimeout(()=>{$('notice').hidden=true;},4200);}

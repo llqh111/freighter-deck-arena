@@ -3,11 +3,15 @@ import {buildWorld} from './world.js';
 import {buildPyramidWorld} from './pyramid-world.js';
 import {buildAlleyWorld} from './alley-world.js';
 import {buildThunderVillaWorld} from './thunder-villa-world.js';
+import {buildCoconutWorld} from './coconut-world.js';
+import {buildDesertTdWorld} from './desert-td-world.js';
+import {buildShootHouseWorld} from './shoot-house-world.js';
+import {buildNuketownWorld} from './nuketown-world.js';
 import {createMatch} from './match.js';
 import {primaries,melees} from './arsenal.js?v=31';
 
 const step=1/60;
-const worlds={ship:buildWorld(),pyramid:buildPyramidWorld(),alley:buildAlleyWorld(),villa:buildThunderVillaWorld()};
+const worlds={ship:buildWorld(),pyramid:buildPyramidWorld(),alley:buildAlleyWorld(),villa:buildThunderVillaWorld(),coconut:buildCoconutWorld(),'desert-td':buildDesertTdWorld(),'shoot-house':buildShootHouseWorld(),nuketown:buildNuketownWorld()};
 const booleans=new Set(['forward','back','left','right','walk','sprint','crouch','jump','fire','aim','reload']);
 const viewActions=['equip','reload','shoot','meleeContact','flourish','fidget','inspect'];
 const effects=['impact','headshot','wound','muzzle','eject','explode'];
