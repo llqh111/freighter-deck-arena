@@ -193,14 +193,16 @@ function paintTownFloor(solids, bounds, textures) {
     c.fillRect(r() * w, r() * h, 1 + r() * 3, 2 + r() * 4);
   }
   const P = NUKE_PARAMS;
-  c.fillStyle = '#8d8a82';
-  c.beginPath();
-  c.arc(toX(0), toZ(0), P.sidewalkR * sx, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = '#4c4e50';
-  c.beginPath();
-  c.arc(toX(0), toZ(0), P.culDeSacR * sx, 0, Math.PI * 2);
-  c.fill();
+  const fillWorldCircle = (radius, fill) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    // Canvas is square while the playable bounds are not; map X/Z independently
+    // so the painted cul-de-sac stays a world-space circle.
+    c.ellipse(toX(0), toZ(0), radius * sx, radius * sz, 0, 0, Math.PI * 2);
+    c.fill();
+  };
+  fillWorldCircle(P.sidewalkR, '#8d8a82');
+  fillWorldCircle(P.culDeSacR, '#4c4e50');
   c.fillStyle = '#4c4e50';
   c.fillRect(toX(P.parking.x0), toZ(P.parking.z0), (P.parking.x1 - P.parking.x0) * sx, (P.parking.z1 - P.parking.z0) * sz);
   c.fillRect(toX(-P.roadHalfW), toZ(P.parking.z0), P.roadHalfW * sx, (P.parking.z1 - P.parking.z0) * sz);
@@ -432,7 +434,13 @@ export function buildNuketownWorld(scene) {
     ], siding, opts, wallExtra);
     boxRange(garage.x0, garage.x1, garage.z0, garage.z1, 2.72, 2.92, '#cfc6b4', {material: 'stone', style: 'wall'}, {skin: 'cream'});
     if (!headless) {
-      put(garageOuterX + (green ? -0.04 : 0.04), 1.18, gcz, 0.08, 2.28, 2.7, '#d8c8a0', null, woodOpts);
+      // Reference garages are open: paint a rolled-up door under the header.
+      // The 2.90 x 2.42 opening stays visually and physically clear.
+      const doorX = garageOuterX + (green ? -0.05 : 0.05);
+      put(doorX, 2.30, gcz, 0.10, 0.20, 2.62, '#efe8d8', null, woodOpts);
+      put(doorX, 2.18, gcz, 0.08, 0.06, 2.58, '#d8c8a0', null, woodOpts);
+      put(doorX, 1.21, garageDoorZ0 - 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, {noMap: true});
+      put(doorX, 1.21, garageDoorZ1 + 0.05, 0.06, 2.42, 0.08, '#cfc6b0', null, {noMap: true});
     }
 
     // 室内隔墙：前厅 / 厨餐 / 后厅，留门洞
@@ -669,7 +677,7 @@ export function buildNuketownWorld(scene) {
   }
   mannequin(-10.6, -16.4);
   mannequin(10.7, 16.5);
-  mannequin(4.9, -20.55, upperTop);
+  mannequin(greenInfo.balcX1 - 0.42, (greenInfo.balcZ0 + greenInfo.balcZ1) * 0.5, upperTop);
 
   // 地图外碰撞裙边，防止走出围栏缝
   boxRange(bounds.minX - 0.4, bounds.minX + 0.15, bounds.minZ, bounds.maxZ, 0, 3.4, '#6a5a40', wallExtra, {skin: 'cream'});

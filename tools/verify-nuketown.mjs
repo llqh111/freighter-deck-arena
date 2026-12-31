@@ -145,6 +145,43 @@ const mid = walk({x: -6.6, y: 0, z: 6.8}, 0, 2.4);
 assert(mid.z < 0, 'mid lane blocked');
 console.log('[PASS] front doors, garage connector, and mid lane are walkable');
 
+function garageOpeningClear(house, outerX) {
+  const gcz = (house.garage.z0 + house.garage.z1) * 0.5;
+  const samples = [-0.9, -0.45, 0, 0.45, 0.9];
+  for (const dz of samples) {
+    const hit = world.solids.find(s => overlapsSolid(outerX, gcz + dz, 0, s, 0.12));
+    assert(!hit, `garage opening at x=${outerX} z=${(gcz + dz).toFixed(2)} blocked by solid at (${hit?.x}, ${hit?.z})`);
+  }
+  const jambZ = gcz + 1.70;
+  const jamb = world.solids.find(s => overlapsSolid(outerX, jambZ, 0, s, 0.08));
+  assert(jamb, `garage jamb missing beside opening at x=${outerX} z=${jambZ.toFixed(2)}`);
+}
+
+garageOpeningClear(P.houses.green, P.houses.green.garage.x0);
+garageOpeningClear(P.houses.yellow, P.houses.yellow.garage.x1);
+
+const gGarIn = walk({x: P.houses.green.garage.x0 - 1.7, y: 0, z: world.houses.green.gcz}, -Math.PI / 2, 1.8);
+assert(gGarIn.x > P.houses.green.garage.x0 + 1.15, `green exterior garage opening blocked, x=${gGarIn.x.toFixed(2)}`);
+const gGarOut = walk({x: world.houses.green.gcx, y: 0, z: world.houses.green.gcz}, Math.PI / 2, 1.8);
+assert(gGarOut.x < P.houses.green.garage.x0 - 0.85, `green garage cannot exit to side yard, x=${gGarOut.x.toFixed(2)}`);
+const yGarIn = walk({x: P.houses.yellow.garage.x1 + 1.7, y: 0, z: world.houses.yellow.gcz}, Math.PI / 2, 1.8);
+assert(yGarIn.x < P.houses.yellow.garage.x1 - 1.15, `yellow exterior garage opening blocked, x=${yGarIn.x.toFixed(2)}`);
+const yGarOut = walk({x: world.houses.yellow.gcx, y: 0, z: world.houses.yellow.gcz}, -Math.PI / 2, 1.8);
+assert(yGarOut.x > P.houses.yellow.garage.x1 + 0.85, `yellow garage cannot exit to side yard, x=${yGarOut.x.toFixed(2)}`);
+console.log('[PASS] both house exterior garage openings are walkable in the real engine');
+
+const elevatedProps = world.solids.filter(s => s.style === 'prop' && s.bottom >= P.upperTop - 0.02);
+assert(elevatedProps.length >= 1, 'expected an upper-floor mannequin prop');
+for (const prop of elevatedProps) {
+  const supported = world.solids.some(s =>
+    s.walkSurface && Math.abs(s.top - prop.bottom) <= 0.03 &&
+    prop.x >= s.x - s.w * 0.5 + 0.12 && prop.x <= s.x + s.w * 0.5 - 0.12 &&
+    prop.z >= s.z - s.d * 0.5 + 0.12 && prop.z <= s.z + s.d * 0.5 - 0.12
+  );
+  assert(supported, `elevated prop at (${prop.x}, ${prop.z}, ${prop.bottom}) has no balcony/floor support`);
+}
+console.log('[PASS] elevated mannequin stands on actual balcony support');
+
 function tread(x, z, maxTop) {
   let h = 0;
   for (const s of world.solids) if (s.walkSurface && s.top <= maxTop && s.top > h && footprint(x, z, s, 0.08)) h = s.top;
@@ -267,6 +304,7 @@ for (const size of [3, 4, 6, 8]) {
 
 {
   const prevDoc = globalThis.document;
+  const floorDraws = [];
   globalThis.document = {
     createElement(tag) {
       if (tag === 'canvas') {
@@ -274,6 +312,8 @@ for (const size of [3, 4, 6, 8]) {
           get: (_, k) => {
             if (k === 'canvas') return canvasObj;
             if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({addColorStop() {}});
+            if (k === 'arc') return (...args) => { floorDraws.push({op: 'arc', args}); };
+            if (k === 'ellipse') return (...args) => { floorDraws.push({op: 'ellipse', args}); };
             return () => {};
           },
           set: () => true,
@@ -295,6 +335,53 @@ for (const size of [3, 4, 6, 8]) {
     let meshes = 0;
     scene.traverse(o => { if (o.isMesh) meshes++; });
     assert(meshes > 8, `render branch produced too few meshes: ${meshes}`);
+
+    const dx = vis.bounds.maxX - vis.bounds.minX, dz = vis.bounds.maxZ - vis.bounds.minZ;
+    const sx = 1024 / dx, sz = 1024 / dz;
+    const circles = floorDraws.filter(d => d.op === 'ellipse' || d.op === 'arc');
+    assert(circles.length >= 2, 'town floor missing cul-de-sac/sidewalk circles');
+    for (const draw of circles) {
+      if (draw.op === 'arc') {
+        const radiusPx = draw.args[2];
+        const worldRx = radiusPx / sx, worldRz = radiusPx / sz;
+        assert(Math.abs(worldRx - worldRz) < 0.05, `floor arc stretched in world space rx=${worldRx.toFixed(2)} rz=${worldRz.toFixed(2)}`);
+      } else {
+        const worldRx = draw.args[2] / sx, worldRz = draw.args[3] / sz;
+        assert(Math.abs(worldRx - worldRz) < 0.05, `floor ellipse is not a world-space circle rx=${worldRx.toFixed(2)} rz=${worldRz.toFixed(2)}`);
+      }
+    }
+    const sidewalk = circles.find(d => {
+      const rx = d.op === 'ellipse' ? d.args[2] / sx : d.args[2] / sx;
+      return Math.abs(rx - P.sidewalkR) < 0.08;
+    });
+    const cul = circles.find(d => {
+      const rx = d.op === 'ellipse' ? d.args[2] / sx : d.args[2] / sx;
+      return Math.abs(rx - P.culDeSacR) < 0.08;
+    });
+    assert(sidewalk && cul, 'floor circles must keep original sidewalkR/culDeSacR world radii');
+    console.log('[PASS] town floor cul-de-sac and sidewalk are world-space circles');
+
+    const fakeDoors = [];
+    const rolled = [];
+    const mat4 = new T.Matrix4(), pos = new T.Vector3(), quat = new T.Quaternion(), scl = new T.Vector3();
+    scene.traverse(o => {
+      if (!o.isInstancedMesh) return;
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, mat4);
+        mat4.decompose(pos, quat, scl);
+        for (const [outerX, gcz] of [
+          [P.houses.green.garage.x0, vis.houses.green.gcz],
+          [P.houses.yellow.garage.x1, vis.houses.yellow.gcz],
+        ]) {
+          if (Math.abs(pos.x - outerX) > 0.22 || Math.abs(pos.z - gcz) > 0.35) continue;
+          if (scl.y > 1.6 && scl.z > 2.2 && pos.y < 1.7) fakeDoors.push({x: pos.x, y: pos.y, z: pos.z, h: scl.y, d: scl.z});
+          if (scl.y < 0.45 && scl.z > 2.0 && pos.y > 2.05) rolled.push({x: pos.x, y: pos.y, z: pos.z});
+        }
+      }
+    });
+    assert(fakeDoors.length === 0, `garage opening still painted as a full door: ${JSON.stringify(fakeDoors)}`);
+    assert(rolled.length >= 2, 'both garages need a visible rolled-up/open door slab above the opening');
+    console.log('[PASS] garage openings show rolled-up doors rather than full closed panels');
     console.log(`[PASS] visual builder meshes=${meshes} menuCamera=${JSON.stringify(vis.menuCamera.pos)}`);
   } finally {
     vis?.dispose();
